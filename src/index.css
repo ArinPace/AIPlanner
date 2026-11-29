@@ -3099,3 +3099,10 @@ html, body { touch-action: pan-x pan-y; }
 .day-clock-now { position:absolute; left:0; right:0; height:0; border-top:2px solid #ea4335; pointer-events:none; z-index:5; }
 .day-clock-now > span { position:absolute; left:0; top:-1px; transform:translateY(-50%); padding-right:5px; color:#ea4335; background:var(--bg); font-size:11px; }
 .day-clock-reminder:focus-visible > span { outline:2px solid var(--blue); outline-offset:2px; }
+
+.checklist-sheet-actions > .icon-btn { width: 30px; min-width: 30px; height: 32px; padding: 0; }
+.checklist-sheet-actions > .icon-btn[aria-pressed=true] { color: var(--accent, #82aaff); background: color-mix(in srgb, currentColor 12%, transparent); }
+.checklist-sheet > header > .checklist-search { display: flex; align-items: center; gap: 8px; padding: 6px 0 10px; touch-action: auto; }
+.checklist-search input { flex: 1; min-width: 0; border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; background: var(--surface); color: var(--text); font: inherit; font-size: 16px; }
+.checklist-filter-hidden { display: none !important; }
+.checklist-search-match { background: #f3d36a; color: #161616; border-radius: 2px; }
