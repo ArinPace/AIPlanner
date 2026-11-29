@@ -1,3 +1,4 @@
+import {vmAvailability} from './vm-availability.js'
 import {modelCatalog,generationOptions} from '../worker/model-options.mjs'
 import {whoopRetryMessage} from './whoop-review.js'
 import {WHOOP_SLEEP_REVIEW_RULE} from '../worker/whoop-sleep-review.mjs'
@@ -185,7 +186,7 @@ export async function handleVmRequest(request: Request, path: string, username: 
       db().from('planner_vm_chats').select('id,title,is_main,pinned,tutor_subject_id,archived,parent_chat_id,parent_job_id,created_at,updated_at').eq('username', username).is('deleted_at',null).order('is_main',{ascending:false}).order('tutor_subject_id',{ascending:true,nullsFirst:false}).order('pinned',{ascending:false}).order('updated_at', { ascending: false }).limit(100),
       db().from('planner_vm_settings').select('sources,schedule_enabled,sites,ai_provider,schedule,whatsapp_read_consent_at,message_read_consent,tutor_enabled,generation_options').eq('username', username).single(),
       db().from('planner_vm_jobs').select('id,chat_id,kind,status,error,created_at,started_at,finished_at,result').eq('username', username).order('created_at', { ascending: false }).limit(20),
-      db().from('planner_vm_provisioning').select('status,error,wake_until,power_state,power_updated_at').eq('username', username).maybeSingle(),
+      db().from('planner_vm_provisioning').select('status,error,wake_until,power_state,power_updated_at,controller:planner_vm_pools(heartbeat_at)').eq('username', username).maybeSingle(),
       db().from('planner_browser_accounts').select('id,source,identity,label,active,verified_at').eq('username',username).order('verified_at',{ascending:false}),
       db().from('planner_vm_chats').select('id,title,tutor_subject_id,archived,parent_chat_id,parent_job_id,created_at,updated_at,deleted_at').eq('username',username).not('deleted_at','is',null).gt('deleted_at',new Date(Date.now()-30*86400000).toISOString()).order('deleted_at',{ascending:false}).limit(1000),
       db().from('planner_vm_jobs').select('id,chat_id,kind,status,started_at').eq('username',username).in('status',['queued','running','waiting']).order('created_at',{ascending:true}).limit(100),
@@ -196,12 +197,12 @@ export async function handleVmRequest(request: Request, path: string, username: 
     const readyHost=connectedHosts.find(h=>prefs.ai_provider==='openai_api'||(h.capabilities?.signedIn&&(prefs.ai_provider==='claude_code'?h.capabilities.runtime==='claude':h.capabilities.runtime!=='claude')))
     if(readyHost&&mainId)await ensureMainWelcome(username,mainId,readyHost.id)
     const wantsWake = Date.parse(machine?.wake_until || '') > Date.now() || checked(runs).some(r => ['queued','running'].includes(r.status))
-    const freshPower = Date.now() - Date.parse(machine?.power_updated_at || '') < 60000
-    const power = !connectedHosts.length ? 'preparing' : freshPower ? machine?.power_state === 'Running' ? 'online' : wantsWake ? 'starting' : 'offline' : connectedHosts.some(h => h.online) ? 'online' : wantsWake ? 'starting' : 'offline'
+    const controller=Array.isArray(machine?.controller)?machine.controller[0]:machine?.controller
+    const {power,hostController}=vmAvailability({hasHosts:connectedHosts.length>0,workerOnline:connectedHosts.some(h=>h.online),wantsWake,powerState:machine?.power_state,powerUpdatedAt:machine?.power_updated_at,controller})
     const bin=checked(deletedChats),removed=new Set(bin.map(c=>c.id))
     if(!polling)await (await import('./planning.js')).syncTodoCompletion(username)
     const planning=checked(await db().from('planner_planning').select('started_at,revision,onboarded:state->onboarded').eq('username',username).maybeSingle())
-    return json({ tutorError,planning:{startedAt:planning?.started_at||null,ready:planning?.onboarded===true,revision:Number(planning?.revision||0)},queue:{active:checked(queue).find(job=>job.status==='running')||null,queuedIds:checked(queue).filter(job=>['queued','waiting'].includes(job.status)).map(job=>job.id)}, hosts: connectedHosts, power, accounts:checked(accounts), google:await googleCalendarStatus(username), chats: checked(chats), deletedChats:bin, settings: checked(settings), runs: checked(runs).filter(r=>!removed.has(r.chat_id)).map(r=>({...r,message:'',reply:''})), provisioning: machine, personalChatGptAvailable: personalChatGptAllowed(username), hostedChatGptAvailable: false, recordings: false })
+    return json({ tutorError,planning:{startedAt:planning?.started_at||null,ready:planning?.onboarded===true,revision:Number(planning?.revision||0)},queue:{active:checked(queue).find(job=>job.status==='running')||null,queuedIds:checked(queue).filter(job=>['queued','waiting'].includes(job.status)).map(job=>job.id)}, hosts: connectedHosts, power, hostController, accounts:checked(accounts), google:await googleCalendarStatus(username), chats: checked(chats), deletedChats:bin, settings: checked(settings), runs: checked(runs).filter(r=>!removed.has(r.chat_id)).map(r=>({...r,message:'',reply:''})), provisioning: machine, personalChatGptAvailable: personalChatGptAllowed(username), hostedChatGptAvailable: false, recordings: false })
   }
   if(request.method==='GET'&&path==='/api/agent/vm/main'){
     const id=await ensureMainChat(username)

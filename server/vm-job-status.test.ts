@@ -14,3 +14,7 @@ test('queued work on a running VM never claims the computer is waking',()=>{
 })
 
 test('running VM with stale worker reports disconnection',()=>{assert.match(vmJobStatus(job,state({power:'online',hosts:[{online:false} as any]}),now),/worker disconnected/)} )
+test('queued work reports an unreachable controller instead of perpetual startup',()=>{
+ assert.match(vmJobStatus(job,state({power:'offline',hostController:{online:false,lastSeenAt:'2026-10-18T00:00:00Z'}}),now),/Windows host controller disconnected.*message is saved/)
+ assert.match(vmJobStatus({...job,created_at:'2026-10-18T00:00:00Z'},state({power:'starting'}),now),/Private computer unavailable/)
+})
