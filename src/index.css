@@ -3106,3 +3106,11 @@ html, body { touch-action: pan-x pan-y; }
 .checklist-search input { flex: 1; min-width: 0; border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; background: var(--surface); color: var(--text); font: inherit; font-size: 16px; }
 .checklist-filter-hidden { display: none !important; }
 .checklist-search-match { background: #f3d36a; color: #161616; border-radius: 2px; }
+
+/* The launch artwork lives on the whole screen, with no icon tile. */
+.flow-loading { position:fixed; inset:0; z-index:10000; margin:0; padding:0; background:#000; color:#aaa; }
+.flow-loading .flow-loading-art { width:min(85vw,65vh,520px); border-radius:0; animation:none; }
+.flow-loading .flow-fibres { border-radius:0; background-color:#000; filter:contrast(1.12); }
+:root[data-theme="light"] .flow-loading { background:#fff; color:#666; }
+:root[data-theme="light"] .flow-loading .flow-fibres { filter:contrast(1.12) invert(1); }
+.calendar-done-button.has-sync-error { outline:2px solid var(--danger,#d34b40); outline-offset:2px; }

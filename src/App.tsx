@@ -1,3 +1,4 @@
+import {mergeCalendarCompletion} from './lib/mergeCalendarCompletion'
 import {FlowLoading} from './components/FlowLoading'
 import {useIntensityCalibration} from './lib/intensityCalibration'
 import {CombinedChecklist} from './components/CombinedChecklist'
@@ -198,7 +199,7 @@ function CalendarApp({ username, onLogout }: { username: string; onLogout: () =>
   const [loadError, setLoadError] = useState('')
   const [saveError, setSaveError] = useState('')
   const mainRef = useRef<HTMLElement>(null)
-  const saveQueue = useRef<Promise<void>>(Promise.resolve())
+  const saveQueue = useRef<Promise<unknown>>(Promise.resolve())
   const persistedCalendar = useRef('')
   const [widgetSaving,setWidgetSaving]=useState(false)
   const latestCalendar=useRef({events,tags,hiddenTagIds,zoom,loaded,draft})
@@ -235,6 +236,7 @@ function CalendarApp({ username, onLogout }: { username: string; onLogout: () =>
 
   const applyState = useCallback((state: StoredState) => {
     persistedCalendar.current = calendarFingerprint(state)
+    latestCalendar.current = {...latestCalendar.current,...state}
     setEvents(state.events)
     setTags(state.tags)
     setHiddenTagIds(state.hiddenTagIds)
@@ -285,8 +287,11 @@ function CalendarApp({ username, onLogout }: { username: string; onLogout: () =>
     const fingerprint = calendarFingerprint(state)
     if (fingerprint === persistedCalendar.current) return
     const timer = window.setTimeout(() => {
-      saveQueue.current = saveQueue.current.catch(() => undefined).then(() => saveCalendar(state))
-        .then(() => { persistedCalendar.current = fingerprint; setSaveError('') })
+      saveQueue.current = saveQueue.current.catch(() => undefined).then(async () => {
+        if(fingerprint===persistedCalendar.current||fingerprint!==calendarFingerprint(latestCalendar.current))return
+        await saveCalendar(state)
+        persistedCalendar.current=fingerprint;setSaveError('')
+      })
         .catch((error) => setSaveError(error instanceof Error ? error.message : 'Could not save.'))
     }, 250)
     return () => window.clearTimeout(timer)
@@ -320,22 +325,26 @@ function CalendarApp({ username, onLogout }: { username: string; onLogout: () =>
     return () => { cancelled = true; window.clearInterval(timer); window.removeEventListener('focus', refresh);document.removeEventListener('visibilitychange',resume);window.removeEventListener('planner-calendar-refresh',refresh) }
   }, [tab, loaded, loadError, draft, events, tags, hiddenTagIds, zoom, applyState])
 
-  const completionQueue = useRef<Promise<unknown>>(Promise.resolve())
   function markCalendarDone(event: CalendarEvent, start: Date, checked=true): Promise<string> {
     const token = getToken()
-    const queued = completionQueue.current.catch(() => {}).then(() => {
+    const queued = saveQueue.current.catch(() => {}).then(() => {
       if (token !== getToken()) throw new Error('Your account changed. Open your current calendar.')
       return saveCalendarDone(event, start, checked)
     })
-    completionQueue.current = queued
+    saveQueue.current = queued
     return queued
   }
 
   async function saveCalendarDone(event:CalendarEvent,start:Date,checked=true){
     if(draft)throw new Error('Close the event editor before marking work done.')
-    await saveQueue.current
-    const baseline=calendarFingerprint(latestCalendar.current)
-    if(baseline!==persistedCalendar.current)throw new Error('Calendar changes are still saving. Try again in a moment.')
+    const local=latestCalendar.current
+    const baseline=calendarFingerprint(local)
+    // Completion shares the calendar write queue. Flush the debounce rather
+    // than rejecting a tap while an earlier calendar edit is still pending.
+    if(baseline!==persistedCalendar.current){
+      await saveCalendar({events:local.events,tags:local.tags,hiddenTagIds:local.hiddenTagIds,zoom:local.zoom})
+      persistedCalendar.current=baseline;setSaveError('')
+    }
     const current=await loadCalendar({adopt:false})
     let result
     for (let attempt = 0; ; attempt++) {
@@ -350,7 +359,15 @@ function CalendarApp({ username, onLogout }: { username: string; onLogout: () =>
     }
     const remote=await loadCalendar({adopt:false})
     if(calendarFingerprint(latestCalendar.current)===baseline){adoptCalendarRevision(remote.revision);applyState(remote)}
-    else setSaveError('Completion saved. You also edited the calendar; reconcile those edits before saving again.')
+    else {
+      // Keep edits made during the request, together with the server's newly
+      // committed completion flags, for the next ordinary calendar save.
+      adoptCalendarRevision(remote.revision)
+      persistedCalendar.current=calendarFingerprint(remote)
+      const merged=mergeCalendarCompletion(local,latestCalendar.current,remote)
+      latestCalendar.current={...latestCalendar.current,...merged}
+      setEvents(merged.events);setTags(merged.tags);setHiddenTagIds(merged.hiddenTagIds);setZoom(clampZoom(merged.zoom??DEFAULT_ZOOM));setSaveError('')
+    }
     if(!checked)return 'Event restored and linked checklist reopened.'
     const open=result.progress.filter(item=>!item.checked)
     return open.length?'Block saved. '+open.map(item=>item.blocked?'Additional required work is not yet fully mapped.':item.recurring?'Recurring checklist stays open.':`${item.completed} of ${item.total} required blocks done.`).join(' '):'Block saved and linked checklist item checked off.'

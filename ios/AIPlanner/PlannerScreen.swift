@@ -1,5 +1,6 @@
 import SwiftUI
 import SafariServices
+import WebKit
 
 @MainActor final class PlannerModel: ObservableObject {
     @Published var darkMode = UserDefaults.standard.bool(forKey: "planner-dark-mode")
@@ -37,8 +38,7 @@ struct PlannerScreen: View {
                         .buttonStyle(.borderedProminent).accessibilityIdentifier("retryPlanner")
                 }.padding(28).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18)).padding()
             } else if model.loading {
-                ProgressView("Opening Planner…").padding(24)
-                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
+                FlowLaunchLoading(dark: model.darkMode).ignoresSafeArea()
             }
         }
         .preferredColorScheme(model.darkMode ? .dark : .light)
@@ -58,4 +58,26 @@ struct SiteBrowser: UIViewControllerRepresentable {
     let url: URL
     func makeUIViewController(context: Context) -> SFSafariViewController { SFSafariViewController(url: url) }
     func updateUIViewController(_ controller: SFSafariViewController, context: Context) {}
+}
+
+// Bundle the same fibre renderer as the web loader; startup never waits for a cycle.
+private struct FlowLaunchLoading: UIViewRepresentable {
+    let dark: Bool
+    func makeUIView(context: Context) -> WKWebView {
+        let view = WKWebView()
+        view.isOpaque = false
+        view.backgroundColor = dark ? .black : .white
+        view.scrollView.isScrollEnabled = false
+        view.isUserInteractionEnabled = false
+        view.overrideUserInterfaceStyle = dark ? .dark : .light
+        if let data = NSDataAsset(name: "FlowLoading")?.data,
+           let html = String(data: data, encoding: .utf8) {
+            view.loadHTMLString(html, baseURL: nil)
+        }
+        return view
+    }
+    func updateUIView(_ view: WKWebView, context: Context) {
+        view.overrideUserInterfaceStyle = dark ? .dark : .light
+        view.backgroundColor = dark ? .black : .white
+    }
 }

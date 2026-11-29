@@ -7,12 +7,14 @@
     <link rel="apple-touch-icon" href="/flow-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <title>Flow</title>
+    <script>try{document.documentElement.dataset.theme=localStorage.getItem('ai-planner-theme')||'light'}catch{document.documentElement.dataset.theme='light'}</script>
+    <style>.flow-boot{position:fixed;inset:0;background:#000;color:#aaa;display:flex;align-items:center;justify-content:center;flex-direction:column;font:14px Roboto,sans-serif;gap:20px}.flow-boot img{width:min(85vw,65vh,520px);filter:contrast(1.12)}[data-theme=light] .flow-boot{background:white;color:#666}[data-theme=light] .flow-boot img{filter:contrast(1.12) invert(1)}</style>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet" />
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="flow-boot" role="status"><img src="/flow-loading-poster.webp" alt=""/>Opening your calendar…</div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
