@@ -3310,3 +3310,9 @@ html, body { touch-action: pan-x pan-y; }
 .connected-app-icon { background:transparent; align-self:flex-start; margin-top:4px; }
 .connected-app-icon img { width:32px; height:32px; object-fit:contain; border-radius:6px; }
 :root[data-theme=dark] .connected-app-icon img[src$="chatgpt.png"] { filter:invert(1); }
+/* Keep tag visibility and action columns aligned with the sidebar controls. */
+.tag-section { padding-left:20px; }
+.tag-item { padding-inline:0; }
+.tag-item .sidebar-check-target { justify-content:flex-start; }
+.tag-edit .tag-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.tag-list > li > .icon-btn,.tag-delete-placeholder { display:inline-flex; align-items:center; justify-content:center; padding:0; }
