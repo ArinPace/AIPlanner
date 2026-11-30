@@ -3256,3 +3256,12 @@ html, body { touch-action: pan-x pan-y; }
 
 .day-clock-item.is-folder.is-open.is-below-folder > .day-clock-card-slot { right:0; bottom:calc(50% + 2px); padding:0; }
 .day-clock-item.is-below-folder > .day-clock-folder-contents { top:calc(50% + 2px); left:0; right:0; width:100%; max-width:100%; height:calc(50% - 2px); }
+
+/* Narrow time-scaled week cards keep a readable, rotated label. */
+.week-scale-event { container-type:inline-size; }
+@container (max-width: 54px) {
+ .week-scale-event > .week-event-card { align-items:center; justify-content:center; padding:4px 1px; }
+ .week-scale-event > .week-event-card .week-card-title { display:block; writing-mode:vertical-rl; transform:rotate(180deg); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-height:100%; max-width:100%; font-size:12px; line-height:16px; flex-shrink:1; }
+ .week-scale-event > .week-event-card .week-card-meta { display:none; }
+ .week-scale-event > .week-event-card .week-folder-indicator { display:none; }
+}
