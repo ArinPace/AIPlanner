@@ -3279,3 +3279,5 @@ html, body { touch-action: pan-x pan-y; }
 .week-card-day:not(:first-child) .week-scale-hour > span { display:none; }
 @media(max-width:800px) { .week-columns-view { --week-column-width:calc((100cqw - 36px) / 2); scroll-padding-left:36px; } }
 .week-shared-ruler > div:last-child { margin-top:16px; }
+.week-scale-free.is-narrow { display:flex; align-items:center; justify-content:center; padding:4px 1px; overflow:hidden; }
+.week-scale-free.is-narrow > span { position:static; writing-mode:vertical-rl; transform:rotate(180deg); max-height:100%; max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:12px; line-height:16px; }
