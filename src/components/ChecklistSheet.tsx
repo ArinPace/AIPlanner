@@ -30,7 +30,7 @@ export function ChecklistSheet({open,title,page,onPageChange,onClose,children}:{
  useEffect(()=>{if(!open){if(closeTimer.current)clearTimeout(closeTimer.current);closingRef.current=false;setClosing(false);setOffset(0)};if(!open)window.dispatchEvent(new CustomEvent('planner-client-settings',{detail:{open:false}}));if(open&&!ref.current?.open)ref.current?.showModal();else if(!open&&ref.current?.open)ref.current.close()},[open])
  useEffect(()=>{
   const node=ref.current;if(!open||!node)return
-  let frame=0,pendingSlide=0,wheelTimer:ReturnType<typeof setTimeout>|undefined
+  let frame=0,pendingSlide=0,wheelStartOffset=0,wheelTimer:ReturnType<typeof setTimeout>|undefined
   const paint=()=>{frame=0;if(track.current){track.current.style.transition="none";track.current.style.transform=`translate3d(calc(${-100*pageIndex}% + ${pendingSlide}px),0,0)`}}
   let start:{x:number;y:number;dismiss:boolean}|null=null,signaled=false,down=0,horizontal=0,touchX=0,touchAt=0,touchVelocity=0
   const begin=(target:EventTarget|null,x:number,y:number)=>{
@@ -67,7 +67,13 @@ export function ChecklistSheet({open,title,page,onPageChange,onClose,children}:{
   const wheel=(event:WheelEvent)=>{
    if(event.ctrlKey||event.metaKey)return
    const gesture=wheelGesture.current,now=performance.now()
-   if(now-gesture.last>220){gesture.distance=0;gesture.finished=false;gesture.delta=0}
+   const reversed=gesture.distance*event.deltaX<0&&Math.abs(event.deltaX)>=5
+   const fresh=now-gesture.last>120||reversed
+   if(fresh){
+    gesture.distance=0;gesture.finished=false;gesture.delta=0
+    if(wheelTimer)clearTimeout(wheelTimer)
+    wheelStartOffset=track.current?new DOMMatrixReadOnly(getComputedStyle(track.current).transform).m41+pageIndex*node.clientWidth:0
+   }
    if(!horizontal&&Math.abs(event.deltaX)<=Math.abs(event.deltaY)*1.1)return
    if(event.target instanceof Element&&event.target.closest('input,textarea,select'))return
    const elapsed=gesture.last?Math.max(8,now-gesture.last):16,previousDelta=gesture.delta
@@ -78,7 +84,7 @@ export function ChecklistSheet({open,title,page,onPageChange,onClose,children}:{
    gesture.delta=Math.abs(delta);gesture.distance+=delta
    horizontal=-gesture.distance
    const allowed=pageIndex===0?Math.min(0,horizontal):pageIndex===2?Math.max(0,horizontal):horizontal
-   pendingSlide=Math.max(-node.clientWidth,Math.min(node.clientWidth,allowed))
+   pendingSlide=Math.max(-node.clientWidth,Math.min(node.clientWidth,wheelStartOffset+allowed))
    if(!signaled){signaled=true;signal();setPaging(true)}
    if(!frame)frame=requestAnimationFrame(paint)
    if(wheelTimer)clearTimeout(wheelTimer)

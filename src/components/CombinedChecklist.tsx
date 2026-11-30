@@ -9,7 +9,7 @@ export function CombinedChecklist({active,events}:{active:boolean;events:Calenda
  const [state,setState]=useState(()=>peekFilesCache()),[error,setError]=useState(''),[busy,setBusy]=useState(false)
  const sort=useChecklistSort()
  const filters=useContext(ChecklistFiltersContext)
- useEffect(()=>{if(!active)return;let cancelled=false;const cached=peekFilesCache();if(cached)setState(cached);void loadFiles({maxAge:30000}).then(next=>{if(!cancelled)setState(current=>current&&current.revision!==undefined&&current.revision===next.revision?current:next)}).catch(e=>{if(!cancelled)setError(e.message)});return()=>{cancelled=true}},[active])
+ useEffect(()=>{let cancelled=false;const cached=peekFilesCache();if(cached)setState(cached);void loadFiles({maxAge:30000}).then(next=>{if(!cancelled)setState(current=>current&&current.revision!==undefined&&current.revision===next.revision?current:next)}).catch(e=>{if(!cancelled)setError(e.message)});return()=>{cancelled=true}},[active])
  const rows=useMemo(()=>(state?.files||[]).filter(note=>note.systemRole==='work'||note.systemRole==='todo'||['to do','todo','tasks','work'].includes(note.name.trim().toLowerCase())).flatMap(note=>{
   const labels=checklistSchedule(events,note.id)
   return note.content.split('\n').flatMap((line,index)=>{const match=line.match(/^\s*- \[([ xX])\] (.*)$/);if(!match)return [];const id=line.match(/\[item:([^\]]+)\]/)?.[1],urgency=line.match(/\[urgency:(\d+)\]/)?.[1];return [{note,index,checked:match[1].toLowerCase()==='x',urgency:urgency?Number(urgency):null,text:match[2].replace(/\[(?:item:[^\]]+|urgency:\d+)\]\s*/g,'').replace(/&amp;/g,'&'),label:id?labels[id]:undefined}]})
