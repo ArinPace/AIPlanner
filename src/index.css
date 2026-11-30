@@ -3293,3 +3293,17 @@ html, body { touch-action: pan-x pan-y; }
 .week-column-list-contents > div { height:64px; margin-bottom:4px; }
 .week-column-list-contents .day-clock-card { height:100%; }
 @media(max-width:800px) { .week-columns-view.is-list { --week-column-width:50cqw; scroll-padding-left:0; } }
+/* Keep task paging isolated from the calendar and match the note lists. */
+.checklist-sheet::backdrop { backdrop-filter:none; }
+.checklist-pages-viewport { contain:paint; overscroll-behavior:contain; }
+.checklist-pages-track { will-change:auto; }
+.checklist-sheet.is-paging .checklist-pages-track { will-change:transform; }
+.checklist-sheet .apple-note-scroll { overscroll-behavior:contain; }
+.combined-checklist { box-sizing:border-box; min-height:0; font-size:15px; line-height:1.5; padding:8px 20px 32px; zoom:var(--visual-zoom,1); }
+.combined-checklist-row { gap:9px; margin-bottom:8px; content-visibility:auto; contain-intrinsic-size:auto 54px; }
+.combined-checklist-row .chat-markdown { font-size:inherit; line-height:inherit; }
+.combined-checklist-row input { appearance:none; -webkit-appearance:none; width:17px; height:17px; border:1px solid var(--muted); border-radius:50%; background:transparent; cursor:pointer; }
+.combined-checklist-row input:checked { background:var(--blue); border-color:var(--blue); box-shadow:inset 0 0 0 3px var(--panel); }
+.combined-checklist-row input:focus-visible { outline:2px solid var(--blue); outline-offset:2px; }
+.combined-urgency { flex:none; font-size:12px; line-height:20px; padding:0 5px; margin-top:1px; }
+.combined-time { max-width:105px; white-space:normal; background:color-mix(in srgb,var(--blue) 12%,var(--panel)); color:var(--blue); text-align:center; }
