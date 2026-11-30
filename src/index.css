@@ -3137,7 +3137,7 @@ html, body { touch-action: pan-x pan-y; }
 .day-clock-folder-contents { box-shadow:none; }
 
 /* Available time is a quiet background, never a boxed competing appointment. */
-.day-clock-card.is-free-slot { border:0 !important; border-left:1px solid var(--line) !important; border-radius:0; background:var(--bg) !important; }
+.day-clock-card.is-free-slot { border:0 !important; border-left:1px solid var(--line) !important; border-radius:0; background:transparent !important; }
 .day-clock-card.is-free-slot > .calendar-completion-action { align-self:flex-start; }
 .day-clock-card.is-short.is-free-slot .day-clock-card-main { visibility:hidden; }
 .day-clock-card .event-original-title { display:inline; }
