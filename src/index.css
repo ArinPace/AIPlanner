@@ -3143,3 +3143,9 @@ html, body { touch-action: pan-x pan-y; }
 .day-clock-card .event-original-title { display:inline; }
 .day-clock-card .event-original-title::after { content:none; }
 .day-clock-card.is-completed-free-time .event-original-title { text-decoration:line-through; text-decoration-thickness:1px; }
+
+.day-clock-history { margin:0 0 12px 48px; border:1px solid var(--line); border-radius:8px; color:var(--muted); }
+.day-clock-history > summary { padding:9px 10px; cursor:pointer; font-size:12px; }
+.day-clock-history > .day-clock-child-list { width:100%; }
+.day-clock-history .event-free-label { display:none; }
+.day-clock-history .day-clock-card { animation:none; }
