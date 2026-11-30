@@ -12,6 +12,7 @@ export function ChecklistSheet({open,title,page,onPageChange,onClose,children}:{
  useEffect(()=>{if(!open)return;const find=(event:KeyboardEvent)=>{if((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==='f'){event.preventDefault();setSearchOpen(true);searchInput.current?.focus();searchInput.current?.select()}};document.addEventListener('keydown',find);return()=>document.removeEventListener('keydown',find)},[open])
  const pages=['combined','todo','work'] as const
  const pageIndex=pages.indexOf(page)
+ const gesturePage=useRef(page);gesturePage.current=page
  const wheelGesture=useRef({distance:0,last:0,finished:false,delta:0})
  const track=useRef<HTMLDivElement>(null)
  const ref=useRef<HTMLDialogElement>(null),changePage=useRef(onPageChange);changePage.current=onPageChange
@@ -31,10 +32,11 @@ export function ChecklistSheet({open,title,page,onPageChange,onClose,children}:{
  useEffect(()=>{
   const node=ref.current;if(!open||!node)return
   let frame=0,pendingSlide=0,wheelStartOffset=0,wheelTimer:ReturnType<typeof setTimeout>|undefined
-  const paint=()=>{frame=0;if(track.current){track.current.style.transition="none";track.current.style.transform=`translate3d(calc(${-100*pageIndex}% + ${pendingSlide}px),0,0)`}}
-  let start:{x:number;y:number;dismiss:boolean}|null=null,signaled=false,down=0,horizontal=0,touchX=0,touchAt=0,touchVelocity=0
+  const paint=()=>{frame=0;if(track.current){track.current.style.transition="none";track.current.style.transform=`translate3d(calc(${-100*pages.indexOf(gesturePage.current)}% + ${pendingSlide}px),0,0)`}}
+  let start:{x:number;y:number;dismiss:boolean}|null=null,signaled=false,down=0,horizontal=0,touchX=0,touchAt=0,touchVelocity=0,touchStartOffset=0
   const begin=(target:EventTarget|null,x:number,y:number)=>{
    signaled=false;down=0;horizontal=0;touchX=x;touchAt=performance.now();touchVelocity=0
+   touchStartOffset=track.current?new DOMMatrixReadOnly(getComputedStyle(track.current).transform).m41+pages.indexOf(gesturePage.current)*node.clientWidth:0
    start=target instanceof Element&&!target.closest('input,textarea,button,select')?{x,y,dismiss:Boolean(target.closest('header'))||(node.querySelector('[data-checklist-active="true"] .apple-note-scroll')?.scrollTop||0)<=0}:null
   }
   const move=(x:number,y:number,event:Event)=>{
@@ -47,18 +49,18 @@ export function ChecklistSheet({open,title,page,onPageChange,onClose,children}:{
    if(!signaled){signaled=true;signal()}
    const now=performance.now();touchVelocity=(x-touchX)/Math.max(8,now-touchAt);touchX=x;touchAt=now
    horizontal=dx
-   const allowed=pageIndex===0?Math.min(0,dx):pageIndex===2?Math.max(0,dx):dx
+   const allowed=pages.indexOf(gesturePage.current)===0?Math.min(0,dx):pages.indexOf(gesturePage.current)===2?Math.max(0,dx):dx
    if(!frame){setPaging(true);frame=requestAnimationFrame(paint)}
-   pendingSlide=Math.max(-node.clientWidth,Math.min(node.clientWidth,allowed))
+   pendingSlide=Math.max(-node.clientWidth,Math.min(node.clientWidth,touchStartOffset+allowed))
   }
   const finish=(cancel=false,threshold=node.clientWidth*.23)=>{
    if(frame){cancelAnimationFrame(frame);frame=0}
-   let next=page
-   if(!cancel&&Math.abs(horizontal)>threshold){next=pages[Math.max(0,Math.min(2,pageIndex+(horizontal<0?1:-1)))]}
+   let next=gesturePage.current
+   if(!cancel&&Math.abs(horizontal)>threshold){next=pages[Math.max(0,Math.min(2,pages.indexOf(gesturePage.current)+(horizontal<0?1:-1)))]}
    if(track.current){track.current.style.transition="";track.current.style.transform=`translate3d(${-100*pages.indexOf(next)}%,0,0)`}
    const shouldDismiss=!cancel&&down>=42
    if(shouldDismiss)dismiss()
-   if(!cancel&&Math.abs(horizontal)>threshold){changePage.current(next)}
+   if(!cancel&&Math.abs(horizontal)>threshold){gesturePage.current=next;changePage.current(next)}
    start=null;down=0;horizontal=0;if(!shouldDismiss)setOffset(0);setPaging(false)
   }
   const touchStart=(event:TouchEvent)=>{if(event.touches.length===1)begin(event.target,event.touches[0].clientX,event.touches[0].clientY);else start=null}
@@ -68,22 +70,21 @@ export function ChecklistSheet({open,title,page,onPageChange,onClose,children}:{
    if(event.ctrlKey||event.metaKey)return
    const gesture=wheelGesture.current,now=performance.now()
    const reversed=gesture.distance*event.deltaX<0&&Math.abs(event.deltaX)>=5
-   const fresh=now-gesture.last>120||reversed
+   const fresh=gesture.finished||now-gesture.last>120||reversed
    if(fresh){
     gesture.distance=0;gesture.finished=false;gesture.delta=0
     if(wheelTimer)clearTimeout(wheelTimer)
-    wheelStartOffset=track.current?new DOMMatrixReadOnly(getComputedStyle(track.current).transform).m41+pageIndex*node.clientWidth:0
+    wheelStartOffset=track.current?new DOMMatrixReadOnly(getComputedStyle(track.current).transform).m41+pages.indexOf(gesturePage.current)*node.clientWidth:0
    }
    if(!horizontal&&Math.abs(event.deltaX)<=Math.abs(event.deltaY)*1.1)return
    if(event.target instanceof Element&&event.target.closest('input,textarea,select'))return
-   const elapsed=gesture.last?Math.max(8,now-gesture.last):16,previousDelta=gesture.delta
+   const elapsed=fresh?16:gesture.last?Math.max(8,now-gesture.last):16,previousDelta=gesture.delta
    gesture.last=now
    if(event.cancelable)event.preventDefault()
-   if(gesture.finished)return
    const delta=event.deltaX*(event.deltaMode===1?16:event.deltaMode===2?node.clientWidth:1)
    gesture.delta=Math.abs(delta);gesture.distance+=delta
    horizontal=-gesture.distance
-   const allowed=pageIndex===0?Math.min(0,horizontal):pageIndex===2?Math.max(0,horizontal):horizontal
+   const allowed=pages.indexOf(gesturePage.current)===0?Math.min(0,horizontal):pages.indexOf(gesturePage.current)===2?Math.max(0,horizontal):horizontal
    pendingSlide=Math.max(-node.clientWidth,Math.min(node.clientWidth,wheelStartOffset+allowed))
    if(!signaled){signaled=true;signal();setPaging(true)}
    if(!frame)frame=requestAnimationFrame(paint)
