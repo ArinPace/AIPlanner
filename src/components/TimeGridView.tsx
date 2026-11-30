@@ -15,7 +15,7 @@ import { freeTimeAppearance, withFreeTime, isFreeTimeRow, type ScheduleRow } fro
 import { eventAppearance } from '../lib/eventAppearance'
 import { PlannerDate as Date } from '../lib/timezone.js'
 import { urgencyColor } from '../lib/urgencyColor'
-import { Fragment,useEffect,useLayoutEffect, useRef,useState,type ReactNode,type CSSProperties } from 'react'
+import { Fragment,useEffect,useLayoutEffect, useRef,useState,useMemo,type ReactNode,type CSSProperties } from 'react'
 import {occurrenceFolderGroups,folderExpanded,folderOccurrenceKey} from '../lib/eventFolders'
 import type { CalendarEvent, CalendarView, Occurrence, Tag } from '../types'
 import { eventColor } from '../lib/colors'
@@ -76,13 +76,17 @@ export function TimeGridView({ intensityCalibration,visibleEventIds, onFreeTimeC
   const showItemCounts=useFolderItemCounts()
   const rowControls=useCalendarRowControls()
   const folderAnimations=useFolderAnimations()
-  const dayIntensity = (day: Date) => calendarIntensity(busyOccurrences,tags,startOfDay(day).getTime(),addDays(startOfDay(day),1).getTime(),intensityCalibration)
-  const agendaDays:Date[]=[]
-  if(agendaRange)for(let day=startOfDay(agendaRange.start);day<=agendaRange.end;day=addDays(day,1))agendaDays.push(day)
-  const days = view === 'day' ? [startOfDay(cursor)] : weekLayout==='grid'?Array.from({length:multiDayCount},(_,index)=>addDays(startOfDay(cursor),index)):agendaRange?agendaDays:getWeekDays(cursor)
+  const continuousDay=view==='day'&&Boolean(agendaRange)
+  const days=useMemo(()=>{
+    if(agendaRange){const result:Date[]=[];for(let day=startOfDay(agendaRange.start);day<=agendaRange.end;day=addDays(day,1))result.push(day);return result}
+    if(view==='day')return [startOfDay(cursor)]
+    return weekLayout==='grid'?Array.from({length:multiDayCount},(_,index)=>addDays(startOfDay(cursor),index)):getWeekDays(cursor)
+  },[agendaRange,cursor,view,weekLayout,multiDayCount])
+  const intensityByDay=useMemo(()=>new Map(days.map(day=>[toDateInput(day),calendarIntensity(busyOccurrences,tags,startOfDay(day).getTime(),addDays(startOfDay(day),1).getTime(),intensityCalibration)])),[days,busyOccurrences,tags,intensityCalibration])
+  const dayIntensity=(day:Date)=>intensityByDay.get(toDateInput(day))!
   const scrollRef = useRef<HTMLDivElement>(null)
   const weekScrollRef=useRef<HTMLDivElement>(null)
-  useWeekSwipe(weekScrollRef, active && view === 'week' && Boolean(onWeekNavigate), onWeekNavigate)
+  useWeekSwipe(weekScrollRef, active && view === 'week' && !agendaRange && Boolean(onWeekNavigate), onWeekNavigate)
   const mobileNowRef=useRef<HTMLDivElement>(null)
   const [,setClockTick]=useState(0)
   useEffect(()=>{
@@ -102,7 +106,7 @@ export function TimeGridView({ intensityCalibration,visibleEventIds, onFreeTimeC
   },[busyOccurrences])
   const bodyRef=useRef<HTMLDivElement>(null)
   const [openedFolders,setOpenedFolders]=useState<Set<string>>(()=>new Set())
-  const now=new Date(),grouped=occurrenceFolderGroups(view==='week'&&weekLayout!=='grid'?busyOccurrences:occurrences),busyGrouped=occurrenceFolderGroups(busyOccurrences)
+  const now=new Date(),grouped=useMemo(()=>occurrenceFolderGroups(continuousDay||(view==='week'&&weekLayout!=='grid')?busyOccurrences:occurrences),[continuousDay,view,weekLayout,busyOccurrences,occurrences]),busyGrouped=useMemo(()=>occurrenceFolderGroups(busyOccurrences),[busyOccurrences])
   const folderOpen=(item:Occurrence)=>folderExpanded(item,now.getTime(),openedFolders)
   const hiddenRow=(item:ScheduleRow)=>(!showFreeTime&&isFreeTimeRow(item))||(!item.freeTime&&visibleEventIds!==undefined&&!visibleEventIds.has(item.event.id))
   function folderChildren(item:Occurrence,day?:Date):ScheduleRow[]{
@@ -121,13 +125,13 @@ export function TimeGridView({ intensityCalibration,visibleEventIds, onFreeTimeC
   const hourHeight = Math.round((regularWeek ? BASE_HOUR_HEIGHT : Math.max(BASE_HOUR_HEIGHT,Math.ceil(22*60/shortest),Math.ceil(folderHeight))) * zoom)
 
   const dayKey=toDateInput(cursor)
-  const todayKey=toDateInput(now),mobileWeek=(view==='week' && !regularWeek)||(view==='day'&&showTimeMarkers)
+  const todayKey=toDateInput(now),mobileWeek=continuousDay||(view==='week' && !regularWeek)||(view==='day'&&showTimeMarkers)
   const containsToday=days.some(day=>toDateInput(day)===todayKey)
   useLayoutEffect(() => {
     if(!active)return
     const node = mobileWeek?weekScrollRef.current:scrollRef.current
     if (!node) return
-    const key=view+'/'+cursor.getTime()+'/'+dayKey+'/'+todayKey+'/'+(mobileWeek?'mobile':'grid')+'/'+(mobileWeek&&scaleToDuration)+'/'+showTimeMarkers,previous=previousLayout.current
+    const key=[view,cursor.getTime(),dayKey,mobileWeek?'agenda':'grid',mobileWeek&&scaleToDuration,showTimeMarkers].join('/'),previous=previousLayout.current
     const keepGridPosition = regularWeek && previous?.gridWeek
     if(previous?.key!==key && !keepGridPosition){
       if(mobileWeek){
@@ -147,12 +151,12 @@ export function TimeGridView({ intensityCalibration,visibleEventIds, onFreeTimeC
   }, [active,view,cursor,dayKey,todayKey,mobileWeek,hourHeight,containsToday,scaleToDuration,regularWeek,showTimeMarkers])
 
   const extensionRef=useRef(onAgendaExtend);extensionRef.current=onAgendaExtend
-  const pendingExtension=useRef<{height:number;top:number;prepend:boolean;anchor:number}|null>(null)
+  const pendingExtension=useRef<{height:number;prepend:boolean;anchor:number}|null>(null)
   const rangeKey=days[0]?.toISOString()+'/'+days[days.length-1]?.toISOString()
   useLayoutEffect(()=>{
     const node=weekScrollRef.current,pending=pendingExtension.current
     if(!node||!pending)return
-    if(pending.anchor===cursor.getTime()&&pending.prepend)node.scrollTop=pending.top+node.scrollHeight-pending.height
+    if(pending.anchor===cursor.getTime()&&pending.prepend)node.scrollTop+=node.scrollHeight-pending.height
     pendingExtension.current=null
   },[rangeKey,cursor])
   const visibleDateCallback=useRef(onVisibleDateChange)
@@ -161,14 +165,16 @@ export function TimeGridView({ intensityCalibration,visibleEventIds, onFreeTimeC
     const node=weekScrollRef.current
     if(!active||!mobileWeek||!node)return
     let frame=0,last=''
+    const sections=Array.from(node.querySelectorAll<HTMLElement>('[data-calendar-day]'))
     const report=()=>{
       frame=0
       const top=node.getBoundingClientRect().top+1
-      const sections=Array.from(node.querySelectorAll<HTMLElement>('[data-calendar-day]'))
-      const section=sections.find(section=>section.getBoundingClientRect().bottom>top)
+      let left=0,right=sections.length
+      while(left<right){const middle=(left+right)>>>1;if(sections[middle].getBoundingClientRect().bottom<=top)left=middle+1;else right=middle}
+      const section=sections[left]
       const key=section?.dataset.calendarDay
       if(key&&key!==last){last=key;visibleDateCallback.current?.(new Date(key+'T12:00:00'))}
-      if(extensionRef.current&&!pendingExtension.current){const prepend=node.scrollTop<240;if(prepend||node.scrollHeight-node.clientHeight-node.scrollTop<400){pendingExtension.current={height:node.scrollHeight,top:node.scrollTop,prepend,anchor:cursor.getTime()};extensionRef.current(prepend?-1:1)}}
+      if(extensionRef.current&&!pendingExtension.current){const prepend=node.scrollTop<240;if(prepend||node.scrollHeight-node.clientHeight-node.scrollTop<400){pendingExtension.current={height:node.scrollHeight,prepend,anchor:cursor.getTime()};extensionRef.current(prepend?-1:1)}}
     }
     const scroll=()=>{if(!frame)frame=requestAnimationFrame(report)}
     node.addEventListener('scroll',scroll,{passive:true});scroll()
@@ -228,7 +234,7 @@ export function TimeGridView({ intensityCalibration,visibleEventIds, onFreeTimeC
       const eligible=!folder&&!item.freeTime&&completionLeaves(item).length>0
       const row=<div className={'agenda-grid-row'+completionClass(item)+(eligible?' has-completion':'')+(folder?' is-folder-row':'')+(depth?' is-nested':'')+(filtered?' is-filtered':'')+(rowControls==='left'?' has-left-controls':'')} style={{...rowAppearance,background:depth?'transparent':rowAppearance.background,'--agenda-row-border':('border' in rowAppearance?rowAppearance.border:'none'),'--agenda-row-fill':rowAppearance.background==='transparent'?'var(--bg)':rowAppearance.background} as CSSProperties & {[key:`--${string}`]:string|number|undefined}} data-depth={depth} inert={filtered} aria-hidden={filtered?true:undefined}>
         <div className="agenda-indent">{depth>0&&<span className="agenda-tree-line" aria-hidden="true"/>}{folder?<button type="button" className="agenda-disclosure" aria-label={(open?'Collapse folder ':'Expand folder ')+item.event.title} aria-expanded={Boolean(open)} onClick={()=>toggleFolder(item)}><FolderChevron open={Boolean(open)}/></button>:rowControls==='left'?(eligible?doneButton(item,true):<span className="agenda-event-bullet" aria-hidden="true"/>):null}</div>
-        <button type="button" className={'event-chip mobile-week-event'+(folder?' is-folder':'')+completionClass(item)} style={{...(depth?rowAppearance:{}),...(scaleToDuration&&view==='week'&&depth===0?{height:folder&&open&&!item.event.allDay&&!item.event.reminder?Math.max(40,40*zoom):durationHeight(item,'week',zoom,startOfDay(day).getTime(),addDays(startOfDay(day),1).getTime())}:{}),...(folder?{transition:folderAnimations?'height 480ms cubic-bezier(.25,.1,.25,1)':'none'}:{})}} title={item.event.title} aria-expanded={folder?Boolean(open):undefined} onClick={()=>folder?toggleFolder(item):selectEvent(item)}>
+        <button type="button" className={'event-chip mobile-week-event'+(folder?' is-folder':'')+completionClass(item)} style={{...(depth?rowAppearance:{}),...(scaleToDuration&&(view==='week'||continuousDay)&&depth===0?{height:folder&&open&&!item.event.allDay&&!item.event.reminder?Math.max(40,40*zoom):durationHeight(item,'week',zoom,startOfDay(day).getTime(),addDays(startOfDay(day),1).getTime())}:{}),...(folder?{transition:folderAnimations?'height 480ms cubic-bezier(.25,.1,.25,1)':'none'}:{})}} title={item.event.title} aria-expanded={folder?Boolean(open):undefined} onClick={()=>folder?toggleFolder(item):selectEvent(item)}>
           <span className="mobile-week-time">{item.event.allDay?(item.event.reminder?'Reminder':'All day'):item.event.reminder?formatTimeCompact(item.start):formatTimeCompact(item.start)+'–'+formatTimeCompact(item.end)}</span>
           <span className="event-title">{item.event.urgency!=null&&<span className="event-urgency-badge" style={urgencyColor(item.event.urgency)}>{item.event.urgency}</span>}{titleContent(item)}</span>
           {folder&&showItemCounts&&<small className="folder-event-count">{children.length} {children.length===1?'item':'items'}</small>}
@@ -251,7 +257,7 @@ export function TimeGridView({ intensityCalibration,visibleEventIds, onFreeTimeC
   }
 
   return (
-    <div ref={weekScrollRef} data-layout={mobileWeek?'agenda':'grid'} className={`time-view-scroll ${mobileWeek ? 'has-mobile-week' : regularWeek ? 'week-time-grid' : ''}`}>
+    <div ref={weekScrollRef} data-calendar-mode={view} data-layout={mobileWeek?'agenda':'grid'} className={`time-view-scroll ${mobileWeek ? 'has-mobile-week' : regularWeek ? 'week-time-grid' : ''}`}>
       {mobileWeek && <div className={'mobile-week'+(scaleToDuration?' is-duration-scaled':'')}>
         {days.map(day => {
           const items = withFreeTime(grouped.top.filter(item => clipToDay(item, day)), busyGrouped.top, startOfDay(day), addDays(startOfDay(day),1))
@@ -267,7 +273,7 @@ export function TimeGridView({ intensityCalibration,visibleEventIds, onFreeTimeC
         })}
       </div>}
       {regularWeek&&onMultiDayDate&&<nav className="multi-day-strip" aria-label="Choose multi-day start">{Array.from({length:7},(_,index)=>addDays(startOfDay(cursor),index-2)).map(day=><button type="button" key={toDateInput(day)} aria-label={day.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'})} aria-pressed={toDateInput(day)===toDateInput(cursor)} className={days.some(shown=>toDateInput(shown)===toDateInput(day))?'in-range':''} onClick={()=>onMultiDayDate(day)}><small>{day.toLocaleDateString('en-US',{weekday:'narrow'})}</small><span>{day.getDate()}</span></button>)}</nav>}
-      <div className={`time-view is-${view}`}>
+      {!mobileWeek&&<div className={`time-view is-${view}`}>
       {!regularWeek&&<div className={`time-header days-${days.length}`}>
         <div className="gutter" />
         {days.map((day) => (
@@ -386,6 +392,6 @@ export function TimeGridView({ intensityCalibration,visibleEventIds, onFreeTimeC
           })}
         </div>
       </div>
-    </div></div>
+    </div>}</div>
   )
 }

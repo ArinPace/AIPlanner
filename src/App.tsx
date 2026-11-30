@@ -21,7 +21,7 @@ import {WidgetTaskFeedback} from './components/WidgetTaskFeedback'
 import {ScreenTimePanel} from './components/ScreenTimePanel'
 import {RECOVERY_TAB} from './lib/attachmentRecovery'
 import { PlannerDate as Date } from './lib/timezone.js'
-import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { startTransition, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { FilesView } from './components/FilesView'
 import { AgentView } from './components/AgentView'
 import { EventModal } from './components/EventModal'
@@ -181,7 +181,7 @@ function CalendarApp({ username, onLogout }: { username: string; onLogout: () =>
   const [view, setView] = useState<CalendarView>('day')
   const [visibleDate,setVisibleDate]=useState(cursor)
   useEffect(()=>setVisibleDate(cursor),[cursor,view])
-  const reportVisibleDate=useCallback((date:Date)=>setVisibleDate(current=>toDateInput(current)===toDateInput(date)?current:date),[])
+  const reportVisibleDate=useCallback((date:Date)=>startTransition(()=>setVisibleDate(current=>toDateInput(current)===toDateInput(date)?current:date)),[])
   const [filesSidebar,setFilesSidebar]=useState(()=>window.innerWidth>600)
   const [agentSidebar,setAgentSidebar]=useState(()=>window.innerWidth>700)
   const [sidebarOpen, setSidebarOpen] = useState(() => window.matchMedia('(min-width: 861px)').matches)
@@ -630,14 +630,13 @@ function CalendarApp({ username, onLogout }: { username: string; onLogout: () =>
               agendaRange={view==='day'?range:undefined}
               onAgendaExtend={direction=>setAgendaWindow(current=>{const base=current?.anchor===cursor.toISOString()?current:visibleRange(cursor,'week');return {anchor:cursor.toISOString(),start:direction<0?addDays(base.start,-7):base.start,end:direction>0?addDays(base.end,7):base.end}})}
               onMultiDayDate={setCursor}
-              onWeekNavigate={direction => setCursor(current => addDays(current, direction * 7))}
               weekLayout="list"
               showTimeMarkers={calendarDisplay.settings.dayTimeMarkers}
               scaleToDuration={calendarDisplay.settings.week}
               onEventDone={markCalendarDone}
               active={tab==='calendar'}
               cursor={cursor}
-              view={view === 'day' ? 'week' : view}
+              view={view}
               zoom={zoom}
               occurrences={occurrences}
               busyOccurrences={busyOccurrences}
