@@ -75,6 +75,8 @@ export function SettingsPanel({ calendarDisplay, zoom, onZoomChange, onClose, on
         }} />
       </label>
       <details className="settings-group"><summary>More display options</summary>
+      <label className="settings-theme"><span>Scale day view to duration</span><input type="checkbox" role="switch" aria-label="Scale day view to duration" checked={calendarDisplay.settings.week} disabled={calendarDisplay.saving||calendarDisplay.settings.dayTimeMarkers} onChange={e=>void calendarDisplay.change('week',e.target.checked)}/></label>
+      {calendarDisplay.settings.dayTimeMarkers&&<p className="quiet">Time markers use true duration. Turn them off to adjust day row scaling.</p>}
         <label className="settings-theme"><span>Show intensity</span><input type="checkbox" role="switch" checked={showIntensity} onChange={e=>setShowIntensity(e.target.checked)}/></label>
         <label className="settings-theme"><span>Show event difficulty</span><input type="checkbox" role="switch" checked={showDifficulty} onChange={e=>setEventDifficulty(e.target.checked)}/></label>
       <label className="settings-theme"><span>Translucence</span><input type="checkbox" role="switch" checked={translucence} onChange={event=>setTranslucence(event.target.checked)}/></label>
