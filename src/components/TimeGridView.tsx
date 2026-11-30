@@ -241,7 +241,7 @@ export function TimeGridView({ intensityCalibration,visibleEventIds, onFreeTimeC
   }
 
   function clockCard(item:ScheduleRow,{folder,open,toggle,height}:TimelineCardOptions){
-    return <div className={'day-clock-card'+completionClass(item)+(height<30?' is-short':'')} style={appearance(item)}>
+    return <div className={'day-clock-card'+(completed(item)||isFreeTimeRow(item)?' is-free-slot':'')+completionClass(item)+(height<30?' is-short':'')} style={appearance(item)}>
       {folder&&<button type="button" className="day-clock-disclosure" aria-label={(open?'Collapse folder ':'Expand folder ')+item.event.title} aria-expanded={open} onClick={toggle}><FolderChevron open={open}/></button>}
       <button type="button" className="day-clock-card-main" title={item.event.title+' · '+formatTimeCompact(item.start)+'–'+formatTimeCompact(item.end)} onClick={()=>folder?toggle?.():selectEvent(item)}>
         <strong>{item.event.urgency!=null&&<span className="event-urgency-badge" style={urgencyColor(item.event.urgency)}>{item.event.urgency}</span>}{titleContent(item)}</strong>{height>=36&&<small>{formatTimeCompact(item.start)}–{formatTimeCompact(item.end)}</small>}
@@ -262,7 +262,7 @@ export function TimeGridView({ intensityCalibration,visibleEventIds, onFreeTimeC
               <button type="button" className="text-btn" aria-label={'Add event on ' + day.toDateString()} onClick={() => onSlotClick(startOfDay(day), true)}>+</button>
             </div>
             {items.length === 0 && <p className="mobile-week-empty">No events</p>}
-            {showTimeMarkers?<DayTimeline day={day} now={now} zoom={zoom} rows={items} hidden={hiddenRow} childrenFor={item=>folderChildren(item,day)} renderCard={clockCard} reminderStyle={appearance} onSelect={selectEvent} onSlot={minute=>onSlotClick(new Date(day.getFullYear(),day.getMonth(),day.getDate(),Math.floor(minute/60),minute%60))} nowRef={mobileNowRef}/>:agendaRows(items,day,isToday(day))}
+            {showTimeMarkers?<DayTimeline day={day} now={now} zoom={zoom} rows={items} hidden={hiddenRow} available={item=>completed(item)||isFreeTimeRow(item)} childrenFor={item=>folderChildren(item,day)} renderCard={clockCard} reminderStyle={appearance} onSelect={selectEvent} onSlot={minute=>onSlotClick(new Date(day.getFullYear(),day.getMonth(),day.getDate(),Math.floor(minute/60),minute%60))} nowRef={mobileNowRef}/>:agendaRows(items,day,isToday(day))}
           </section>
         })}
       </div>}

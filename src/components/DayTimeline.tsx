@@ -3,20 +3,21 @@ import {formatHour,formatTimeCompact,isToday} from '../lib/dates'
 import {timelineBounds} from '../lib/dayTimeline'
 import {folderOccurrenceKey} from '../lib/eventFolders'
 import {layoutTimeCards} from '../lib/timeLayout'
-import type {ScheduleRow} from '../lib/freeTime'
+import {isFreeTimeRow,type ScheduleRow} from '../lib/freeTime'
 
 export type TimelineCardOptions={folder:boolean;open:boolean;toggle?:()=>void;height:number}
 type Props={
  day:Date;now:Date;zoom:number;rows:ScheduleRow[]
  childrenFor:(item:ScheduleRow)=>ScheduleRow[]
  hidden:(item:ScheduleRow)=>boolean
+ available?:(item:ScheduleRow)=>boolean
  renderCard:(item:ScheduleRow,options:TimelineCardOptions)=>ReactNode
  reminderStyle:(item:ScheduleRow)=>CSSProperties
  onSelect:(item:ScheduleRow)=>void
  onSlot:(minute:number)=>void
  nowRef?:Ref<HTMLDivElement>
 }
-export function DayTimeline({day,now,zoom,rows,childrenFor,hidden,renderCard,reminderStyle,onSelect,onSlot,nowRef}:Props){
+export function DayTimeline({day,now,zoom,rows,childrenFor,hidden,available=isFreeTimeRow,renderCard,reminderStyle,onSelect,onSlot,nowRef}:Props){
  const [expanded,setExpanded]=useState<Set<string>>(()=>new Set())
  const pixelsPerMinute=96*zoom/60
  const toggle=(key:string)=>setExpanded(current=>{const next=new Set(current);if(next.has(key))next.delete(key);else next.add(key);return next})
@@ -32,13 +33,15 @@ export function DayTimeline({day,now,zoom,rows,childrenFor,hidden,renderCard,rem
  }
  function cards(items:ScheduleRow[],origin=0):ReactNode{
   const shown=items.filter(item=>!item.event.allDay&&!hidden(item))
-  const placed=layoutTimeCards(shown.filter(item=>!item.event.reminder).map(item=>{
+  const timed=shown.filter(item=>!item.event.reminder).map(item=>{
    const bounds=timelineBounds(item,day)
    return {item,top:(bounds.start-origin)*pixelsPerMinute,bottom:(bounds.end-origin)*pixelsPerMinute,bounds}
-  }))
+  })
+  // Completed work is available time, so it must not narrow live events.
+  const placed=[...timed.filter(row=>available(row.item)).map(row=>({...row,col:0,cols:1})),...layoutTimeCards(timed.filter(row=>!available(row.item)))]
   return <div className="day-clock-canvas">{placed.map(({item,top,bottom,col,cols,bounds})=>{
    const folder=item.event.eventKind==='folder',key=folderOccurrenceKey(item),open=folder&&expanded.has(key),height=Math.max(1,bottom-top)
-   return <div key={key} data-timeline-event={item.event.id} data-minute-start={bounds.start} data-minute-end={bounds.end} className={'day-clock-item'+(folder?' is-folder':'')+(open?' is-open':'')} style={{top,height,left:`calc(${col/cols*100}% + 3px)`,width:`calc(${100/cols}% - 6px)`}}>
+   return <div key={key} data-timeline-event={item.event.id} data-minute-start={bounds.start} data-minute-end={bounds.end} className={'day-clock-item'+(available(item)?' is-available':'')+(folder?' is-folder':'')+(open?' is-open':'')} style={{top,height,zIndex:open?7:available(item)?0:1,left:`calc(${col/cols*100}% + 3px)`,width:`calc(${100/cols}% - 6px)`}}>
     <div className="day-clock-card-slot">{renderCard(item,{folder,open,toggle:folder?()=>toggle(key):undefined,height})}</div>
     {open&&<div className="day-clock-folder-contents" data-ignore-week-swipe role="region" aria-label={item.event.title+' contents'} tabIndex={0}>{childCards(childrenFor(item))}</div>}
    </div>

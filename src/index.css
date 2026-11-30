@@ -3135,3 +3135,11 @@ html, body { touch-action: pan-x pan-y; }
 .day-clock-child-card > .day-clock-card { overflow:visible; }
 .day-clock-child-list .calendar-completion-action { position:sticky; right:0; z-index:2; background:inherit; border-radius:5px; }
 .day-clock-folder-contents { box-shadow:0 2px 5px #0002; }
+
+/* Available time is a quiet background, never a boxed competing appointment. */
+.day-clock-card.is-free-slot { border:0 !important; border-left:1px solid var(--line) !important; border-radius:0; background:var(--bg) !important; }
+.day-clock-card.is-free-slot > .calendar-completion-action { align-self:flex-start; }
+.day-clock-card.is-short.is-free-slot .day-clock-card-main { visibility:hidden; }
+.day-clock-card .event-original-title { display:inline; }
+.day-clock-card .event-original-title::after { content:none; }
+.day-clock-card.is-completed-free-time .event-original-title { text-decoration:line-through; text-decoration-thickness:1px; }
