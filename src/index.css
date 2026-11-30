@@ -3116,7 +3116,7 @@ html, body { touch-action: pan-x pan-y; }
 .calendar-done-button.has-sync-error { outline:2px solid var(--danger,#d34b40); outline-offset:2px; }
 
 /* Folder contents are equal-height rows, independent of event duration. */
-.day-clock-folder-contents { overflow:auto; pointer-events:auto; container-type:inline-size; overscroll-behavior:contain; scrollbar-width:thin; touch-action:pan-x pan-y; min-height:96px; background:var(--bg); border:1px solid var(--line); border-radius:6px; box-sizing:border-box; }
+.day-clock-folder-contents { overflow:auto; pointer-events:auto; container-type:inline-size; overscroll-behavior:contain; scrollbar-width:thin; touch-action:pan-x pan-y; min-height:0; max-height:100%; max-width:50%; background:var(--bg); border:1px solid var(--line); border-radius:6px; box-sizing:border-box; }
 .day-clock-item.is-open { z-index:7; }
 .day-clock-canvas { position:relative; height:100%; }
 .day-clock-child-list { width:max(100%, min(240px, 200cqw)); padding:4px; box-sizing:border-box; display:flex; flex-direction:column; gap:6px; }
@@ -3124,7 +3124,7 @@ html, body { touch-action: pan-x pan-y; }
 .day-clock-child-card { height:64px; }
 .day-clock-nested-list { padding-left:8px; max-height:240px; overflow:auto; }
 .day-clock-nested-list .day-clock-child-list { width:100%; }
-.day-clock-card-main strong { overflow-wrap:normal; width:100%; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+.day-clock-card-main strong { overflow-wrap:normal; width:100%; overflow:hidden; display:block; white-space:nowrap; text-overflow:ellipsis; }
 .day-clock-card-main small { white-space:nowrap; flex-shrink:0; }
 .day-clock-card > .calendar-completion-action { width:36px; flex:0 0 36px; align-self:center; justify-content:center; overflow:visible; }
 .day-clock-card .calendar-done-button { box-sizing:border-box; width:28px; height:28px; min-width:28px; min-height:28px; padding:3px; margin:4px; display:grid; place-items:center; }
@@ -3134,7 +3134,7 @@ html, body { touch-action: pan-x pan-y; }
 
 .day-clock-child-card > .day-clock-card { overflow:visible; }
 .day-clock-child-list .calendar-completion-action { position:sticky; right:0; z-index:2; background:inherit; border-radius:5px; }
-.day-clock-folder-contents { box-shadow:0 2px 5px #0002; }
+.day-clock-folder-contents { box-shadow:none; }
 
 /* Available time is a quiet background, never a boxed competing appointment. */
 .day-clock-card.is-free-slot { border:0 !important; border-left:1px solid var(--line) !important; border-radius:0; background:var(--bg) !important; }
