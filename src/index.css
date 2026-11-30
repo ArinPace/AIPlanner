@@ -3265,3 +3265,17 @@ html, body { touch-action: pan-x pan-y; }
  .week-scale-event > .week-event-card .week-card-meta { display:none; }
  .week-scale-event > .week-event-card .week-folder-indicator { display:none; }
 }
+
+/* A single shared hour ruler for each week orientation. */
+.week-columns-view { --week-column-width:calc((100cqw - 36px) / 7); }
+.week-columns-grid { grid-template-columns:36px repeat(7,minmax(0,1fr)); width:calc(36px + 7 * var(--week-column-width)); }
+.week-shared-ruler { position:sticky; left:0; z-index:9; background:var(--bg); border-right:1px solid var(--line); }
+.week-shared-ruler-header { height:64px; position:sticky; top:0; background:var(--bg); border-bottom:1px solid var(--line); }
+.week-shared-ruler span { position:absolute; left:0; right:3px; color:var(--muted); font-size:10px; text-align:right; transform:translateY(-50%); }
+.week-columns-view .day-clock-hour-label { display:none; }
+.week-columns-view .day-clock-events,.week-columns-view .day-clock-slot { left:0; }
+.week-columns-view .day-clock-slot { width:100%; }
+.week-columns-view .day-clock-hour { left:0; }
+.week-card-day:not(:first-child) .week-scale-hour > span { display:none; }
+@media(max-width:800px) { .week-columns-view { --week-column-width:calc((100cqw - 36px) / 2); scroll-padding-left:36px; } }
+.week-shared-ruler > div:last-child { margin-top:16px; }

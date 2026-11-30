@@ -3,7 +3,7 @@ import {useEffect,useLayoutEffect,useMemo,useRef,useState,type CSSProperties} fr
 import type {CalendarEvent,Occurrence,Tag} from '../types'
 import {DayTimeline,type TimelineCardOptions} from './DayTimeline'
 import {FolderChevron} from './FolderChevron'
-import {addDays,startOfDay,isToday,formatTimeCompact,toDateInput} from '../lib/dates'
+import {addDays,startOfDay,isToday,formatHour,formatTimeCompact,toDateInput} from '../lib/dates'
 import {occurrenceFolderGroups,folderOccurrenceKey} from '../lib/eventFolders'
 import {eventAppearance} from '../lib/eventAppearance'
 import {eventColor} from '../lib/colors'
@@ -26,6 +26,7 @@ export function WeekColumnsView({cursor,occurrences,tags,zoom,visibleEventIds,sh
   </div>
  }
  return <div ref={ref} className="week-columns-view" data-ignore-week-swipe aria-label="Week calendar, days side by side"><div className="week-columns-grid">
+  <aside className="week-shared-ruler" aria-label="Week hours"><div className="week-shared-ruler-header"/>{history&&<div className="week-column-history-slot"/>}<div style={{height:24*96*zoom,position:'relative'}}>{Array.from({length:24},(_,hour)=><span key={hour} style={{top:hour*96*zoom}}>{formatHour(hour)}</span>)}</div></aside>
   {days.map(({day,groups})=><section className="week-column" data-week-column={toDateInput(day)} key={toDateInput(day)}>
    <header className="week-column-header"><button className={isToday(day)?'is-today':''} aria-label={'Open '+day.toDateString()} onClick={()=>onDayOpen(day)}><span>{day.toLocaleDateString('en-US',{weekday:'short'})}</span><strong>{day.getDate()}</strong></button>{groups.top.some(item=>item.event.allDay&&!hidden(item))&&<details className="week-column-all-day"><summary>All day</summary><div>{groups.top.filter(item=>item.event.allDay&&!hidden(item)).map(item=><button key={item.event.id} onClick={()=>select(item)}>{item.event.title}</button>)}</div></details>}</header>
    <DayTimeline folderAxis="below" compactHistory={history} day={day} now={now} zoom={zoom} rows={groups.top.filter(item=>!item.event.allDay)} hidden={hidden} childrenFor={item=>{const children=groups.children.get(folderOccurrenceKey(item))||[];return withFreeTime(children,children,item.start<day?day:item.start,item.end>addDays(day,1)?addDays(day,1):item.end)}} renderCard={renderCard} reminderStyle={item=>eventAppearance(eventColor(item.event,tags),true)} onSelect={select} onSlot={minute=>{const start=new Date(day.getFullYear(),day.getMonth(),day.getDate(),Math.floor(minute/60),minute%60),end=new Date(+start+30*60000);onFreeTimeClick?.({event:{id:'free-time:'+minute,title:'Free time',description:'',allDay:false,tagIds:[],start:start.toISOString(),end:end.toISOString(),recurrence:{frequency:'none',interval:1,until:null}},start,end})}}/>
