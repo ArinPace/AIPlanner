@@ -3185,9 +3185,9 @@ html, body { touch-action: pan-x pan-y; }
 .week-scale-event > .week-event-card { width:100%; height:100%; min-height:0; max-height:100%; gap:4px; padding:6px; border-radius:6px; }
 .week-scale-event .week-card-title { -webkit-line-clamp:2; }
 .week-scale-event .week-card-meta { font-size:11px; }
-.week-scale-folder-contents { position:absolute; top:100px; left:0; width:100%; height:96px; overflow:auto; border:1px solid var(--line); border-radius:5px; box-sizing:border-box; background:var(--bg); }
-.week-scale-folder-contents > div { height:64px; margin:3px; }
-.week-scale-folder-contents .week-event-card { width:100%; min-height:0; height:64px; max-height:64px; margin:0; padding:5px; gap:2px; }
+.week-scale-folder-contents { position:absolute; top:calc(100% + 4px); left:0; width:100%; height:100%; overflow:auto; border:1px solid var(--line); border-radius:5px; box-sizing:border-box; background:var(--bg); }
+.week-scale-folder-contents > div { height:min(64px,calc(100% - 6px)); margin:3px; }
+.week-scale-folder-contents .week-event-card { width:100%; min-height:0; height:100%; max-height:100%; margin:0; padding:5px; gap:2px; }
 .week-scale-folder-contents .week-card-title { -webkit-line-clamp:1; }
 .week-scale-folder-contents .week-card-meta { font-size:10px; }
 .week-scale-reminder { position:absolute; top:28px; bottom:0; width:1px; padding:0; border:0; border-left:1px solid currentColor; color:var(--blue); background:transparent; z-index:2; }
@@ -3217,3 +3217,16 @@ html, body { touch-action: pan-x pan-y; }
    without changing scroll geometry or measuring estimated placeholders. */
 .has-mobile-week .day-clock { content-visibility:auto; }
 .has-mobile-week { scroll-behavior:auto; -webkit-overflow-scrolling:touch; }
+
+.week-scale-event.is-folder-open > .week-event-card .week-card-title { -webkit-line-clamp:1; }
+.week-scale-event.is-folder-open > .week-event-card .week-card-meta > span:last-child { display:none; }
+.week-scale-folder-contents .week-event-card.is-folder .week-card-meta > span:first-child { display:none; }
+
+.week-scale-event.is-folder-open > .week-event-card .week-card-title { line-height:16px; }
+.week-scale-event.is-folder-open > .week-event-card .week-card-meta { line-height:12px; }
+.week-scale-folder-contents .week-card-title { font-size:12px; line-height:14px; }
+.week-scale-folder-contents .week-card-meta { line-height:12px; }
+
+/* Reminders share the ruler band, leaving the full row available for cards. */
+.week-scale-reminder { top:2px; }
+.week-scale-reminder > span { max-width:var(--week-reminder-width,220px); }
