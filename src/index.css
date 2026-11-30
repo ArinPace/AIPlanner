@@ -3207,3 +3207,8 @@ html, body { touch-action: pan-x pan-y; }
 .week-scale-reminder.is-late > span { left:auto; right:3px; }
 
 .week-scale-scroll { overflow-anchor:none; }
+
+/* Short cards put their time first on the same baseline as the title. */
+.day-clock-card.is-inline-time .day-clock-card-main { flex-direction:row; align-items:center; justify-content:flex-start; gap:8px; padding:0 4px; font-size:var(--clock-small-font,10px); }
+.day-clock-card.is-inline-time .day-clock-card-main small { order:-1; flex:0 1 auto; max-width:55%; min-width:0; font-size:inherit; line-height:var(--clock-small-line,12px); text-align:left; }
+.day-clock-card.is-inline-time .day-clock-card-main strong { flex:1; min-width:0; width:auto; display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:inherit; line-height:var(--clock-small-line,12px); }
