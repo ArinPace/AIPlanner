@@ -3281,3 +3281,15 @@ html, body { touch-action: pan-x pan-y; }
 .week-shared-ruler > div:last-child { margin-top:16px; }
 .week-scale-free.is-narrow { display:flex; align-items:center; justify-content:center; padding:4px 1px; overflow:hidden; }
 .week-scale-free.is-narrow > span { position:static; writing-mode:vertical-rl; transform:rotate(180deg); max-height:100%; max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:12px; line-height:16px; }
+.week-scale-scroll:not(.week-shared-scrollbar) { scrollbar-width:none; }
+.week-scale-scroll:not(.week-shared-scrollbar)::-webkit-scrollbar { display:none; }
+.week-shared-scrollbar { position:sticky; bottom:0; z-index:10; margin-left:80px; height:18px; overflow-x:scroll; background:var(--bg); scrollbar-width:auto; }
+.week-columns-view.is-list { --week-column-width:calc(100cqw / 7); }
+.week-columns-view.is-list .week-columns-grid { grid-template-columns:repeat(7,minmax(0,1fr)); width:calc(7 * var(--week-column-width)); }
+.week-column-list { display:flex; flex-direction:column; gap:6px; padding:6px; }
+.week-column-list-item > .day-clock-card { min-height:calc(96px * var(--week-density,1)); }
+.week-column-list .day-clock-card { position:relative; }
+.week-column-list-contents { max-height:240px; overflow:auto; padding:4px; border:1px solid var(--line); border-radius:6px; }
+.week-column-list-contents > div { height:64px; margin-bottom:4px; }
+.week-column-list-contents .day-clock-card { height:100%; }
+@media(max-width:800px) { .week-columns-view.is-list { --week-column-width:50cqw; scroll-padding-left:0; } }
