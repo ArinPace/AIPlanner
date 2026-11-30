@@ -23,7 +23,7 @@ export const ChecklistSchedule=Extension.create<{labels:()=>ScheduleLabels;place
    const decorations:Decoration[]=[]
    state.doc.descendants((node,pos)=>{
     const schedule=labels()[node.attrs.checklistId]||(placeholder?{text:'--:--',title:'No calendar time assigned'}:undefined)
-    if(node.type.name==='taskItem'&&schedule)decorations.push(Decoration.node(pos,pos+node.nodeSize,{'data-scheduled-label':schedule.text,'data-scheduled-time':String('timestamp' in schedule?schedule.timestamp||'':''),title:schedule.title}))
+    if(node.type.name==='taskItem'&&schedule)decorations.push(Decoration.node(pos,pos+node.nodeSize,{'data-scheduled-label':schedule.text,'data-scheduled-time':String('timestamp' in schedule?schedule.timestamp||'':''),'aria-description':schedule.title}))
    })
    return DecorationSet.create(state.doc,decorations)
   }}})]
