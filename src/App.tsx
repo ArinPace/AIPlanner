@@ -400,7 +400,7 @@ function CalendarApp({ username, onLogout }: { username: string; onLogout: () =>
 
   const lastLocalFilesSync=useRef(0)
   useEffect(()=>{
-    if(!loaded||loadError||['files','todo','work'].includes(tab))return
+    if(!loaded||loadError||['files','combined','todo','work'].includes(tab))return
     let fetching=false
     const sync=()=>{
       if(document.visibilityState==='hidden'||fetching||globalThis.Date.now()-lastLocalFilesSync.current<300000)return
@@ -558,7 +558,7 @@ function CalendarApp({ username, onLogout }: { username: string; onLogout: () =>
       {!hideAgent&&<div className="agent-tab-panel" hidden={tab !== 'agent'}><AgentView username={username} sidebar={agentSidebar} setSidebar={setAgentSidebar} active={tab === 'agent'} /></div>}
       {!draft&&<BottomWorkspaceNav tab={tab} onChange={next=>{if((fileDirty.current.files||draft)&&next!==tab&&!window.confirm('Discard unsaved changes and switch tabs?'))return;if(next==='todo'||next==='work')setTodoRequest(n=>n+1);setTab(next)}}/>}
       {!draft&&<MainChatBubble key={username} username={username} open={mainChatOpen} onOpenChange={setMainChatOpen}/>}
-      <div className="app-body" hidden={tab !== 'calendar'&&tab!=='todo'&&tab!=='work'}>
+      <div className="app-body" hidden={tab !== 'calendar'&&tab!=='combined'&&tab!=='todo'&&tab!=='work'}>
         <Sidebar
           view={view}
           onViewChange={next => { setView(next); if (window.innerWidth <= 860) setSidebarOpen(false) }}

@@ -30,7 +30,7 @@ export function ChecklistSheet({open,title,page,onPageChange,onClose,children}:{
  useEffect(()=>{if(!open){if(closeTimer.current)clearTimeout(closeTimer.current);closingRef.current=false;setClosing(false);setOffset(0)};if(!open)window.dispatchEvent(new CustomEvent('planner-client-settings',{detail:{open:false}}));if(open&&!ref.current?.open)ref.current?.showModal();else if(!open&&ref.current?.open)ref.current.close()},[open])
  useEffect(()=>{
   const node=ref.current;if(!open||!node)return
-  let frame=0,pendingSlide=0
+  let frame=0,pendingSlide=0,wheelTimer:ReturnType<typeof setTimeout>|undefined
   const paint=()=>{frame=0;if(track.current){track.current.style.transition="none";track.current.style.transform=`translate3d(calc(${-100*pageIndex}% + ${pendingSlide}px),0,0)`}}
   let start:{x:number;y:number;dismiss:boolean}|null=null,signaled=false,down=0,horizontal=0
   const begin=(target:EventTarget|null,x:number,y:number)=>{
@@ -50,14 +50,14 @@ export function ChecklistSheet({open,title,page,onPageChange,onClose,children}:{
    if(!frame){setPaging(true);frame=requestAnimationFrame(paint)}
    pendingSlide=Math.max(-node.clientWidth,Math.min(node.clientWidth,allowed))
   }
-  const finish=(cancel=false)=>{
+  const finish=(cancel=false,threshold=node.clientWidth*.23)=>{
    if(frame){cancelAnimationFrame(frame);frame=0}
    let next=page
-   if(!cancel&&Math.abs(horizontal)>node.clientWidth*.23){next=pages[Math.max(0,Math.min(2,pageIndex+(horizontal<0?1:-1)))]}
+   if(!cancel&&Math.abs(horizontal)>threshold){next=pages[Math.max(0,Math.min(2,pageIndex+(horizontal<0?1:-1)))]}
    if(track.current){track.current.style.transition="";track.current.style.transform=`translate3d(${-100*pages.indexOf(next)}%,0,0)`}
    const shouldDismiss=!cancel&&down>=42
    if(shouldDismiss)dismiss()
-   if(!cancel&&Math.abs(horizontal)>node.clientWidth*.23){changePage.current(next)}
+   if(!cancel&&Math.abs(horizontal)>threshold){changePage.current(next)}
    start=null;down=0;horizontal=0;if(!shouldDismiss)setOffset(0);setPaging(false)
   }
   const touchStart=(event:TouchEvent)=>{if(event.touches.length===1)begin(event.target,event.touches[0].clientX,event.touches[0].clientY);else start=null}
@@ -65,20 +65,26 @@ export function ChecklistSheet({open,title,page,onPageChange,onClose,children}:{
   const end=()=>finish(),cancel=()=>finish(true)
   const wheel=(event:WheelEvent)=>{
    if(event.ctrlKey||event.metaKey)return
-   const gesture=wheelGesture.current,now=performance.now();if(now-gesture.last>220){gesture.distance=0;gesture.finished=false};gesture.last=now
-   if(Math.abs(event.deltaX)<=Math.abs(event.deltaY)*1.3)return
+   const gesture=wheelGesture.current,now=performance.now()
+   if(now-gesture.last>220){gesture.distance=0;gesture.finished=false}
+   if(!horizontal&&Math.abs(event.deltaX)<=Math.abs(event.deltaY)*1.1)return
    if(event.target instanceof Element&&event.target.closest('input,textarea,select'))return
+   gesture.last=now
    if(event.cancelable)event.preventDefault()
    if(gesture.finished)return
    gesture.distance+=event.deltaX*(event.deltaMode===1?16:event.deltaMode===2?node.clientWidth:1)
-   if(Math.abs(gesture.distance)<70)return
-   gesture.finished=true
-   const next=pages[Math.max(0,Math.min(2,pageIndex+(gesture.distance>0?1:-1)))];if(next!==page){signal();changePage.current(next)}
+   horizontal=-gesture.distance
+   const allowed=pageIndex===0?Math.min(0,horizontal):pageIndex===2?Math.max(0,horizontal):horizontal
+   pendingSlide=Math.max(-node.clientWidth,Math.min(node.clientWidth,allowed))
+   if(!signaled){signaled=true;signal();setPaging(true)}
+   if(!frame)frame=requestAnimationFrame(paint)
+   if(wheelTimer)clearTimeout(wheelTimer)
+   wheelTimer=setTimeout(()=>{gesture.finished=true;finish(false,Math.min(70,node.clientWidth*.18))},160)
   }
   node.addEventListener('touchstart',touchStart,{capture:true,passive:true});node.addEventListener('touchmove',touchMove,{capture:true,passive:false})
   node.addEventListener('touchend',end,true);node.addEventListener('touchcancel',cancel,true)
   node.addEventListener('wheel',wheel,{capture:true,passive:false})
-  return()=>{if(frame)cancelAnimationFrame(frame);node.removeEventListener('touchstart',touchStart,true);node.removeEventListener('touchmove',touchMove,true);node.removeEventListener('touchend',end,true);node.removeEventListener('touchcancel',cancel,true);node.removeEventListener('wheel',wheel,true)}
+  return()=>{if(wheelTimer)clearTimeout(wheelTimer);if(frame)cancelAnimationFrame(frame);node.removeEventListener('touchstart',touchStart,true);node.removeEventListener('touchmove',touchMove,true);node.removeEventListener('touchend',end,true);node.removeEventListener('touchcancel',cancel,true);node.removeEventListener('wheel',wheel,true)}
  },[open,page,signal,dismiss])
 
  return <dialog ref={ref} className={"checklist-sheet"+(paging?" is-paging":"")+(closing?" is-closing":"")} style={{...(height===null?{}:{height}),...(offset?{transform:`translateY(${offset}px)`}:{})}} aria-label={title} onCancel={e=>{e.preventDefault();dismiss()}} onClick={e=>{if(e.target===ref.current){const r=ref.current.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dismiss()}}}><header><button type="button" className="checklist-sheet-handle" role="slider" aria-label="Resize task sheet" aria-orientation="vertical" aria-valuemin={minHeight} aria-valuemax={maxHeight} aria-valuenow={Math.round(height??Math.min(viewport*.76,maxHeight))} onPointerDown={e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);drag.current={y:e.clientY,height:ref.current!.getBoundingClientRect().height}}} onPointerMove={e=>{if(drag.current){const proposed=drag.current.height+drag.current.y-e.clientY;resizeTo(proposed);setOffset(Math.max(0,minHeight-proposed))}}} onPointerUp={e=>{if(drag.current&&drag.current.height+drag.current.y-e.clientY<minHeight)dismiss();else setOffset(0);drag.current=null;if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId)}} onPointerCancel={()=>{drag.current=null;setOffset(0)}} onKeyDown={e=>{if(['ArrowUp','ArrowDown','Home','End'].includes(e.key)){e.preventDefault();resizeTo(e.key==='Home'?minHeight:e.key==='End'?maxHeight:(height??ref.current!.getBoundingClientRect().height)+(e.key==='ArrowUp'?40:-40))}}}/><div><div className="checklist-sheet-title"><h2>{title}</h2></div><div className="checklist-sheet-actions"><button type="button" className="icon-btn" aria-label="Hide tasks without urgency" aria-pressed={hideUnrated} title="Hide tasks without urgency" onClick={()=>setHideUnrated(value=>{localStorage.setItem('planner-checklist-hide-unrated',String(!value));return !value})}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/>{hideUnrated&&<path d="m7 12 3 3 7-7"/>}</svg></button><button type="button" className="icon-btn" aria-label="Search tasks" aria-expanded={searchOpen} title="Search tasks (⌘/Ctrl+F)" onClick={()=>{setSearchOpen(value=>!value);if(searchOpen)setQuery('')}}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg></button><button type="button" className="icon-btn" aria-label={'Sort by '+(sort==='urgency'?'time':'urgency')} title={'Sorted by '+sort} onClick={toggleChecklistSort}>{sort==='urgency'?'↓!':'◷'}</button><button type="button" className="checklist-add-item" aria-label="Add item" title="Add item" onClick={()=>{if(page==='combined'){onPageChange('todo');setTimeout(()=>window.dispatchEvent(new Event('planner-add-checklist-item')),150)}else window.dispatchEvent(new Event('planner-add-checklist-item'))}}><PlusIcon size={20}/></button><div ref={setToolbarTarget} className="checklist-toolbar-slot"/></div></div>{searchOpen&&<div className="checklist-search"><input ref={searchInput} type="search" aria-label="Search task keywords" placeholder="Search tasks…" value={query} onChange={event=>setQuery(event.target.value)} onKeyDown={event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();setQuery('');setSearchOpen(false)}}}/><button type="button" className="text-btn" onClick={()=>{setQuery('');setSearchOpen(false)}}>Done</button></div>}</header><ChecklistFiltersContext.Provider value={filters}><ChecklistSheetToolbar.Provider value={toolbarTarget}><div className="checklist-pages-viewport"><div ref={track} className="checklist-pages-track" style={{transform:`translate3d(${-100*pageIndex}%,0,0)`}}>{children}</div></div></ChecklistSheetToolbar.Provider></ChecklistFiltersContext.Provider><nav className={"checklist-page-dots"+(pulse?" is-switching":"")} aria-label="Task lists">{pages.map(value=><button type="button" key={value} aria-label={value==='combined'?'Combined':value==='todo'?'Tasks':'Work'} aria-current={page===value?'page':undefined} onClick={()=>{signal();onPageChange(value)}}/>)}</nav></dialog>

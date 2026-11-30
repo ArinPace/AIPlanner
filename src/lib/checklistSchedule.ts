@@ -9,7 +9,9 @@ export function checklistSchedule(events:CalendarEvent[],noteId:string,now=new P
  const start=new PlannerDate(now);start.setDate(start.getDate()-7)
  const end=new PlannerDate(now);end.setDate(end.getDate()+90)
  const candidates=new Map<string,{start:Date;end:Date}[]>()
- for(const item of expandEvents(events,start,end))for(const link of item.event.checklistLinks||[]){if(link.noteId!==noteId)continue;const slots=candidates.get(link.itemId)||[];slots.push({start:item.start,end:item.end});candidates.set(link.itemId,slots)}
+ const byId=new Map(events.map(event=>[event.id,event])),linked=new Set<string>()
+ for(const event of events)if(event.checklistLinks?.some(link=>link.noteId===noteId)){let current:CalendarEvent|undefined=event;while(current&&!linked.has(current.id)){linked.add(current.id);current=current.folderId?byId.get(current.folderId):undefined}}
+ for(const item of expandEvents(events.filter(event=>linked.has(event.id)),start,end))for(const link of item.event.checklistLinks||[]){if(link.noteId!==noteId)continue;const slots=candidates.get(link.itemId)||[];slots.push({start:item.start,end:item.end});candidates.set(link.itemId,slots)}
  const result:ScheduleLabels={}
  for(const [id,slots] of candidates){slots.sort((a,b)=>a.start.getTime()-b.start.getTime());const next=slots.find(slot=>slot.end.getTime()>=now.getTime())||slots[slots.length-1];const day=next.start.toLocaleDateString('en-US',{month:'short',day:'numeric'}),time=next.start.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});result[id]={timestamp:next.start.getTime(),text:Math.abs(next.start.getTime()-now.getTime())<=2*86400000?`${day}, ${time}`:day,title:slots.map(s=>s.start.toLocaleString('en-US')+' – '+s.end.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})).join('\n')+' (New York time)'}}
  return result

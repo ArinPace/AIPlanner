@@ -12,7 +12,7 @@ try{
  const cb=sheet.locator('[data-checklist-active=true] input[type=checkbox]').first(),checked=await cb.isChecked()
  await cb.click();assert.equal(await cb.isChecked(),!checked)
  assert.equal(await page.evaluate(()=>document.activeElement?.matches('[contenteditable=true],textarea,input[type=number]')),false,'Checking must not focus the text editor')
- const title=await sheet.getByRole('heading',{name:'Tasks',exact:true}).boundingBox(),y=title.y+title.height/2
+ const title=await sheet.getByRole('heading',{name:'Tasks',exact:true}).boundingBox(),y=title.y+title.height+100
  const cdp=await page.context().newCDPSession(page)
  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:220,y}]})
  let prior=0
