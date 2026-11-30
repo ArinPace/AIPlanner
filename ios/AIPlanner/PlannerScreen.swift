@@ -82,7 +82,9 @@ private struct FlowLaunchLoading: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView {
         let view = WKWebView()
         view.isOpaque = false
-        view.backgroundColor = dark ? .black : .white
+        view.underPageBackgroundColor = .clear
+        view.scrollView.backgroundColor = .clear
+        view.backgroundColor = .clear
         view.scrollView.isScrollEnabled = false
         view.isUserInteractionEnabled = false
         view.overrideUserInterfaceStyle = dark ? .dark : .light
@@ -94,6 +96,6 @@ private struct FlowLaunchLoading: UIViewRepresentable {
     }
     func updateUIView(_ view: WKWebView, context: Context) {
         view.overrideUserInterfaceStyle = dark ? .dark : .light
-        view.backgroundColor = dark ? .black : .white
+        view.backgroundColor = .clear
     }
 }
