@@ -3114,3 +3114,9 @@ html, body { touch-action: pan-x pan-y; }
 :root[data-theme="light"] .flow-loading { background:#fff; color:#666; }
 :root[data-theme="light"] .flow-loading .flow-fibres { filter:contrast(1.12) invert(1); }
 .calendar-done-button.has-sync-error { outline:2px solid var(--danger,#d34b40); outline-offset:2px; }
+
+/* Nested time-scaled cards keep a readable width and pan within their folder. */
+.day-clock-folder-contents { overflow-x:auto; overflow-y:hidden; pointer-events:auto; container-type:inline-size; overscroll-behavior-x:contain; scrollbar-width:thin; }
+.day-clock-canvas,.day-clock-children-canvas { position:relative; height:100%; }
+.day-clock-card-main strong { overflow-wrap:normal; width:100%; overflow:hidden; text-overflow:ellipsis; }
+.day-clock-card-main small { white-space:nowrap; }

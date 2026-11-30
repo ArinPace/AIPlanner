@@ -17,23 +17,24 @@ type Props={
  nowRef?:Ref<HTMLDivElement>
 }
 export function DayTimeline({day,now,zoom,rows,childrenFor,hidden,renderCard,reminderStyle,onSelect,onSlot,nowRef}:Props){
- const [collapsed,setCollapsed]=useState<Set<string>>(()=>new Set())
+ const [expanded,setExpanded]=useState<Set<string>>(()=>new Set())
  const pixelsPerMinute=96*zoom/60
- const toggle=(key:string)=>setCollapsed(current=>{const next=new Set(current);if(next.has(key))next.delete(key);else next.add(key);return next})
+ const toggle=(key:string)=>setExpanded(current=>{const next=new Set(current);if(next.has(key))next.delete(key);else next.add(key);return next})
  const line=(item:ScheduleRow,top?:number)=><button key={item.event.id+item.start.toISOString()} type="button" className={'day-clock-reminder'+(top===undefined?' is-all-day':'')} style={{...reminderStyle(item),...(top===undefined?{}:{top}),background:undefined,border:undefined}} onClick={()=>onSelect(item)} title={item.event.title}><span>{item.event.allDay?'Reminder':formatTimeCompact(item.start)} · {item.event.title||'(No title)'}</span></button>
- function cards(items:ScheduleRow[],origin=0):ReactNode{
+ function cards(items:ScheduleRow[],origin=0,scrollable=false):ReactNode{
   const shown=items.filter(item=>!item.event.allDay&&!hidden(item))
   const placed=layoutTimeCards(shown.filter(item=>!item.event.reminder).map(item=>{
    const bounds=timelineBounds(item,day)
    return {item,top:(bounds.start-origin)*pixelsPerMinute,bottom:(bounds.end-origin)*pixelsPerMinute,bounds}
   }))
-  return <>{placed.map(({item,top,bottom,col,cols,bounds})=>{
-   const folder=item.event.eventKind==='folder',key=folderOccurrenceKey(item),open=folder&&!collapsed.has(key),height=Math.max(1,bottom-top)
-   return <div key={key} data-timeline-event={item.event.id} data-minute-start={bounds.start} data-minute-end={bounds.end} className={'day-clock-item'+(folder?' is-folder':'')+(open?' is-open':'')} style={{top,height,left:`calc(${col/cols*100}% + 3px)`,width:`calc(${100/cols}% - 6px)`}}>
+  const columns=Math.max(1,...placed.map(item=>item.cols))
+  return <div className={scrollable?'day-clock-children-canvas':'day-clock-canvas'} style={scrollable?{width:`max(100%, calc(${columns} * min(180px, 200cqw)))`}:undefined}>{placed.map(({item,top,bottom,col,cols,bounds})=>{
+   const folder=item.event.eventKind==='folder',key=folderOccurrenceKey(item),open=folder&&expanded.has(key),height=Math.max(1,bottom-top)
+   return <div key={key} data-timeline-event={item.event.id} data-minute-start={bounds.start} data-minute-end={bounds.end} className={'day-clock-item'+(folder?' is-folder':'')+(open?' is-open':'')} style={{top,height,left:`calc(${col/cols*100}% + 3px)`,width:scrollable?`min(calc(${100/cols}% - 6px), calc(200cqw - 6px))`:`calc(${100/cols}% - 6px)`}}>
     <div className="day-clock-card-slot">{renderCard(item,{folder,open,toggle:folder?()=>toggle(key):undefined,height})}</div>
-    {open&&<div className="day-clock-folder-contents">{cards(childrenFor(item),bounds.start)}</div>}
+    {open&&<div className="day-clock-folder-contents" role="region" aria-label={item.event.title+' contents'} tabIndex={0}>{cards(childrenFor(item),bounds.start,true)}</div>}
    </div>
-  })}{shown.filter(item=>item.event.reminder).map(item=>line(item,(timelineBounds(item,day).start-origin)*pixelsPerMinute))}</>
+  })}{shown.filter(item=>item.event.reminder).map(item=>line(item,(timelineBounds(item,day).start-origin)*pixelsPerMinute))}</div>
  }
  const nowMinute=now.getHours()*60+now.getMinutes()+now.getSeconds()/60
  return <div className="day-clock-layout">
