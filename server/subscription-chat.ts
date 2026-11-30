@@ -30,12 +30,12 @@ export async function handleSubscriptionChat(request:Request,username:string){
   const [chats,messages,prefs,google,attempts,gmailAccounts]=await Promise.all([
    db().from('planner_subscription_chats').select(fields).eq('username',username).or('deleted_at.is.null,deleted_at.gt.'+new Date(Date.now()-30*86400000).toISOString()).order('is_main',{ascending:false}).order('pinned',{ascending:false}).order('updated_at',{ascending:false}).limit(200),
    query.order('created_at',{ascending:false}).order('id',{ascending:false}).limit(pageSize+1),
-   fast?Promise.resolve({data:{sources:[]},error:null}):db().from('planner_vm_settings').select('sources').eq('username',username).maybeSingle(),fast?Promise.resolve(undefined):googleCalendarStatus(username),
+   fast?Promise.resolve({data:{sources:[],sites:{}},error:null}):db().from('planner_vm_settings').select('sources,sites').eq('username',username).maybeSingle(),fast?Promise.resolve(undefined):googleCalendarStatus(username),
    db().from('planner_subscription_attempts').select(attemptFields).eq('username',username).eq('chat_id',id).neq('status','completed').order('created_at',{ascending:false}).limit(100),
    readGmailAccounts(username)
   ])
   const rows=storage(messages)
-  return json({chat,attempts:storage(attempts),chats:storage(chats).filter(row=>row.is_main),messages:rows.slice(0,pageSize).reverse(),hasOlder:rows.length>pageSize,sources:storage(prefs)?.sources||[],google,gmailAccounts,connection:{provider:'chatgpt-subscription',connected:false,state:'setup_required',message:'ChatGPT subscription sign-in is not configured yet.'}})
+  return json({chat,attempts:storage(attempts),chats:storage(chats).filter(row=>row.is_main),messages:rows.slice(0,pageSize).reverse(),hasOlder:rows.length>pageSize,sources:storage(prefs)?.sources||[],sites:fast?undefined:storage(prefs)?.sites||{},google,gmailAccounts,connection:{provider:'chatgpt-subscription',connected:false,state:'setup_required',message:'ChatGPT subscription sign-in is not configured yet.'}})
  }
  if(request.method!=='POST')throw new ApiError(405,'Use GET or POST.')
  const input=await body(request)

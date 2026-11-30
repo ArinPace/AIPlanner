@@ -3307,3 +3307,6 @@ html, body { touch-action: pan-x pan-y; }
 .combined-checklist-row input:focus-visible { outline:2px solid var(--blue); outline-offset:2px; }
 .combined-urgency { flex:none; font-size:12px; line-height:20px; padding:0 5px; margin-top:1px; }
 .combined-time { max-width:105px; white-space:normal; background:color-mix(in srgb,var(--blue) 12%,var(--panel)); color:var(--blue); text-align:center; }
+.connected-app-icon { background:transparent; align-self:flex-start; margin-top:4px; }
+.connected-app-icon img { width:32px; height:32px; object-fit:contain; border-radius:6px; }
+:root[data-theme=dark] .connected-app-icon img[src$="chatgpt.png"] { filter:invert(1); }
