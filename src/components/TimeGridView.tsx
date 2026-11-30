@@ -118,7 +118,7 @@ export function TimeGridView({ intensityCalibration,visibleEventIds, onFreeTimeC
   const shortest=Math.min(30,...visibleDurations)
   const folderHeight=Math.max(0,...grouped.top.filter(item=>item.event.eventKind==='folder').map(item=>folderRows(item)*36*3600000/Math.max(60000,item.end.getTime()-item.start.getTime())))
   const regularWeek = view === 'week' && weekLayout === 'grid'
-  const hourHeight = regularWeek ? Math.round(BASE_HOUR_HEIGHT * zoom) : Math.max(Math.round(BASE_HOUR_HEIGHT * zoom),Math.ceil(22*60/shortest),Math.ceil(folderHeight))
+  const hourHeight = Math.round((regularWeek ? BASE_HOUR_HEIGHT : Math.max(BASE_HOUR_HEIGHT,Math.ceil(22*60/shortest),Math.ceil(folderHeight))) * zoom)
 
   const dayKey=toDateInput(cursor)
   const todayKey=toDateInput(now),mobileWeek=(view==='week' && !regularWeek)||(view==='day'&&showTimeMarkers)
