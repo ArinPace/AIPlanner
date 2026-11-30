@@ -118,14 +118,15 @@ export function TimeGridView({ intensityCalibration,visibleEventIds, onFreeTimeC
   function folderRows(item:Occurrence):number{return 1+(folderOpen(item)?folderChildren(item).reduce((count,child)=>count+(child.event.eventKind==='folder'?folderRows(child):1),0):0)}
   const toggleFolder=(item:Occurrence)=>setOpenedFolders(current=>{const next=new Set(current);if(next.has(folderOccurrenceKey(item)))next.delete(folderOccurrenceKey(item));else next.add(folderOccurrenceKey(item));return next})
   // Give short activities a readable row without expanding cards past their time bounds.
-  const visibleDurations=grouped.top.filter(item=>item.event.eventKind!=='folder'&&!item.event.allDay&&!item.event.reminder&&days.some(day=>clipToDay(item,day))).map(item=>(item.end.getTime()-item.start.getTime())/60000).filter(minutes=>minutes>=1)
-  const shortest=Math.min(30,...visibleDurations)
-  const folderHeight=Math.max(0,...grouped.top.filter(item=>item.event.eventKind==='folder').map(item=>folderRows(item)*36*3600000/Math.max(60000,item.end.getTime()-item.start.getTime())))
   const regularWeek = view === 'week' && weekLayout === 'grid'
+  const agendaLayout=continuousDay||(view==='week'&&!regularWeek)||(view==='day'&&showTimeMarkers)
+  const visibleDurations=agendaLayout||regularWeek?[]:grouped.top.filter(item=>item.event.eventKind!=='folder'&&!item.event.allDay&&!item.event.reminder&&days.some(day=>clipToDay(item,day))).map(item=>(item.end.getTime()-item.start.getTime())/60000).filter(minutes=>minutes>=1)
+  const shortest=Math.min(30,...visibleDurations)
+  const folderHeight=agendaLayout||regularWeek?0:Math.max(0,...grouped.top.filter(item=>item.event.eventKind==='folder').map(item=>folderRows(item)*36*3600000/Math.max(60000,item.end.getTime()-item.start.getTime())))
   const hourHeight = Math.round((regularWeek ? BASE_HOUR_HEIGHT : Math.max(BASE_HOUR_HEIGHT,Math.ceil(22*60/shortest),Math.ceil(folderHeight))) * zoom)
 
   const dayKey=toDateInput(cursor)
-  const todayKey=toDateInput(now),mobileWeek=continuousDay||(view==='week' && !regularWeek)||(view==='day'&&showTimeMarkers)
+  const todayKey=toDateInput(now),mobileWeek=agendaLayout
   const containsToday=days.some(day=>toDateInput(day)===todayKey)
   useLayoutEffect(() => {
     if(!active)return
