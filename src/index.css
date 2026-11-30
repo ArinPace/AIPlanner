@@ -3294,7 +3294,7 @@ html, body { touch-action: pan-x pan-y; }
 .week-column-list-contents .day-clock-card { height:100%; }
 @media(max-width:800px) { .week-columns-view.is-list { --week-column-width:50cqw; scroll-padding-left:0; } }
 /* Keep task paging isolated from the calendar and match the note lists. */
-.checklist-sheet::backdrop { backdrop-filter:none; }
+.checklist-sheet::backdrop { backdrop-filter:blur(2px); }
 .checklist-pages-viewport { contain:paint; overscroll-behavior:contain; }
 .checklist-pages-track { will-change:auto; }
 .checklist-sheet.is-paging .checklist-pages-track { will-change:transform; }
