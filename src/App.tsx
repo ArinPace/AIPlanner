@@ -48,7 +48,7 @@ import {
 } from './lib/dates'
 import { expandEvents } from './lib/recurrence'
 import { createId } from './lib/storage'
-import { useDatePinch } from './lib/useDatePinch'
+import { useCalendarPinch } from './lib/useCalendarPinch'
 import { useVmActivity } from './lib/useVmActivity'
 import { clampZoom, DEFAULT_ZOOM, ZOOM_STEP } from './lib/zoom'
 import type { Occurrence, CalendarEvent, CalendarView, EventDraft, StoredState, Tag } from './types'
@@ -373,7 +373,7 @@ function CalendarApp({ username, onLogout }: { username: string; onLogout: () =>
     return open.length?'Block saved. '+open.map(item=>item.blocked?'Additional required work is not yet fully mapped.':item.recurring?'Recurring checklist stays open.':`${item.completed} of ${item.total} required blocks done.`).join(' '):'Block saved and linked checklist item checked off.'
   }
 
-  useDatePinch(mainRef, setView, loaded && tab === 'calendar')
+  useCalendarPinch(mainRef, zoom, setZoom, loaded && tab === 'calendar')
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {

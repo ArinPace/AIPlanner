@@ -53,7 +53,7 @@ export function useWeekSwipe(
   function onTouchMove(event: TouchEvent) {
    const current = midpoint(event.touches)
    if (!touchStart || !current || touchFinished) return
-   // Changing finger separation belongs to the existing pinch-to-change-view gesture.
+   // Changing finger separation belongs to the calendar interval zoom gesture.
    if (!touchStart.span || Math.abs(current.span / touchStart.span - 1) > 0.1) {
     touchStart = undefined
     return
