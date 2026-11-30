@@ -38,7 +38,23 @@ struct PlannerScreen: View {
                         .buttonStyle(.borderedProminent).accessibilityIdentifier("retryPlanner")
                 }.padding(28).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18)).padding()
             } else if model.loading {
-                FlowLaunchLoading(dark: model.darkMode).ignoresSafeArea()
+                ZStack {
+                    (model.darkMode ? Color.black : Color.white).ignoresSafeArea()
+                    VStack(spacing: 20) {
+                        GeometryReader { geometry in
+                            let side = min(geometry.size.width * 0.85, geometry.size.height * 0.65, 520)
+                            VStack(spacing: 20) {
+                                if model.darkMode {
+                                    Image("FlowLoadingPoster").resizable().contrast(1.12).frame(width: side, height: side)
+                                } else {
+                                    Image("FlowLoadingPoster").resizable().contrast(1.12).colorInvert().frame(width: side, height: side)
+                                }
+                                Text("Opening your calendar…").font(.system(size: 14)).foregroundStyle(model.darkMode ? Color(white: 0.67) : Color(white: 0.4))
+                            }.frame(width: geometry.size.width, height: geometry.size.height)
+                        }
+                    }
+                    FlowLaunchLoading(dark: model.darkMode)
+                }.ignoresSafeArea()
             }
         }
         .preferredColorScheme(model.darkMode ? .dark : .light)
