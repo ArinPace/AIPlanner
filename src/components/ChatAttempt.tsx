@@ -3,7 +3,7 @@ import {ChatMarkdown} from './ChatMarkdown'
 type LiveReply={text:string;phase:string;interaction:boolean;onStop:()=>void}
 export function ChatAttempt({attempt,live,onReview,onReply,disabled}:{attempt:SubscriptionAttempt;live?:LiveReply;onReview:()=>void;onReply?:(text:string)=>void;disabled:boolean}){
  const interrupted=attempt.status==='failed'||attempt.status==='interrupted'
- const status=interrupted?'Interrupted':attempt.submitted_at?'No final reply saved':'Delivery unconfirmed'
+ const status=attempt.status==='failed'?'Could not finish':interrupted?'Interrupted':attempt.submitted_at?'No final reply saved':'Delivery unconfirmed'
  const text=live?.text||attempt.partial_reply
  return <article className="assistant-turn chat-attempt" data-attempt-id={attempt.id}>
   <div className="assistant-user-message" role="group" aria-label="Your message"><ChatMarkdown text={attempt.prompt}/></div>

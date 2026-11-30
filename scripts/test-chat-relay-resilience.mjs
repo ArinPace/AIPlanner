@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import assert from 'node:assert/strict'
 const browser=await chromium.launch({executablePath:'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true})
 try{
- for(const mode of ['receipt-failed','lost-ack','save-failed','double-send','file-provider-error','draft-during-run']){
+ for(const mode of ['receipt-failed','lost-ack','save-failed','double-send','file-provider-error','draft-during-run','empty-tool-final']){
   const page=await browser.newPage({viewport:{width:393,height:852}});page.setDefaultTimeout(12000)
   const fixture=fs.readFileSync(new URL('../ios/AIPlanner/UITestFixture.js',import.meta.url),'utf8').replace("if(input.action==='file_start')","if(input.action==='tool_begin')value={instructions:'Reply to the user.'};else if(input.action==='tool_finish')value={ok:true};else if(input.action==='file_start')")
   await page.addInitScript({content:'globalThis.__plannerFixtureSignedIn=true;'+fixture})
@@ -17,9 +17,9 @@ try{
    }
    window.plannerNativeChatGPTPortal=true;window.plannerNativeChatGPTRelayVersion=8
    window.webkit={messageHandlers:{plannerNative:{postMessage:async input=>{
-    if(input.action==='chatGPTRelaySend'){window.sends++;window.sent=true;if(mode==='lost-ack')throw Error('The connection was interrupted after submission. Inspect the session.');await new Promise(r=>setTimeout(r,250));return {ok:true}}
+    if(input.action==='chatGPTRelaySend'){window.sends++;window.sent=true;window.sentTurn=input.turnId;if(mode==='lost-ack')throw Error('The connection was interrupted after submission. Inspect the session.');await new Promise(r=>setTimeout(r,250));return {ok:true}}
     if(input.action==='chatGPTRelayDownload'&&mode==='file-provider-error')throw Error('ChatGPT could not download this file.');if(input.action==='chatGPTRelayMirror')window.mirrors++
-    if(input.action==='chatGPTRelayStatus'&&mode==='draft-during-run'&&window.sent&&!window.completeRun)return {ready:true,phase:'working',text:'Checking account access…'};if(input.action==='chatGPTRelayStatus')return {ready:true,phase:window.sent?'completed':'idle',text:window.sent?'Saved exactly once.':'',files:mode==='file-provider-error'&&window.sent?[{key:'output:0',name:'result.csv'}]:[]}
+    if(input.action==='chatGPTRelayStatus'&&mode==='empty-tool-final'&&window.sent){window.statusReads=(window.statusReads||0)+1;return {ready:true,phase:window.statusReads===1?'working':'completed',text:window.statusReads===1?'Albert opened an existing session. Checking account content.':'PLANNER_TOOL_REQUEST\n'+JSON.stringify({turn:window.sentTurn,calls:[]})+'\nEND_PLANNER_TOOL_REQUEST'}};if(input.action==='chatGPTRelayStatus'&&mode==='draft-during-run'&&window.sent&&!window.completeRun)return {ready:true,phase:'working',text:'Checking account access…'};if(input.action==='chatGPTRelayStatus')return {ready:true,phase:window.sent?'completed':'idle',text:window.sent?'Saved exactly once.':'',files:mode==='file-provider-error'&&window.sent?[{key:'output:0',name:'result.csv'}]:[]}
     return {ok:true}
    }}}}
   },mode)
@@ -29,7 +29,7 @@ try{
   await page.waitForFunction(()=>!document.querySelector('.subscription-compose .assistant-send').disabled)
   if(mode==='double-send')await chat.locator('form.assistant-compose').evaluate(form=>{form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}))})
   else await send.click()
-  if(mode==='draft-during-run'){await chat.getByText('Checking account access…',{exact:true}).waitFor();assert(await input.isEnabled(),'Composer stays editable during a run');await input.fill('My next message stays here');assert(await send.isDisabled());await page.evaluate(()=>window.completeRun=true);await chat.getByText('Saved exactly once.',{exact:true}).waitFor();await page.waitForFunction(()=>!document.querySelector('.subscription-compose .assistant-send').disabled);assert.equal(await input.inputValue(),'My next message stays here','Finishing the previous reply preserves the next draft')}else if(mode==='receipt-failed'||mode==='lost-ack'){
+  if(mode==='empty-tool-final'){await chat.getByText('Could not finish · partial reply retained',{exact:true}).waitFor();assert.equal(await chat.getByText('Albert opened an existing session. Checking account content.',{exact:true}).count(),1,'Tool-only final cannot erase earlier progress');await page.reload();await page.getByRole('button',{name:'Open Main Chat'}).click();await chat.getByText('Albert opened an existing session. Checking account content.',{exact:true}).waitFor()}else if(mode==='draft-during-run'){await chat.getByText('Checking account access…',{exact:true}).waitFor();assert(await input.isEnabled(),'Composer stays editable during a run');await input.fill('My next message stays here');assert(await send.isDisabled());await page.evaluate(()=>window.completeRun=true);await chat.getByText('Saved exactly once.',{exact:true}).waitFor();await page.waitForFunction(()=>!document.querySelector('.subscription-compose .assistant-send').disabled);assert.equal(await input.inputValue(),'My next message stays here','Finishing the previous reply preserves the next draft')}else if(mode==='receipt-failed'||mode==='lost-ack'){
    await input.waitFor({state:'visible'});await page.waitForFunction(expected=>document.getElementById('subscription-message').value===expected,prompt)
    assert.equal(await input.inputValue(),prompt);assert.equal(await page.evaluate(()=>window.sends),mode==='receipt-failed'?0:1)
    await page.getByRole('button',{name:'Close Main Chat'}).click();await page.getByRole('button',{name:'Open Main Chat'}).click();assert.equal(await input.inputValue(),prompt)

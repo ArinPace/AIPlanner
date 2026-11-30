@@ -271,13 +271,14 @@ export function SubscriptionChatView({username,active,sidebar,setSidebar}:{usern
     if(cancelRelay.current)break
     if(result.phase==='idle'&&!result.needsLogin)throw Error('The reply is no longer active. No final reply was saved; check the ChatGPT session before retrying.')
     if(result.url&&/^https:\/\/chatgpt\.com\/(?:g\/[A-Za-z0-9_-]+\/)?c\/[A-Za-z0-9_-]+$/.test(result.url)&&result.url!==boundURL){await subscriptionChatRequest(undefined,{action:'relay_bind',chatId:id,url:result.url});boundURL=result.url}
-    if(typeof result.text==='string'&&['working','completed'].includes(result.phase)){visibleReply=toolsEnabled?relayVisible(result.text):result.text;setRelayText(visibleReply)}
+    if(typeof result.text==='string'&&['working','completed','interaction'].includes(result.phase)){const readable=toolsEnabled?relayVisible(result.text):result.text;if(readable.trim()){visibleReply=readable;setRelayText(visibleReply)}}
     if(result.phase==='working'){
      setRelayPhase(visibleReply?'Responding…':'Thinking…')
      if(visibleReply!==lastSavedPartial&&Date.now()-lastPartialAt>=2500){lastSavedPartial=visibleReply;lastPartialAt=Date.now();await record('submitted',visibleReply?'Responding…':'Thinking…')}
     }
     setInteraction(result.phase==='interaction');if(result.phase==='interaction'){const duo=needsDuoApproval([result.text,result.message,visibleReply].filter(Boolean).join(' '),result.credentialRequired);setRelayPhase(duo?'Choose a verification method or complete your selected method.':'Website sign-in or approval needed.');if(!duo&&(!signInShown||(result.credentialRequired===true&&!credentialShown))&&(window.plannerNativeChatGPTRelayVersion||0)>=5){signInShown=true;credentialShown=result.credentialRequired===true;await nativeRequest({action:'chatGPTSiteSignIn',account:username,intent:'interaction'}).catch(()=>{setRelayPhase('Waiting for sign-in to finish…')})}continue}signInShown=false;credentialShown=false
     if(result.phase==='completed'){
+     if(visibleReply&&visibleReply!==lastSavedPartial){await record('submitted','Saving reply…');lastSavedPartial=visibleReply}
      const calls=toolsEnabled?relayCalls(result.text||'',turnId):null
      if(calls){
       if(++toolRounds>60)throw Error('This request reached 60 tool rounds. Review the saved changes before continuing.')

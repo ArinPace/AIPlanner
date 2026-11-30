@@ -11,6 +11,6 @@ try{
  const chat=page.getByRole('dialog',{name:'Main Chat',exact:true})
  await chat.getByText('An interrupted question',{exact:true}).waitFor()
  assert.ok(await chat.getByText('A retained partial reply.',{exact:true}).isVisible())
- assert.ok(await chat.getByText('Interrupted · partial reply retained',{exact:true}).isVisible())
+ assert.ok(await chat.getByText('Could not finish · partial reply retained',{exact:true}).isVisible())
  console.log('Web history displays interrupted requests and retained partial replies.')
 }finally{await browser.close()}
