@@ -1,3 +1,4 @@
+import {validateCalendarEdits} from './calendarEditRules.js'
 import {expandEvents} from './recurrence.js'
 import {PlannerDate} from './timezone.js'
 import {addDays,daysBetween,toDateInput} from './dates.js'
@@ -15,7 +16,7 @@ export function normalizeEventFolders(events:CalendarEvent[]):CalendarEvent[]{
   visiting.add(event.id)
   const children=event.eventKind==='folder'?normalized.filter(e=>e.folderId===event.id).map(resolve):[]
   let result=event
-  if(children.length){const start=Math.min(...children.map(e=>Date.parse(e.start)));result={...event,start:new Date(start).toISOString(),end:new Date(Math.max(start+60000,...children.map(e=>Date.parse(e.end)))).toISOString()}}
+  if(children.length){const start=Math.min(...children.map(e=>Date.parse(e.start)));result={...event,start:new Date(start).toISOString(),end:new Date(Math.max(start+60000,Math.min(start+20*60000,Date.parse(event.end)),...children.map(e=>Date.parse(e.end)))).toISOString()}}
   visiting.delete(event.id);resolved.set(event.id,result);return result
  }
  const bounded=normalized.map(resolve),byId=new Map(bounded.map(event=>[event.id,event]))
@@ -71,6 +72,7 @@ export function saveEventGroup(events:CalendarEvent[],event:CalendarEvent,childr
  const saved=merge({...event,folderId:event.folderId!==undefined?event.folderId:previous?.folderId||null})
  const next=normalizeEventFolders([...kept,saved,...(children||[]).map(child=>merge({...child,folderId:child.folderId??event.id}))])
  validateEventFolders(next)
+ validateCalendarEdits(next,normalizeEventFolders(events))
  return next
 }
 

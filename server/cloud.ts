@@ -1,3 +1,4 @@
+import {validateCalendarEdits} from '../src/lib/calendarEditRules.js'
 import {PDF_MAX_BYTES} from '../src/lib/files.js'
 import {cloudFilesManifest,readFilesTransferItem,singleFilePatch,commitFileItem,commitWorkspaceDelta,workspaceDelta} from './files-transfer.js'
 import {applyFilesPatch,type FilesPatch} from '../src/lib/filesTransfer.js'
@@ -216,6 +217,11 @@ export async function handleCloudRequest(request: Request): Promise<Response> {
       state.events=normalizeEventFolders(state.events)
       validateEventFolders(state.events)
       if (!Number.isSafeInteger(input.revision) || Number(input.revision) < 0) throw new ApiError(409, 'Reload your calendar before saving.')
+      try{validateCalendarEdits(state.events)}catch{
+        const previous=dataResult(await db().from('planner_calendars').select('state,revision').eq('username',username).single())
+        if(previous.revision!==input.revision)throw new ApiError(409,'Your calendar changed. Reload before saving.')
+        validateCalendarEdits(state.events,normalizeEventFolders(previous.state.events))
+      }
       const rows = dataResult(await db().from('planner_calendars').update({ state, revision: Number(input.revision) + 1, updated_at: new Date().toISOString() }).eq('username', username).eq('revision', input.revision).select('revision'))
       if (!rows.length) throw new ApiError(409, 'Your calendar changed during a sync or in another tab. Reload before saving.')
       return json({ ok: true, revision: rows[0].revision })

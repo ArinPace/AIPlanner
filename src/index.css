@@ -3149,3 +3149,24 @@ html, body { touch-action: pan-x pan-y; }
 .day-clock-history > .day-clock-child-list { width:100%; }
 .day-clock-history .event-free-label { display:none; }
 .day-clock-history .day-clock-card { animation:none; }
+
+/* Repeat controls follow the active theme. */
+.repeat-box { background:var(--panel); color:var(--text); border:1px solid var(--line); }
+.day-clock-card.is-short.is-free-slot .day-clock-card-main { visibility:visible; }
+.day-clock-card-main { box-sizing:border-box; }
+.day-clock-card-main strong { flex:0 0 auto; line-height:14px; }
+.day-clock-card-main .event-original-title { display:inline; }
+.day-clock-card.is-short strong { line-height:12px; }
+.day-clock-card-main small { overflow:hidden; max-width:100%; text-overflow:ellipsis; }
+.day-clock-card { position:relative; }
+.day-clock-disclosure,.day-clock-edit { align-self:flex-start; }
+
+.day-clock-card-main strong { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:var(--clock-title-lines,1); white-space:normal; overflow-wrap:break-word; }
+.day-clock-card.is-short strong { white-space:normal; }
+.day-clock-item.is-available .day-clock-card { overflow:visible; }
+.day-clock-item.is-available .day-clock-card-slot { pointer-events:none; }
+.day-clock-item.is-available .day-clock-card-main { position:sticky; top:72px; height:auto; max-height:100%; width:100%; flex:none; pointer-events:auto; }
+
+.day-clock-card.is-short strong { font-size:var(--clock-small-font,10px); line-height:var(--clock-small-line,12px); }
+.day-clock-disclosure { box-sizing:border-box; height:24px; max-height:100%; min-height:0; padding:2px; }
+.day-clock-disclosure svg { width:14px; height:14px; max-height:100%; }

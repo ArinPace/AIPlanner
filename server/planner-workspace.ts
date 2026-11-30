@@ -1,3 +1,4 @@
+import {validateCalendarEdits} from '../src/lib/calendarEditRules.js'
 import {ResourceCache} from './resource-cache.js'
 import type {PDFDocumentProxy} from 'pdfjs-dist'
 import {PDF_MAX_BYTES} from '../src/lib/files.js'
@@ -51,6 +52,7 @@ export async function saveEvent(username:string,args:EventPatch) {
   if(Date.parse(event.end)<Date.parse(event.start))throw new ApiError(400,'Event end must follow its start.')
   if(event.tagIds.some(id=>!row.state.tags.some(t=>t.id===id)))throw new ApiError(400,'Choose tag IDs returned by planner_calendar_read.')
   if(event.recurrence.until && (!Number.isFinite(Date.parse(event.recurrence.until)) || event.recurrence.until<event.start.slice(0,10)))throw new ApiError(400,'Recurrence end must be a valid date on or after the event start.')
+  validateCalendarEdits([event],old?[old]:[])
   if(old)Object.assign(old,event);else row.state.events.push(event)
   row.state.events=normalizeEventFolders(row.state.events)
   validateEventFolders(row.state.events)

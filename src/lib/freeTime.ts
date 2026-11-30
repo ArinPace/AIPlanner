@@ -8,12 +8,12 @@ export const freeTimeAppearance = { background: 'var(--calendar-free-fill, #fff)
 
 /** Display-only gaps: never saved as events or sent to external calendars. */
 export function freeTimeGaps(busy: Occurrence[], start: Date, end: Date): ScheduleRow[] {
-  const intervals = busy.filter(item => !item.event.allDay && !item.event.reminder && item.end > start && item.start < end)
+  const intervals = busy.filter(item => !item.event.allDay && !item.event.reminder && !item.event.completedStarts?.some(value=>Date.parse(value)===item.start.getTime()) && item.end > start && item.start < end)
     .map(item => ({ start: Math.max(start.getTime(), item.start.getTime()), end: Math.min(end.getTime(), item.end.getTime()) }))
     .filter(item => item.end > item.start).sort((a, b) => a.start - b.start)
   const gaps: ScheduleRow[] = []
   function append(from: number, to: number) {
-    if (to <= from) return
+    if (to-from <= 5*60000) return
     const gapStart = new PlannerDate(from), gapEnd = new PlannerDate(to)
     gaps.push({ freeTime: true, start: gapStart, end: gapEnd, event: {
       id: `free-time:${from}:${to}`, title: 'Free time', description: '', difficulty: 0,

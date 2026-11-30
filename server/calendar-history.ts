@@ -1,3 +1,4 @@
+import {validateCalendarEdits} from '../src/lib/calendarEditRules.js'
 import {ApiError,db} from './cloud.js'
 import {storage} from './mcp-auth.js'
 import {calendarRow} from './planner-workspace.js'
@@ -26,6 +27,7 @@ export async function restoreCalendarEvent(username:string,args:{versionId:numbe
   const tag=history.flatMap(h=>[...(h.after||[]),...(h.before||[])]).find(t=>t.id===id)
   row.state.tags.push(tag||{id,name:'Restored tag',color:'#5f6368'})
  }
+ validateCalendarEdits([event],row.state.events)
  row.state.events=normalizeEventFolders([...row.state.events.filter(e=>e.id!==event.id),event])
  const rows=storage(await db().from('planner_calendars').update({state:row.state,revision:row.revision+1,updated_at:new Date().toISOString()}).eq('username',username).eq('revision',row.revision).select('revision'))
  if(!rows.length)throw new ApiError(409,'Calendar changed. Read it again before restoring.')

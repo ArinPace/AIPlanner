@@ -1,3 +1,4 @@
+import {validateCalendarEdits} from '../src/lib/calendarEditRules.js'
 import {rebaseCalendarDraft} from './calendar-stage-merge.js'
 import {expandEvents} from '../src/lib/recurrence.js'
 import {withSourceHealth} from './source-health.js'
@@ -163,6 +164,7 @@ export async function editCalendarStage(username:string,args:{id:string;version:
   if(!event.title||!event.start||!event.end||Date.parse(event.end)<Date.parse(event.start)||event.tagIds.some(id=>!stage.payload.calendar.tags.some(t=>t.id===id)))throw new ApiError(400,'Draft events need a title, valid start/end, and existing tag IDs.')
   if(event.recurrence.until&&(!Number.isFinite(Date.parse(event.recurrence.until))||event.recurrence.until<event.start.slice(0,10)))throw new ApiError(400,'Recurrence end must be valid and on/after its start.')
   if(event.reminder&&!event.allDay)event.end=new Date(Date.parse(event.start)+1).toISOString()
+  validateCalendarEdits([event],old?[old]:[])
   if(old)Object.assign(old,event);else stage.payload.calendar.events.push(event)
   editedIds.push(event.id)
  }
@@ -189,10 +191,12 @@ export async function publishCalendarStage(username:string,args:{id:string;versi
  if(stage.payload.issues.some(i=>!stage.payload.resolutions[i.id]))throw new ApiError(409,'Resolve every staging issue before publishing.')
  for(const issue of stageIssues(stage.payload.calendar,stage.payload.google).filter(i=>i.id.startsWith('missing:')))if(!stage.payload.googleDecisions?.[issue.id.slice('missing:'.length)])throw new ApiError(409,'Choose resolutions.googleAction restore or preserve_cancelled for '+issue.id+' before publishing.')
  const current=await calendarRow(username)
+ validateCalendarEdits(stage.payload.calendar.events,normalizeEventFolders(current.state.events))
  if(current.revision!==stage.base_revision) {
   if (!stage.payload.baseCalendar) throw new ApiError(409,'This older draft is saved. Prepare a fresh draft to review newer calendar changes.')
   const rebased = rebaseCalendarDraft(stage.payload.baseCalendar, stage.payload.calendar, current.state)
   validateEventFolders(rebased.events)
+  validateCalendarEdits(rebased.events,normalizeEventFolders(current.state.events))
   rebased.events = normalizeEventFolders(rebased.events)
   stage.payload.calendar = rebased
   stage.payload.baseCalendar = structuredClone(current.state)

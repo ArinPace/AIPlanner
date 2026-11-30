@@ -1,9 +1,9 @@
 import {useState,type CSSProperties,type ReactNode,type Ref} from 'react'
-import {formatHour,formatTimeCompact,isToday} from '../lib/dates'
+import {formatHour,formatTimeCompact,isToday,addDays} from '../lib/dates'
 import {timelineBounds} from '../lib/dayTimeline'
 import {folderOccurrenceKey} from '../lib/eventFolders'
 import {layoutTimeCards} from '../lib/timeLayout'
-import {isFreeTimeRow,type ScheduleRow} from '../lib/freeTime'
+import {isFreeTimeRow,freeTimeGaps,type ScheduleRow} from '../lib/freeTime'
 
 export type TimelineCardOptions={folder:boolean;open:boolean;toggle?:()=>void;height:number}
 type Props={
@@ -45,8 +45,8 @@ export function DayTimeline({day,now,zoom,rows,childrenFor,hidden,available=isFr
   const free=timed.filter(row=>available(row.item)&&!busy.some(other=>row.top<other.bottom&&row.bottom>other.top))
   const placed=[...free.map(row=>({...row,col:0,cols:1})),...layoutTimeCards(busy)]
   return <div className="day-clock-canvas">{placed.map(({item,top,bottom,col,cols,bounds})=>{
-   const folder=item.event.eventKind==='folder',key=folderOccurrenceKey(item),open=folder&&expanded.has(key),height=Math.max(1,bottom-top)
-   return <div key={key} data-timeline-event={item.event.id} data-minute-start={bounds.start} data-minute-end={bounds.end} className={'day-clock-item'+(available(item)?' is-available':'')+(folder?' is-folder':'')+(open?' is-open':'')} style={{top,height,zIndex:open?7:available(item)?0:1,left:`calc(${col/cols*100}% + 3px)`,width:`calc(${100/cols}% - 6px)`}}>
+   const folder=item.event.eventKind==='folder',key=folderOccurrenceKey(item),open=folder&&expanded.has(key),inset=Math.min(Math.max(0,bottom-top-1),Math.max(0,...shown.filter(reminder=>reminder.event.reminder).map(reminder=>(timelineBounds(reminder,day).start-bounds.start)*pixelsPerMinute).filter(offset=>offset>=-12&&offset<=32).map(offset=>offset+12))),height=Math.max(1,bottom-top-inset)
+   return <div key={key} data-timeline-event={item.event.id} data-minute-start={bounds.start} data-minute-end={bounds.end} className={'day-clock-item'+(available(item)?' is-available':'')+(folder?' is-folder':'')+(open?' is-open':'')} style={{top:top+inset,height,zIndex:open?7:available(item)?0:1,left:`calc(${col/cols*100}% + 3px)`,width:`calc(${100/cols}% - 6px)`}}>
     <div className="day-clock-card-slot">{renderCard(item,{folder,open,toggle:folder?()=>toggle(key):undefined,height})}</div>
     {open&&<div className="day-clock-folder-contents" data-ignore-week-swipe role="region" aria-label={item.event.title+' contents'} tabIndex={0}>{childCards(childrenFor(item),Math.min(64,Math.max(1,height-10)))}</div>}
    </div>
@@ -58,7 +58,7 @@ export function DayTimeline({day,now,zoom,rows,childrenFor,hidden,available=isFr
   {rows.filter(item=>item.event.allDay&&!hidden(item)).map(item=>item.event.reminder?line(item):<div key={item.event.id} className="day-clock-all-day">{renderCard(item,{folder:false,open:false,height:40})}</div>)}
   <div className="day-clock" style={{height:1440*pixelsPerMinute,'--clock-hour-height':96*zoom} as CSSProperties}>
    {Array.from({length:24},(_,hour)=><div key={hour} className="day-clock-hour" style={{top:hour*60*pixelsPerMinute}}><span className="day-clock-hour-label">{formatHour(hour)}</span><button type="button" className="day-clock-slot" style={{height:60*pixelsPerMinute}} aria-label={'Add event at '+formatHour(hour)} onClick={()=>onSlot(hour*60)}/></div>)}
-   <div className="day-clock-events">{cards(rows)}</div>
+   <div className="day-clock-events">{cards([...rows.filter(item=>!available(item)),...freeTimeGaps(rows.filter(item=>!available(item)),day,addDays(day,1)).filter(item=>!hidden(item))])}</div>
    {isToday(day)&&<div ref={nowRef} className="day-clock-now" style={{top:nowMinute*pixelsPerMinute}} role="img" aria-label={'Current time '+formatTimeCompact(now)}><span>{formatTimeCompact(now)}</span></div>}
   </div>
  </div>
