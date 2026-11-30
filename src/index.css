@@ -3170,3 +3170,40 @@ html, body { touch-action: pan-x pan-y; }
 .day-clock-card.is-short strong { font-size:var(--clock-small-font,10px); line-height:var(--clock-small-line,12px); }
 .day-clock-disclosure { box-sizing:border-box; height:24px; max-height:100%; min-height:0; padding:2px; }
 .day-clock-disclosure svg { width:14px; height:14px; max-height:100%; }
+
+/* Week density changes card width; type stays readable at every zoom level. */
+.week-event-strip { --week-card-width:max(96px,calc(max(120px,(100cqw - 16px) / 5) * var(--week-density,1))); }
+.week-event-card { overflow:hidden; }
+.week-card-meta { min-width:0; max-width:100%; flex-shrink:0; }
+.week-card-meta > span { min-width:0; max-width:100%; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.week-scale-day { min-width:0; }
+.week-scale-scroll { overflow:auto; max-width:100%; overscroll-behavior-x:contain; }
+.week-scale-track { position:relative; min-height:160px; }
+.week-scale-hour { position:absolute; top:0; bottom:0; border-left:1px solid var(--line); pointer-events:none; }
+.week-scale-hour > span { display:block; padding:4px; font-size:11px; color:var(--muted); white-space:nowrap; }
+.week-scale-event { position:absolute; }
+.week-scale-event > .week-event-card { width:100%; height:100%; min-height:0; max-height:100%; gap:4px; padding:6px; border-radius:6px; }
+.week-scale-event .week-card-title { -webkit-line-clamp:2; }
+.week-scale-event .week-card-meta { font-size:11px; }
+.week-scale-folder-contents { position:absolute; top:100px; left:0; width:100%; height:96px; overflow:auto; border:1px solid var(--line); border-radius:5px; box-sizing:border-box; background:var(--bg); }
+.week-scale-folder-contents > div { height:64px; margin:3px; }
+.week-scale-folder-contents .week-event-card { width:100%; min-height:0; height:64px; max-height:64px; margin:0; padding:5px; gap:2px; }
+.week-scale-folder-contents .week-card-title { -webkit-line-clamp:1; }
+.week-scale-folder-contents .week-card-meta { font-size:10px; }
+.week-scale-reminder { position:absolute; top:28px; bottom:0; width:1px; padding:0; border:0; border-left:1px solid currentColor; color:var(--blue); background:transparent; z-index:2; }
+.week-scale-reminder > span { position:absolute; top:0; left:3px; max-width:220px; padding:2px; background:var(--bg); font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.week-scale-free { position:absolute; border:0; border-left:1px solid var(--line); background:transparent; color:var(--muted); text-align:left; font:inherit; padding:6px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.week-scale-history { padding:6px; font-size:12px; color:var(--muted); }
+.week-scale-history > div { display:flex; gap:4px; overflow:auto; }
+.week-scale-history .week-event-card { width:220px; min-height:96px; }
+.week-scale-all-day { position:relative; display:inline-block; width:200px; margin:28px 4px 0; }
+
+.week-scale-all-day-strip { display:flex; gap:4px; overflow:auto; padding:3px; }
+.week-scale-all-day-strip > div { flex:0 0 200px; }
+.week-scale-all-day-strip .week-event-card { width:100%; min-height:80px; }
+
+.week-scale-free { overflow:visible; }
+.week-scale-free > span { display:inline-block; position:sticky; left:6px; max-width:100%; overflow:hidden; text-overflow:ellipsis; }
+.week-scale-reminder.is-late > span { left:auto; right:3px; }
+
+.week-scale-scroll { overflow-anchor:none; }

@@ -1,0 +1,31 @@
+import {chromium} from 'playwright-core'
+import fs from 'node:fs'
+import assert from 'node:assert/strict'
+const name='week-layout-'+process.pid+'.html',file=new URL('../'+name,import.meta.url)
+fs.writeFileSync(file,`<meta name="viewport" content="width=device-width,initial-scale=1"><div id="root"></div><script type="module">
+import React,{useRef,useState} from 'react';import {createRoot} from 'react-dom/client';import {WeekCardsView} from '/src/components/WeekCardsView.tsx';import {useCalendarPinch} from '/src/lib/useCalendarPinch.ts';import {useDesktopWeekScale} from '/src/lib/desktopWeekScale.ts';import '/src/index.css';
+const day=new Date(2026,10,29),make=(id,h,end,extra={})=>{const start=new Date(2026,10,29,h),finish=new Date(2026,10,29,end);return {event:{id,title:id,start:start.toISOString(),end:finish.toISOString(),description:'',allDay:false,tagIds:[],recurrence:{frequency:'none',interval:1,until:null},...extra},start,end:finish}},folder=make('Routine',10,12,{eventKind:'folder'}),children=[make('Shower',10,11,{folderId:'Routine'}),make('Breakfast',11,12,{folderId:'Routine'})],rows=[make('First task',8,9),folder,...children,...Array.from({length:6},(_,i)=>make('Task '+i,13+i,14+i)),make('DUE — CS Assignment',23,24,{reminder:true})];
+function Harness(){const ref=useRef(null),[zoom,setZoom]=useState(1),scale=useDesktopWeekScale();useCalendarPinch(ref,zoom,setZoom);return React.createElement('main',{ref},React.createElement('button',{'aria-label':'Toggle week scale',disabled:!scale.supported,onClick:()=>scale.setEnabled(!scale.enabled)},'Scale'),React.createElement('output',{'data-zoom':zoom},zoom),React.createElement(WeekCardsView,{cursor:day,occurrences:rows,tags:[],zoom,active:true,onEventClick:()=>{},onDayOpen:()=>{},onNavigate:()=>{}}))}createRoot(document.getElementById('root')).render(React.createElement(Harness));</script>`)
+const browser=await chromium.launch({executablePath:'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true})
+try{
+ for(const width of [390,1280]){
+ const page=await browser.newPage({viewport:{width,height:900},timezoneId:'America/New_York',hasTouch:width===390});await page.goto((process.env.PLANNER_TEST_URL||'http://127.0.0.1:5181')+'/'+name)
+ const first=page.locator('.week-card-day').first(),card=first.locator('.week-event-card').first();await card.waitFor();assert((await card.innerText()).includes('8am–9am'),'Week cards show start and end')
+ const before=await card.evaluate(el=>({width:el.clientWidth,font:getComputedStyle(el).fontSize}));await first.locator('.week-event-strip').dispatchEvent('wheel',{ctrlKey:true,deltaY:-50,clientY:100});await page.waitForTimeout(60)
+ const after=await card.evaluate(el=>({width:el.clientWidth,font:getComputedStyle(el).fontSize}));assert(after.width>before.width,'Pinch changes how many cards fit');assert.equal(after.font,before.font,'Pinch does not enlarge text')
+ const reminder=first.locator('.week-event-card.is-reminder');assert(await reminder.evaluate(el=>{const r=el.getBoundingClientRect();return [...el.querySelectorAll('.week-card-meta > span')].every(span=>{const s=span.getBoundingClientRect();return s.right<=r.right&&s.left>=r.left&&getComputedStyle(span).overflow==='hidden'})}),'Reminder metadata stays inside card')
+ const toggle=page.getByRole('button',{name:'Toggle week scale'});await page.waitForTimeout(30)
+ if(width===390){if(process.env.PLANNER_SCREENSHOTS)await page.screenshot({path:'/tmp/flow-week-cards-phone.png'});assert(await toggle.isDisabled());assert.equal(await page.locator('.week-scale-track').count(),0)}
+ else{
+  await toggle.click();await first.locator('.week-scale-track').waitFor();await first.getByRole('button',{name:'Expand folder Routine',exact:true}).click()
+  const panel=first.getByRole('region',{name:'Routine contents'});await panel.waitFor();const parent=await first.locator('[data-week-scale-event=Routine]').boundingBox(),child=await panel.boundingBox();assert(child.y>=parent.y+parent.height);assert(child.width<=parent.width+1);assert(child.height<=parent.height+1)
+  assert.equal(await panel.locator('.week-event-card').count(),2);assert.equal(await panel.locator('.week-event-card').first().evaluate(el=>el.clientHeight),64)
+  const a=await first.locator('[data-week-scale-event="First task"]').boundingBox();await first.locator('.week-scale-scroll').dispatchEvent('wheel',{ctrlKey:true,deltaY:35,clientY:150});await page.waitForTimeout(60);const b=await first.locator('[data-week-scale-event="First task"]').boundingBox();assert(b.width<a.width,'Pinch scales horizontal time intervals')
+  const scroll=first.locator('.week-scale-scroll');await scroll.evaluate(el=>el.scrollLeft=1000);const point=await scroll.evaluate(el=>el.getBoundingClientRect().left+200);const minute=await scroll.evaluate((el,x)=>(el.scrollLeft+x-el.getBoundingClientRect().left)/el.querySelector('.week-scale-track').scrollWidth*1440,point);await first.locator('.week-scale-track').dispatchEvent('wheel',{ctrlKey:true,deltaY:-25,clientY:150,clientX:point});await page.waitForTimeout(60);const nextMinute=await scroll.evaluate((el,x)=>(el.scrollLeft+x-el.getBoundingClientRect().left)/el.querySelector('.week-scale-track').scrollWidth*1440,point);assert(Math.abs(nextMinute-minute)<1,'Horizontal pinch anchors the touched time');const positions=await page.locator('.week-scale-scroll').evaluateAll(nodes=>nodes.map(el=>el.scrollLeft));assert(Math.max(...positions)-Math.min(...positions)<2,'All seven day rulers stay aligned while scrolling or zooming')
+  if(process.env.PLANNER_SCREENSHOTS){await scroll.evaluate(el=>el.scrollLeft=8*60*el.querySelector('.week-scale-track').scrollWidth/1440);await page.screenshot({path:'/tmp/flow-week-timescale-laptop.png'})}
+  await page.reload();await first.locator('.week-scale-track').waitFor();await page.setViewportSize({width:390,height:900});await first.locator('.week-event-strip').waitFor();assert.equal(await page.locator('.week-scale-track').count(),0,'Time scale is laptop-only')
+ }
+ await page.close()
+ }
+ console.log('PASS: week metadata containment, start/end times, density pinch, desktop-only horizontal scale, bounded below-folder children, and saved preference')
+}finally{await browser.close();fs.unlinkSync(file)}
