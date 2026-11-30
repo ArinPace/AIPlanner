@@ -7,6 +7,8 @@ import {isFreeTimeRow,freeTimeGaps,type ScheduleRow} from '../lib/freeTime'
 
 export type TimelineCardOptions={folder:boolean;open:boolean;toggle?:()=>void;height:number}
 type Props={
+ folderAxis?:'side'|'below'
+ compactHistory?:boolean
  day:Date;now:Date;zoom:number;rows:ScheduleRow[]
  childrenFor:(item:ScheduleRow)=>ScheduleRow[]
  hidden:(item:ScheduleRow)=>boolean
@@ -17,7 +19,7 @@ type Props={
  onSlot:(minute:number)=>void
  nowRef?:Ref<HTMLDivElement>
 }
-export function DayTimeline({day,now,zoom,rows,childrenFor,hidden,available=isFreeTimeRow,renderCard,reminderStyle,onSelect,onSlot,nowRef}:Props){
+export function DayTimeline({folderAxis='side',compactHistory=false,day,now,zoom,rows,childrenFor,hidden,available=isFreeTimeRow,renderCard,reminderStyle,onSelect,onSlot,nowRef}:Props){
  const [expanded,setExpanded]=useState<Set<string>>(()=>new Set())
  const pixelsPerMinute=96*zoom/60
  const toggle=(key:string)=>setExpanded(current=>{const next=new Set(current);if(next.has(key))next.delete(key);else next.add(key);return next})
@@ -46,15 +48,16 @@ export function DayTimeline({day,now,zoom,rows,childrenFor,hidden,available=isFr
   const placed=[...free.map(row=>({...row,col:0,cols:1})),...layoutTimeCards(busy)]
   return <div className="day-clock-canvas">{placed.map(({item,top,bottom,col,cols,bounds})=>{
    const folder=item.event.eventKind==='folder',key=folderOccurrenceKey(item),open=folder&&expanded.has(key),inset=Math.min(Math.max(0,bottom-top-1),Math.max(0,...shown.filter(reminder=>reminder.event.reminder).map(reminder=>(timelineBounds(reminder,day).start-bounds.start)*pixelsPerMinute).filter(offset=>offset>=-12&&offset<=32).map(offset=>offset+12))),height=Math.max(1,bottom-top-inset)
-   return <div key={key} data-timeline-event={item.event.id} data-minute-start={bounds.start} data-minute-end={bounds.end} className={'day-clock-item'+(available(item)?' is-available':'')+(folder?' is-folder':'')+(open?' is-open':'')} style={{top:top+inset,height,zIndex:open?7:available(item)?0:1,left:`calc(${col/cols*100}% + 3px)`,width:`calc(${100/cols}% - 6px)`}}>
-    <div className="day-clock-card-slot">{renderCard(item,{folder,open,toggle:folder?()=>toggle(key):undefined,height})}</div>
-    {open&&<div className="day-clock-folder-contents" data-ignore-week-swipe role="region" aria-label={item.event.title+' contents'} tabIndex={0}>{childCards(childrenFor(item),Math.min(64,Math.max(1,height-10)))}</div>}
+   return <div key={key} data-timeline-event={item.event.id} data-minute-start={bounds.start} data-minute-end={bounds.end} className={'day-clock-item'+(available(item)?' is-available':'')+(folder?' is-folder':'')+(open?' is-open':'')+(folder&&open&&folderAxis==='below'?' is-below-folder':'')} style={{top:top+inset,height,zIndex:open?7:available(item)?0:1,left:`calc(${col/cols*100}% + 3px)`,width:`calc(${100/cols}% - 6px)`}}>
+    <div className="day-clock-card-slot">{renderCard(item,{folder,open,toggle:folder?()=>toggle(key):undefined,height:folder&&open&&folderAxis==='below'?(height-4)/2:height})}</div>
+    {open&&<div className="day-clock-folder-contents" data-ignore-week-swipe role="region" aria-label={item.event.title+' contents'} tabIndex={0}>{childCards(childrenFor(item),Math.min(64,Math.max(1,(folderAxis==='below'?(height-4)/2:height)-10)))}</div>}
    </div>
   })}{shown.filter(item=>item.event.reminder).map(item=>line(item,(timelineBounds(item,day).start-origin)*pixelsPerMinute))}</div>
  }
  const nowMinute=now.getHours()*60+now.getMinutes()+now.getSeconds()/60
+ const history=completedRows.length>0?<details className="day-clock-history"><summary>Completed ({completedRows.length})</summary>{childCards(completedRows)}</details>:null
  return <div className="day-clock-layout">
-  {completedRows.length>0&&<details className="day-clock-history"><summary>Completed ({completedRows.length})</summary>{childCards(completedRows)}</details>}
+  {compactHistory?<div className="week-column-history-slot">{history}</div>:history}
   {rows.filter(item=>item.event.allDay&&!hidden(item)).map(item=>item.event.reminder?line(item):<div key={item.event.id} className="day-clock-all-day">{renderCard(item,{folder:false,open:false,height:40})}</div>)}
   <div className="day-clock" style={{height:1440*pixelsPerMinute,'--clock-hour-height':96*zoom} as CSSProperties}>
    {Array.from({length:24},(_,hour)=><div key={hour} className="day-clock-hour" style={{top:hour*60*pixelsPerMinute}}><span className="day-clock-hour-label">{formatHour(hour)}</span><button type="button" className="day-clock-slot" style={{height:60*pixelsPerMinute}} aria-label={'Add event at '+formatHour(hour)} onClick={()=>onSlot(hour*60)}/></div>)}

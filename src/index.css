@@ -3230,3 +3230,29 @@ html, body { touch-action: pan-x pan-y; }
 /* Reminders share the ruler band, leaving the full row available for cards. */
 .week-scale-reminder { top:2px; }
 .week-scale-reminder > span { max-width:var(--week-reminder-width,220px); }
+
+.week-columns-view { flex:1; min-width:0; min-height:0; overflow:auto; container-type:inline-size; --week-column-width:calc(100cqw / 7); overscroll-behavior-x:contain; overflow-anchor:none; font-size:14px; }
+.week-columns-grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); width:calc(7 * var(--week-column-width)); min-width:100%; }
+.week-column { min-width:0; border-right:1px solid var(--line); box-sizing:border-box; }
+.week-column-header { position:sticky; top:0; z-index:8; height:64px; background:var(--bg); border-bottom:1px solid var(--line); display:flex; align-items:center; justify-content:center; gap:6px; }
+.week-column-header > button { border:0; background:transparent; color:var(--muted); display:flex; flex-direction:column; align-items:center; font:inherit; cursor:pointer; }
+.week-column-header > button.is-today { color:var(--blue); }
+.week-column-header strong { font-size:22px; }
+.week-column-all-day { font-size:10px; }
+.week-column-all-day > div { position:absolute; top:100%; left:0; right:0; padding:4px; background:var(--panel); border:1px solid var(--line); max-height:200px; overflow:auto; }
+.week-column-all-day button { display:block; width:100%; border:0; padding:6px; text-align:left; background:var(--panel); color:var(--text); }
+.week-columns-view .day-clock-layout { margin-top:0; }
+.week-columns-view .day-clock-hour-label { width:32px; font-size:10px; }
+.week-columns-view .day-clock-events,.week-columns-view .day-clock-slot { left:36px; }
+.week-columns-view .day-clock-slot { width:calc(100% - 36px); }
+.week-column-history-slot { height:32px; position:relative; }
+.week-column-history-slot .day-clock-history { position:absolute; top:0; left:0; right:0; margin:0; z-index:7; background:var(--panel); max-height:240px; overflow:auto; }
+.week-column-history-slot .day-clock-history > summary { padding:7px 3px; font-size:10px; }
+@media(max-width:800px) { .week-columns-view { --week-column-width:50cqw; } }
+@media(max-width:800px) {
+ .week-columns-view { scroll-snap-type:x mandatory; }
+ .week-column { scroll-snap-align:start; }
+}
+
+.day-clock-item.is-folder.is-open.is-below-folder > .day-clock-card-slot { right:0; bottom:calc(50% + 2px); padding:0; }
+.day-clock-item.is-below-folder > .day-clock-folder-contents { top:calc(50% + 2px); left:0; right:0; width:100%; max-width:100%; height:calc(50% - 2px); }

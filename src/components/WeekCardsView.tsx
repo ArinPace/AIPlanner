@@ -1,3 +1,5 @@
+import {useWeekColumns} from '../lib/weekColumns'
+import {WeekColumnsView} from './WeekColumnsView'
 import {useDesktopWeekScale} from '../lib/desktopWeekScale'
 import {WeekTimeScaleDay} from './WeekTimeScaleDay'
 import {FolderReveal} from './FolderReveal'
@@ -12,14 +14,16 @@ import {freeTimeAppearance,isFreeTimeRow} from '../lib/freeTime'
 import {useWeekSwipe} from '../lib/useWeekSwipe'
 function duration(minutes:number){const rounded=Math.round(minutes),h=Math.floor(rounded/60),m=rounded%60;return h&&m?`${h}h ${m}m`:h?`${h}h`:`${m}m`}
 export function WeekCardsView({showFreeTime=true,visibleEventIds,cursor,occurrences,tags,zoom,onEventClick,onFreeTimeClick,onDayOpen,onNavigate,active}:{showFreeTime?:boolean;visibleEventIds?:ReadonlySet<string>;cursor:Date;occurrences:Occurrence[];tags:Tag[];zoom:number;onEventClick:(event:CalendarEvent,start:Date)=>void;onFreeTimeClick?:(item:Occurrence)=>void;onDayOpen:(date:Date)=>void;onNavigate:(direction:-1|1)=>void;active:boolean}){
+ const columns=useWeekColumns()
  const timeScale=useDesktopWeekScale().enabled
  const ref=useRef<HTMLDivElement>(null)
  const scrollLeader=useRef<{node:HTMLElement;time:number}|null>(null)
  const lead=(target:EventTarget|null)=>{const node=target instanceof Element?target.closest<HTMLElement>('.week-scale-scroll'):null;if(node)scrollLeader.current={node,time:performance.now()}}
  const scaleZoom=useRef(zoom);scaleZoom.current=zoom
- useLayoutEffect(()=>{if(timeScale)ref.current?.querySelectorAll<HTMLElement>('.week-scale-scroll').forEach(node=>{node.scrollLeft=8*180*scaleZoom.current})},[timeScale,cursor.getTime()])
+ useLayoutEffect(()=>{if(timeScale&&!columns)ref.current?.querySelectorAll<HTMLElement>('.week-scale-scroll').forEach(node=>{node.scrollLeft=8*180*scaleZoom.current})},[timeScale,columns,cursor.getTime()])
  const [opened,setOpened]=useState<Set<string>>(()=>new Set())
- useWeekSwipe(ref,active,onNavigate)
+ useWeekSwipe(ref,active&&!columns,onNavigate)
+ if(columns)return <WeekColumnsView {...{cursor,occurrences,tags,zoom,visibleEventIds,showFreeTime,active,onEventClick,onFreeTimeClick,onDayOpen}}/>
  return <div ref={ref} className="week-card-view" onWheelCapture={event=>lead(event.target)} onTouchStartCapture={event=>lead(event.target)} onScrollCapture={event=>{const source=event.target;if(!(source instanceof HTMLElement)||!source.classList.contains('week-scale-scroll'))return;const previous=scrollLeader.current,now=performance.now();if(previous&&previous.node!==source&&now-previous.time<120)return;scrollLeader.current={node:source,time:now};ref.current?.querySelectorAll<HTMLElement>('.week-scale-scroll').forEach(node=>{if(node!==source&&Math.abs(node.scrollLeft-source.scrollLeft)>1)node.scrollLeft=source.scrollLeft})}} aria-label="Week calendar" style={{fontSize:14,'--week-density':zoom} as CSSProperties}>{Array.from({length:7},(_,i)=>addDays(startOfDay(cursor),i)).map(day=>{
   const next=addDays(day,1)
   const items=occurrences.filter(item=>item.start<next&&item.end>day).sort((a,b)=>Number(Boolean(b.event.allDay))-Number(Boolean(a.event.allDay))||a.start.getTime()-b.start.getTime()||a.event.title.localeCompare(b.event.title))

@@ -1,3 +1,4 @@
+import {useWeekColumns,setWeekColumns} from '../lib/weekColumns'
 import {useDesktopWeekScale} from '../lib/desktopWeekScale'
 import {useShowIntensity,setShowIntensity} from '../lib/showIntensity'
 import {useEventDifficulty,setEventDifficulty} from '../lib/eventDifficulty'
@@ -35,6 +36,7 @@ export function SettingsPanel({ calendarDisplay, zoom, onZoomChange, onClose, on
   const showIntensity=useShowIntensity()
   const showDifficulty=useEventDifficulty()
   const showItemCounts=useFolderItemCounts()
+  const weekColumns=useWeekColumns()
   const desktopWeekScale=useDesktopWeekScale()
   const [folderAnimations,setFolderAnimationsState]=useState(readFolderAnimations)
   const [openExternally, setOpenExternally] = useState(externalLinks)
@@ -77,7 +79,9 @@ export function SettingsPanel({ calendarDisplay, zoom, onZoomChange, onClose, on
       <label className="settings-theme"><span>Folder animations</span><input type="checkbox" role="switch" checked={folderAnimations} onChange={event=>{setFolderAnimationsState(event.target.checked);setFolderAnimations(event.target.checked)}}/></label>
       <label className="settings-theme"><span>Folder item counts</span><input type="checkbox" role="switch" checked={showItemCounts} onChange={event=>setFolderItemCounts(event.target.checked)}/></label>
       <label className="settings-field"><span>Event controls</span><select aria-label="Event controls" value={rowControls} onChange={event=>setCalendarRowControls(event.target.value==='left'?'left':'right')}><option value="right">Clean lines, checkbox on right</option><option value="left">Checkboxes and bullets on left</option></select></label>
-      {desktopWeekScale.supported&&<label className="settings-theme"><span>Week view time scale (this laptop)</span><input type="checkbox" role="switch" aria-label="Show week view time scale" checked={desktopWeekScale.enabled} onChange={e=>desktopWeekScale.setEnabled(e.target.checked)}/></label>}
+      <label className="settings-field"><span>Week layout</span><select aria-label="Week layout" value={weekColumns?'columns':'rows'} onChange={e=>setWeekColumns(e.target.value==='columns')}><option value="rows">Days in rows</option><option value="columns">Days side by side</option></select></label>
+      {weekColumns&&<p className="quiet">Days use a vertical time ruler. Phones show two days at a time; scroll sideways for the rest of the week.</p>}
+      {desktopWeekScale.supported&&<label className="settings-theme"><span>Week view time scale (this laptop)</span><input type="checkbox" role="switch" aria-label="Show week view time scale" disabled={weekColumns} checked={desktopWeekScale.enabled} onChange={e=>desktopWeekScale.setEnabled(e.target.checked)}/></label>}
       <label className="settings-theme"><span>Day view time markers</span><input type="checkbox" role="switch" aria-label="Show day view time markers" checked={calendarDisplay.settings.dayTimeMarkers} disabled={calendarDisplay.saving} onChange={e=>void calendarDisplay.change('dayTimeMarkers',e.target.checked)}/></label>
       {calendarDisplay.settings.dayTimeMarkers&&<p className="quiet">Shows an hourly ruler with time-scaled events, folders beside their contents, and reminders as labeled lines.</p>}
       <fieldset className="settings-duration"><legend>Scale to duration</legend>
