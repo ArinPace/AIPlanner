@@ -21,7 +21,7 @@ export function checklistSortPlugin() {
    }
    const onBlur=()=>queueMicrotask(()=>{if(!view.dom.contains(document.activeElement))finish()})
    const onPointer=(event:PointerEvent)=>{
-    if(!(event.target instanceof Element)||event.target.closest('[role="slider"],.checklist-add-item'))return
+    if(!(event.target instanceof Element)||view.dom.contains(event.target)||event.target.closest('[role="slider"],.checklist-add-item'))return
     clearTimeout(timer);timer=setTimeout(()=>finish(!view.dom.contains(event.target as Node)),0)
    }
    const onChange=(event:Event)=>{if(event.target instanceof HTMLInputElement&&event.target.type==='checkbox')queueMicrotask(()=>finish())}
