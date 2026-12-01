@@ -1,3 +1,4 @@
+import {saveBrowserArtifact} from './browser-artifacts.mjs'
 import {readDownloadedDocx} from './downloaded-docx.mjs'
 import {applyBrowserTimezone} from './browser-timezone.mjs'
 import path from 'node:path'
@@ -180,6 +181,10 @@ if(process.env.PLANNER_BROWSER_CONTROL==='1')server.registerTool('browser_read_d
  description:'Read the actual Word DOCX saved by browser_action waitForDownload, including document text, comments and footnotes. Use this when an original syllabus or marked essay is Word rather than PDF; never manufacture a source PDF. Only files in browser-downloads are readable. Paginate until hasMore=false; text extraction is not visual/layout review.',
  inputSchema:{localFile:z.string().min(1).max(500),offset:z.number().int().min(0).optional(),limit:z.number().int().min(1).max(30000).optional()},annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false},
 },async args=>queued(async()=>{try{return {content:[{type:'text',text:JSON.stringify(await readDownloadedDocx(path.join(process.env.PLANNER_DATA_DIR||'/var/lib/planner','workspace'),args))}]}}catch(error){return {isError:true,content:[{type:'text',text:error.message||'DOCX read failed.'}]}}}))
+server.registerTool('browser_save_file',{
+ description:'Save an actual browser screenshot/download from the agent workspace to private Planner Files. Works directly without shell or workspace execution. Supports PNG/JPEG/WebP and other original files (including ZIP), maximum 25 MB. Use captures.localFile returned by browser_screenshot and a descriptive name. Supply an existing destination folder ID under Agent, or the canonical Subjects material folder when appropriate. Returns saved:true and a durable Markdown link; include that link in your reply. Never claim success before registration.',
+ inputSchema:{localFile:z.string().min(1).max(2000),name:z.string().min(1).max(100).optional(),folderId:z.string().min(1).max(100)},annotations:{readOnlyHint:false,destructiveHint:false,openWorldHint:false},
+},args=>queued(async()=>{try{return {content:[{type:'text',text:JSON.stringify(await saveBrowserArtifact(path.join(process.env.PLANNER_DATA_DIR||'/var/lib/planner','workspace'),args))}]}}catch(error){return {isError:true,content:[{type:'text',text:error.message||'File save failed.'}]}}}))
 if(process.env.PLANNER_BROWSER_CONTROL==='1')interactiveBrowser=registerBrowserControl(server,{queued,enabled,sources,browserTask:JSON.parse(process.env.PLANNER_BROWSER_TASK||'null'),connect:connectBrowser,profiles:async()=>(await siteLaunches(process.env.PLANNER_DATA_DIR||'/var/lib/planner')).browserProfiles,resolveUrl:async url=>selectedBrowserDestination(url,await siteLaunches(process.env.PLANNER_DATA_DIR||'/var/lib/planner')),workspace:path.join(process.env.PLANNER_DATA_DIR||'/var/lib/planner','workspace')})
 
 await server.connect(new StdioServerTransport())

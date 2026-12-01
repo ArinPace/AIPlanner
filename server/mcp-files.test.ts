@@ -11,6 +11,7 @@ async function fixture(run:(context:{state:FilesState;setRevision:(n:number)=>vo
   const req=new Request(input,init),url=new URL(req.url),table=url.pathname.split('/').at(-1)
   if(url.pathname.includes('/rest/v1/rpc/')){
    const args=await req.json() as any;assert.equal(args.p_username,'owner')
+   if(table==='planner_read_file_item'){const item=state.documents!.find(item=>item.id===args.p_id);return Response.json(item?{revision,section:'documents',item}:null)}
    if(table==='planner_files_manifest')return Response.json({revision,items:state.documents!.map((value,index)=>({section:'documents',index,id:value.id,value}))})
    assert.equal(table,'planner_workspace_delta_commit');assert.equal(args.p_revision,revision);commits.push(args);state.documents=args.p_upserts.documents;revision++;return Response.json({revision})
   }

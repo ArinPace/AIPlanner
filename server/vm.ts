@@ -1,3 +1,6 @@
+import {startFileUpload,finishFileUpload} from './mcp-files.js'
+import {readFilesMetadata} from './files-transfer.js'
+import {z} from 'zod'
 import {vmAvailability} from './vm-availability.js'
 import {modelCatalog,generationOptions} from '../worker/model-options.mjs'
 import {whoopRetryMessage} from './whoop-review.js'
@@ -65,11 +68,23 @@ export async function handleVmWorker(request: Request, path: string) {
     const approvedBrowserTools=rememberedBrowserTools(approvals,settings.sources.includes('whatsapp')?settings.whatsapp_read_consent_at:null,settings.sources.includes('slack')?settings.message_read_consent?.slack:null)
     return json({ automaticToolApprovals:host.username==='arin',browserControlEnabled:host.username==='arin',accountBehaviorInstructions:host.username==='arin'?WHOOP_SLEEP_REVIEW_RULE:'',tutorEnabled:settings.tutor_enabled===true,agentInstructions:await readAgentInstructions(host.username), sources: settings.sources, approvedBrowserTools, messageReadConsent:settings.message_read_consent, whatsappReadConsentAt: settings.whatsapp_read_consent_at, generationOptions:settings.generation_options||{}, aiProvider: settings.ai_provider, credential: settings.credential ? openVmCredential(settings.credential) : null, personalChatGptAllowed: personalChatGptAllowed(host.username) })
   }
-  if(path.startsWith('/api/agent/vm/worker/pdf-upload/')){
+  if(path.startsWith('/api/agent/vm/worker/pdf-upload/')||path.startsWith('/api/agent/vm/worker/file-upload/')){
     const jobId=request.headers.get('x-planner-job'),lease=request.headers.get('x-planner-lease')
     if(!uuid(jobId)||!uuid(lease))throw new ApiError(401,'An active job lease is required.')
     const job=checked(await db().from('planner_vm_jobs').select('id').eq('id',jobId).eq('host_id',host.id).eq('username',host.username).eq('lease',lease).eq('status','running').gt('lease_until',new Date().toISOString()).maybeSingle())
     if(!job)throw new ApiError(409,'The run was cancelled or expired.')
+    if(path.startsWith('/api/agent/vm/worker/file-upload/')){
+      const input=await body(request)
+      if(path.endsWith('/start'))return json(await startFileUpload(host.username,z.object({name:z.string().min(1).max(100),mime:z.string().min(1).max(150),size:z.number().int().positive().max(25*1024*1024)}).parse(input)))
+      if(path.endsWith('/finish')){
+        const args=z.object({id:z.string().uuid(),folderId:z.string().min(1).max(100)}).parse(input)
+        for(let attempt=0;attempt<3;attempt++){
+          const current=await readFilesMetadata(host.username)
+          try{return json(await finishFileUpload(host.username,{...args,revision:current.revision}))}catch(error){if(!(error instanceof ApiError)||error.status!==409||attempt===2)throw error}
+        }
+      }
+      throw new ApiError(400,'Unsupported file upload action.')
+    }
     return handlePdfUpload(request,path.replace('/api/agent/vm/worker/pdf-upload/','/api/files/upload/'),host.username)
   }
   if (path === '/api/agent/vm/worker/mcp') {

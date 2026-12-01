@@ -66,7 +66,7 @@ test('real Chromium MCP flow keeps tabs, clicks Sleep, hovers canvas, captures p
   const stale=find(state,'Sleep')
   state=await call('browser_action',{tabId,action:'hover',ref:find(state,'Sleep chart')});assert(state.frames[0].text.includes('Wake 7:02 AM'))
   const bad=await client.callTool({name:'browser_action',arguments:{tabId,action:'click',ref:stale}});assert(bad.isError);assert.match(bad.content[0].text,/Stale/)
-  const screenshot=await client.callTool({name:'browser_screenshot',arguments:{tabId}});assert.equal(screenshot.content[1].type,'image');assert.equal(Buffer.from(screenshot.content[1].data,'base64').subarray(1,4).toString(),'PNG')
+  const screenshot=await client.callTool({name:'browser_screenshot',arguments:{tabId}});assert.equal(screenshot.content[1].type,'image');assert.equal(Buffer.from(screenshot.content[1].data,'base64').subarray(1,4).toString(),'PNG');const capture=JSON.parse(screenshot.content[0].text).captures[0];assert.deepEqual(await readFile(path.join(directory,capture.localFile)),Buffer.from(screenshot.content[1].data,'base64'))
   state=await call('browser_snapshot',{tabId});state=await call('browser_action',{tabId,action:'fill',ref:find(state,'Message'),text:'Requested fixture message'});state=await call('browser_action',{tabId,action:'click',ref:find(state,'Send')});assert(state.frames[0].text.includes('Requested fixture message'))
   state=await call('browser_action',{tabId,action:'select',ref:find(state,'Day'),values:['November 3']});assert(state.frames[0].text.startsWith('November 3'))
   state=await call('browser_action',{tabId,action:'click',ref:find(state,'Frame button')});assert(state.frames.some(f=>f.text.includes('Frame clicked')))

@@ -68,6 +68,8 @@ test('worker PDF imports require a running job owned by the paired host and a li
  try{
   await assert.rejects(()=>handleVmWorker(req(),'/api/agent/vm/worker/pdf-upload/start'),/active job lease/)
   await assert.rejects(()=>handleVmWorker(req(true),'/api/agent/vm/worker/pdf-upload/start'),/cancelled or expired/)
+  await assert.rejects(()=>handleVmWorker(req(),'/api/agent/vm/worker/file-upload/start'),/active job lease/)
+  await assert.rejects(()=>handleVmWorker(req(true),'/api/agent/vm/worker/file-upload/finish'),/cancelled or expired/)
   assert.equal(writes,0)
  }finally{globalThis.fetch=originalFetch}
 })
