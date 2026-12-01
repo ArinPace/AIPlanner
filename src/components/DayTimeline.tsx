@@ -1,4 +1,4 @@
-import {useState,type CSSProperties,type ReactNode,type Ref} from 'react'
+import {useState,useRef,useLayoutEffect,type CSSProperties,type ReactNode,type Ref} from 'react'
 import {formatHour,formatTimeCompact,isToday,addDays} from '../lib/dates'
 import {timelineBounds} from '../lib/dayTimeline'
 import {folderOccurrenceKey} from '../lib/eventFolders'
@@ -21,6 +21,25 @@ type Props={
 }
 export function DayTimeline({folderAxis='side',compactHistory=false,day,now,zoom,rows,childrenFor,hidden,available=isFreeTimeRow,renderCard,reminderStyle,onSelect,onSlot,nowRef}:Props){
  const [expanded,setExpanded]=useState<Set<string>>(()=>new Set())
+ const root=useRef<HTMLDivElement>(null)
+ useLayoutEffect(()=>{
+  const slots=Array.from(root.current?.querySelectorAll<HTMLElement>('[data-heading-reminders]')||[])
+  if(!slots.length)return
+  let frame=0
+  const clearHeadings=()=>{frame=0;for(const slot of slots){
+   const heading=slot.querySelector<HTMLElement>('.day-clock-card-main');if(!heading)continue
+   const headingHeight=Math.max(heading.offsetHeight,heading.scrollHeight)
+   const offsets=JSON.parse(slot.dataset.headingReminders||'[]') as number[]
+   let inset=0
+   for(const offset of offsets.sort((a,b)=>a-b))if(inset+headingHeight>offset-12&&inset<offset+12)inset=offset+12
+   const value=Math.max(0,Math.min(slot.clientHeight-1,inset))+'px'
+   if(slot.style.getPropertyValue('--clock-heading-inset')!==value)slot.style.setProperty('--clock-heading-inset',value)
+  }}
+  clearHeadings()
+  const observer=new ResizeObserver(()=>{if(!frame)frame=requestAnimationFrame(clearHeadings)})
+  for(const slot of slots){observer.observe(slot);const heading=slot.querySelector('.day-clock-card-main');if(heading)observer.observe(heading)}
+  return()=>{observer.disconnect();if(frame)cancelAnimationFrame(frame)}
+ })
  const pixelsPerMinute=96*zoom/60
  const toggle=(key:string)=>setExpanded(current=>{const next=new Set(current);if(next.has(key))next.delete(key);else next.add(key);return next})
  const line=(item:ScheduleRow,top?:number)=><button key={item.event.id+item.start.toISOString()} type="button" className={'day-clock-reminder'+(top===undefined?' is-all-day':'')} style={{...reminderStyle(item),...(top===undefined?{}:{top}),background:undefined,border:undefined}} onClick={()=>onSelect(item)} title={item.event.title}><span>{item.event.allDay?'Reminder':formatTimeCompact(item.start)} · {item.event.title||'(No title)'}</span></button>
@@ -48,15 +67,16 @@ export function DayTimeline({folderAxis='side',compactHistory=false,day,now,zoom
   const placed=[...free.map(row=>({...row,col:0,cols:1})),...layoutTimeCards(busy)]
   return <div className="day-clock-canvas">{placed.map(({item,top,bottom,col,cols,bounds})=>{
    const folder=item.event.eventKind==='folder',key=folderOccurrenceKey(item),open=folder&&expanded.has(key),inset=Math.min(Math.max(0,bottom-top-1),Math.max(0,...shown.filter(reminder=>reminder.event.reminder).map(reminder=>(timelineBounds(reminder,day).start-bounds.start)*pixelsPerMinute).filter(offset=>offset>=-12&&offset<=32).map(offset=>offset+12))),height=Math.max(1,bottom-top)
+   const reminderOffsets=shown.filter(reminder=>reminder.event.reminder).map(reminder=>(timelineBounds(reminder,day).start-bounds.start)*pixelsPerMinute).filter(offset=>offset>=-12&&offset<=height+12)
    return <div key={key} data-timeline-event={item.event.id} data-minute-start={bounds.start} data-minute-end={bounds.end} className={'day-clock-item'+(available(item)?' is-available':'')+(folder?' is-folder':'')+(open?' is-open':'')+(folder&&open&&folderAxis==='below'?' is-below-folder':'')} style={{top,height,zIndex:open?7:available(item)?0:1,left:`calc(${col/cols*100}% + 3px)`,width:`calc(${100/cols}% - 6px)`}}>
-    <div className="day-clock-card-slot" style={{'--clock-heading-inset':inset+'px'} as CSSProperties}>{renderCard(item,{folder,open,toggle:folder?()=>toggle(key):undefined,height:Math.max(1,(folder&&open&&folderAxis==='below'?(height-4)/2:height)-inset)})}</div>
+    <div className="day-clock-card-slot" data-heading-reminders={reminderOffsets.length?JSON.stringify(reminderOffsets):undefined} style={{'--clock-heading-inset':inset+'px'} as CSSProperties}>{renderCard(item,{folder,open,toggle:folder?()=>toggle(key):undefined,height:Math.max(1,(folder&&open&&folderAxis==='below'?(height-4)/2:height)-inset)})}</div>
     {open&&<div className="day-clock-folder-contents" data-ignore-week-swipe role="region" aria-label={item.event.title+' contents'} tabIndex={0}>{childCards(childrenFor(item),Math.min(64,Math.max(1,(folderAxis==='below'?(height-4)/2:height)-10)))}</div>}
    </div>
   })}{shown.filter(item=>item.event.reminder).map(item=>line(item,(timelineBounds(item,day).start-origin)*pixelsPerMinute))}</div>
  }
  const nowMinute=now.getHours()*60+now.getMinutes()+now.getSeconds()/60
  const history=completedRows.length>0?<details className="day-clock-history"><summary>Completed ({completedRows.length})</summary>{childCards(completedRows)}</details>:null
- return <div className="day-clock-layout">
+ return <div ref={root} className="day-clock-layout">
   {compactHistory?<div className="week-column-history-slot">{history}</div>:history}
   {rows.filter(item=>item.event.allDay&&!hidden(item)).map(item=>item.event.reminder?line(item):<div key={item.event.id} className="day-clock-all-day">{renderCard(item,{folder:false,open:false,height:40})}</div>)}
   <div className="day-clock" style={{height:1440*pixelsPerMinute,'--clock-hour-height':96*zoom} as CSSProperties}>
