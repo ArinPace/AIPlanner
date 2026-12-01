@@ -1384,6 +1384,26 @@ return {selectedModel:window.__plannerSelectedModel||'',sliders:ranges,summary:(
       const other=[...node.querySelectorAll('[data-message-author-role="assistant"],[data-markdown-text-style="assistant-message"]')].some(n=>n!==last&&!n.contains(last)&&!last.contains(n));
       if(other)break;if(node.querySelector(completionSelector)){turn=node;break}
     }
+    // Detached clones have no rendered innerText: serialize block boundaries
+    // explicitly instead of concatenating paragraphs/list items via textContent.
+    const markdown=node=>{
+      if(node.nodeType===Node.TEXT_NODE)return node.textContent||'';
+      if(node.nodeType!==Node.ELEMENT_NODE)return '';
+      const tag=node.tagName,children=()=>[...node.childNodes].map(markdown).join('');
+      if(tag==='BR')return '\\n';
+      if(tag==='PRE'){const code=node.querySelector('code'),text=(code||node).textContent||'',language=code?.className?.match(/language-([a-z0-9_-]+)/i)?.[1]||'';const fence='`'.repeat(Math.max(3,...[...text.matchAll(/`+/g)].map(m=>m[0].length+1)));return '\\n\\n'+fence+language+'\\n'+text+'\\n'+fence+'\\n\\n'}
+      if(tag==='TABLE'){const rows=[...node.querySelectorAll('tr')].map(row=>[...row.children].filter(cell=>['TH','TD'].includes(cell.tagName)).map(cell=>markdown(cell).trim().replace(/\\n+/g,' ').replace(/\\|/g,'\\\\|')));if(!rows.length)return '';const columns=Math.max(...rows.map(row=>row.length)),line=row=>'| '+Array.from({length:columns},(_,i)=>row[i]||'').join(' | ')+' |';const header=node.querySelector('tr')?.querySelector('th')?rows.shift():[];return '\\n\\n'+[line(header),line(Array(columns).fill('---')),...rows.map(line)].join('\\n')+'\\n\\n'}
+      if(tag==='CODE')return '`'+(node.textContent||'')+'`';
+      const text=children();
+      if(tag==='LI'){const siblings=[...node.parentElement.children].filter(n=>n.tagName==='LI'),bullet=node.parentElement.tagName==='OL'?(Number(node.parentElement.getAttribute('start')||1)+siblings.indexOf(node))+'. ':'- ';return '\\n'+bullet+text.trim().replace(/\\n/g,'\\n  ')+'\\n'}
+      if(tag==='STRONG'||tag==='B')return '**'+text+'**';
+      if(tag==='EM'||tag==='I')return '*'+text+'*';
+      if(tag==='BLOCKQUOTE')return '\\n\\n'+text.trim().split('\\n').map(line=>'> '+line).join('\\n')+'\\n\\n';
+      if(/^H[1-6]$/.test(tag))return '\\n\\n'+'#'.repeat(Number(tag[1]))+' '+text.trim()+'\\n\\n';
+      if(tag==='HR')return '\\n\\n---\\n\\n';
+      if(['P','DIV','SECTION','ARTICLE','UL','OL'].includes(tag))return '\\n\\n'+text+'\\n\\n';
+      return text;
+    };
     const readReply=node=>{const clean=node?.cloneNode(true);clean?.querySelectorAll('button,svg,script,style').forEach(node=>node.remove());
     // Preserve rendered links before extracting plain text for Planner Markdown.
     // File download controls keep their separate authenticated transfer path.
@@ -1403,7 +1423,7 @@ return {selectedModel:window.__plannerSelectedModel||'',sliders:ranges,summary:(
       const target=parent&&parent!==clean&&others.every(n=>/^(json|planner-tools)$/i.test((n.textContent||'').trim()))?parent:pre;
       const nl=String.fromCharCode(10);target.replaceWith(document.createTextNode(nl+(marked?text:'PLANNER_TOOL_REQUEST'+nl+text+nl+'END_PLANNER_TOOL_REQUEST')+nl));
     });
-    const response=(clean?(clean.innerText||clean.textContent||'').trim():'').replace(/(PLANNER_TOOL_REQUEST\\s*)(?:json|planner-tools)\\s*(?=[{])/i,'$1');
+    const response=(clean?markdown(clean).trim():'').replace(/(PLANNER_TOOL_REQUEST\\s*)(?:json|planner-tools)\\s*(?=[{])/i,'$1');
     return response;};
     const response=readReply(last);
     const currentReplies=attributed?replies.filter(node=>workTurn?node.closest('[data-turn-key]')===workTurn:user?!!(user.compareDocumentPosition(node)&Node.DOCUMENT_POSITION_FOLLOWING):node===last):[];

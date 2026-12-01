@@ -273,7 +273,7 @@ export function SubscriptionChatView({username,active,sidebar,setSidebar}:{usern
     if(cancelRelay.current)break
     if(result.phase==='idle'&&!result.needsLogin)throw Error('The reply is no longer active. No final reply was saved; check the ChatGPT session before retrying.')
     if(result.url&&/^https:\/\/chatgpt\.com\/(?:g\/[A-Za-z0-9_-]+\/)?c\/[A-Za-z0-9_-]+$/.test(result.url)&&result.url!==boundURL){await subscriptionChatRequest(undefined,{action:'relay_bind',chatId:id,url:result.url});boundURL=result.url}
-    if(typeof result.text==='string'&&['working','completed','interaction'].includes(result.phase)){const readable=transcript(result.messages,result.text,delivery);if(readable.trim()){visibleReply=readable;setRelayText(visibleReply)}}
+    if(typeof result.text==='string'&&['working','completed','interaction'].includes(result.phase)){const readable=transcript(result.messages,result.text,delivery,result.phase!=='completed');visibleReply=readable;setRelayText(visibleReply)}
     if(result.phase==='working'){
      setRelayPhase(visibleReply?'Responding…':'Thinking…')
      if(visibleReply!==lastSavedPartial&&Date.now()-lastPartialAt>=2500){lastSavedPartial=visibleReply;lastPartialAt=Date.now();await record('submitted',visibleReply?'Responding…':'Thinking…')}
