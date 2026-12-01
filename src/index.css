@@ -3316,7 +3316,7 @@ html, body { touch-action: pan-x pan-y; }
 .tag-item .sidebar-check-target { justify-content:flex-start; }
 .tag-edit .tag-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .tag-list > li > .icon-btn,.tag-delete-placeholder { display:inline-flex; align-items:center; justify-content:center; padding:0; }
-.checklist-pages-track { transition:transform 200ms cubic-bezier(.22,1,.36,1); }
+.checklist-pages-track { transition:transform 300ms cubic-bezier(.32,.08,.42,1); }
 @media(prefers-reduced-motion:reduce) { .checklist-pages-track { transition:none; } }
 .app-header .header-left > .menu-btn,
 .app-header.is-calendar .header-left > .menu-btn { width:32px; height:32px; min-width:32px; flex:0 0 32px; padding:0; border-radius:50%; aspect-ratio:1; }
@@ -3339,3 +3339,7 @@ html, body { touch-action: pan-x pan-y; }
 .week-columns-view { --clock-heading-top:64px; }
 /* Reminder clearance belongs to the heading, never the event's time geometry. */
 .day-clock-item > .day-clock-card-slot > .day-clock-card { padding-top:var(--clock-heading-inset,0px); }
+
+/* Keep the resize grip neutral; iOS otherwise paints a wide blue button focus ring. */
+.checklist-sheet .checklist-sheet-handle { appearance:none; -webkit-appearance:none; -webkit-tap-highlight-color:transparent; outline:none; box-shadow:none; }
+.checklist-sheet .checklist-sheet-handle:focus-visible::before { outline:2px solid var(--muted); outline-offset:3px; }

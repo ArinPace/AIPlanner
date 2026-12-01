@@ -9,6 +9,7 @@ try{
  await page.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'To-do',exact:true}).click()
  const sheet=page.locator('.checklist-sheet[open]');await sheet.waitFor();assert.equal(await sheet.locator('.apple-note-document').count(),2)
  assert.equal(await sheet.getByText('Opening Notes...',{exact:true}).count(),0)
+ const grip=sheet.getByRole('slider',{name:'Resize task sheet'});await grip.focus();assert.equal(await grip.evaluate(el=>getComputedStyle(el).outlineStyle),'none','Resize grip has no wide native blue focus ring');const easing=await sheet.locator('.checklist-pages-track').evaluate(el=>getComputedStyle(el).transitionTimingFunction);assert.equal(easing,'cubic-bezier(0.32, 0.08, 0.42, 1)');
  const cb=sheet.locator('[data-checklist-active=true] input[type=checkbox]').first(),checked=await cb.isChecked()
  await cb.click();assert.equal(await cb.isChecked(),!checked)
  assert.equal(await page.evaluate(()=>document.activeElement?.matches('[contenteditable=true],textarea,input[type=number]')),false,'Checking must not focus the text editor')
@@ -29,6 +30,9 @@ try{
  await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:270,y}]});await page.waitForTimeout(50)
  await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await page.waitForTimeout(350)
  assert.equal(await sheet.getAttribute('aria-label'),'Tasks')
+ await sheet.getByRole('button',{name:'Combined',exact:true}).click();await page.waitForTimeout(340)
+ for(const expected of ['Tasks','Work']){await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:300,y}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:75,y}]});await page.waitForTimeout(20);await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});assert.equal(await sheet.getAttribute('aria-label'),expected);await page.waitForTimeout(40)}
+ await page.waitForTimeout(340);const resting=await sheet.locator('.checklist-pages-track').evaluate(el=>({x:new DOMMatrixReadOnly(getComputedStyle(el).transform).m41,width:el.clientWidth}));assert(Math.abs(resting.x+2*resting.width)<1,'Two quick touch swipes interrupt the glide and rest on Work');await sheet.getByRole('button',{name:'Tasks',exact:true}).click();await page.waitForTimeout(340)
  await sheet.getByRole('button',{name:'Add item',exact:true}).click()
  assert.equal(await page.evaluate(()=>document.activeElement?.matches('input.task-urgency')),true,'Add item focuses urgency first')
  await page.keyboard.type('75');await page.keyboard.press('Enter')

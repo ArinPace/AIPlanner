@@ -13,7 +13,7 @@ export function ChecklistSheet({open,title,page,onPageChange,onClose,children}:{
  const pages=['combined','todo','work'] as const
  const pageIndex=pages.indexOf(page)
  const gesturePage=useRef(page);gesturePage.current=page
- const wheelGesture=useRef({distance:0,last:0,finished:false,delta:0,tail:0})
+ const wheelGesture=useRef({distance:0,last:0,finished:false,delta:0})
  const track=useRef<HTMLDivElement>(null)
  const ref=useRef<HTMLDialogElement>(null),changePage=useRef(onPageChange);changePage.current=onPageChange
  const [toolbarTarget,setToolbarTarget]=useState<HTMLDivElement|null>(null),[offset,setOffset]=useState(0),[paging,setPaging]=useState(false),[closing,setClosing]=useState(false)
@@ -46,11 +46,11 @@ export function ChecklistSheet({open,title,page,onPageChange,onClose,children}:{
    if(!horizontal&&Math.abs(dy)>20&&Math.abs(dy)>Math.abs(dx)){start=null;return}
    if(Math.abs(dx)<4||(!horizontal&&Math.abs(dx)<=Math.abs(dy)*1.3))return
    if(event.cancelable)event.preventDefault()
-   if(!signaled){signaled=true;signal()}
+   if(!signaled){signaled=true;signal();setPaging(true)}
    const now=performance.now();touchVelocity=(x-touchX)/Math.max(8,now-touchAt);touchX=x;touchAt=now
    horizontal=dx
    const allowed=pages.indexOf(gesturePage.current)===0?Math.min(0,dx):pages.indexOf(gesturePage.current)===2?Math.max(0,dx):dx
-   if(!frame){setPaging(true);frame=requestAnimationFrame(paint)}
+   if(!frame)frame=requestAnimationFrame(paint)
    pendingSlide=Math.max(-node.clientWidth,Math.min(node.clientWidth,touchStartOffset+allowed))
   }
   const finish=(cancel=false,threshold=node.clientWidth*.23)=>{
@@ -68,12 +68,17 @@ export function ChecklistSheet({open,title,page,onPageChange,onClose,children}:{
   const end=()=>finish(false,performance.now()-touchAt<80&&Math.abs(touchVelocity)>.5?24:node.clientWidth*.23),cancel=()=>finish(true)
   const wheel=(event:WheelEvent)=>{
    if(event.ctrlKey||event.metaKey)return
-   const gesture=wheelGesture.current,now=performance.now()
-   const reversed=gesture.distance*event.deltaX<0&&Math.abs(event.deltaX)>=5
-   const newBurst=gesture.finished&&gesture.tail>=2&&Math.abs(event.deltaX)>=24&&Math.abs(event.deltaX)>gesture.delta*3
-   const fresh=now-gesture.last>65||reversed||newBurst
+   const gesture=wheelGesture.current,now=event.timeStamp||performance.now(),gap=now-gesture.last
+   // Momentum can dip then spike during a single stroke. Re-arm only after
+   // a real pause plus a renewed impulse, never on amplitude alone. Use the
+   // event timestamp so a busy render cannot manufacture a pause.
+   const impulse=Math.abs(event.deltaX)
+   const reversed=gesture.distance*event.deltaX<0&&(impulse>=50||(gap>55&&impulse>=24))
+   const newBurst=gesture.finished&&gap>55&&impulse>=24&&impulse>gesture.delta*3
+   const repeatedStroke=gesture.finished&&gap>65&&impulse>=50&&impulse>=gesture.delta*.95
+   const fresh=!gesture.last||gap>160||reversed||newBurst||repeatedStroke
    if(fresh){
-    gesture.distance=0;gesture.finished=false;gesture.delta=0;gesture.tail=0
+    gesture.distance=0;gesture.finished=false;gesture.delta=0;signaled=false
     if(wheelTimer)clearTimeout(wheelTimer)
     wheelStartOffset=track.current?new DOMMatrixReadOnly(getComputedStyle(track.current).transform).m41+pages.indexOf(gesturePage.current)*node.clientWidth:0
    }
@@ -82,7 +87,7 @@ export function ChecklistSheet({open,title,page,onPageChange,onClose,children}:{
    const elapsed=fresh?16:gesture.last?Math.max(8,now-gesture.last):16,previousDelta=gesture.delta
    gesture.last=now
    if(event.cancelable)event.preventDefault()
-   if(gesture.finished){gesture.tail=Math.abs(event.deltaX)<10?gesture.tail+1:0;gesture.delta=Math.abs(event.deltaX);return}
+   if(gesture.finished){gesture.delta=Math.abs(event.deltaX);return}
    const delta=event.deltaX*(event.deltaMode===1?16:event.deltaMode===2?node.clientWidth:1)
    gesture.delta=Math.abs(delta);gesture.distance+=delta
    horizontal=-gesture.distance
