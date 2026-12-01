@@ -79,8 +79,21 @@ struct SiteBrowser: UIViewControllerRepresentable {
 // Bundle the same fibre renderer as the web loader; startup never waits for a cycle.
 private struct FlowLaunchLoading: UIViewRepresentable {
     let dark: Bool
+    final class Coordinator: NSObject, WKScriptMessageHandler {
+        weak var webView: WKWebView?
+        func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+            guard message.name == "flowLoaderReady" else { return }
+            webView?.alpha = 1
+        }
+    }
+    func makeCoordinator() -> Coordinator { Coordinator() }
     func makeUIView(context: Context) -> WKWebView {
-        let view = WKWebView()
+        let configuration = WKWebViewConfiguration()
+        configuration.userContentController.add(context.coordinator, name: "flowLoaderReady")
+        let view = WKWebView(frame: .zero, configuration: configuration)
+        context.coordinator.webView = view
+        // Leave the theme-matched SwiftUI poster visible until the first wave frame.
+        view.alpha = 0
         view.isOpaque = false
         view.underPageBackgroundColor = .clear
         view.scrollView.backgroundColor = .clear
