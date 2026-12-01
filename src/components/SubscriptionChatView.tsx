@@ -263,7 +263,7 @@ export function SubscriptionChatView({username,active,sidebar,setSidebar}:{usern
    await record('submitted',resuming?'Restoring reply…':'Thinking…')
    if(submitted.url&&/^https:\/\/chatgpt\.com\/(?:g\/[A-Za-z0-9_-]+\/)?c\/[A-Za-z0-9_-]+$/.test(submitted.url)&&submitted.url!==submittedURL){await subscriptionChatRequest(undefined,{action:'relay_bind',chatId:id,url:submitted.url});submittedURL=submitted.url;setWorkspace(current=>current?{...current,chat:{...current.chat,provider_url:submitted.url},chats:current.chats.map(chat=>chat.id===id?{...chat,provider_url:submitted.url}:chat)}:current)}
    setRelayPhase('Thinking…')
-   let toolRounds=0,boundURL=submittedURL,signInShown=false,credentialShown=false
+   let toolRounds=0,protocolRepairs=0,boundURL=submittedURL,signInShown=false,credentialShown=false
    while(!cancelRelay.current&&alive.current&&scope===epoch.current){
     await new Promise(resolve=>setTimeout(resolve,500))
     const result=await nativeRequest<{phase:string;text?:string;message?:string;needsLogin?:boolean;interaction?:boolean;credentialRequired?:boolean;url?:string;files?:{key:string;name:string}[]}>({action:'chatGPTRelayStatus',account:username})
@@ -279,7 +279,14 @@ export function SubscriptionChatView({username,active,sidebar,setSidebar}:{usern
     setInteraction(result.phase==='interaction');if(result.phase==='interaction'){const duo=needsDuoApproval([result.text,result.message,visibleReply].filter(Boolean).join(' '),result.credentialRequired);setRelayPhase(duo?'Choose a verification method or complete your selected method.':'Website sign-in or approval needed.');if(!duo&&(!signInShown||(result.credentialRequired===true&&!credentialShown))&&(window.plannerNativeChatGPTRelayVersion||0)>=5){signInShown=true;credentialShown=result.credentialRequired===true;await nativeRequest({action:'chatGPTSiteSignIn',account:username,intent:'interaction'}).catch(()=>{setRelayPhase('Waiting for sign-in to finish…')})}continue}signInShown=false;credentialShown=false
     if(result.phase==='completed'){
      if(visibleReply&&visibleReply!==lastSavedPartial){await record('submitted','Saving reply…');lastSavedPartial=visibleReply}
-     const calls=toolsEnabled?relayCalls(result.text||'',turnId):null
+     let calls:ReturnType<typeof relayCalls>=null
+     if(toolsEnabled)try{calls=relayCalls(result.text||'',turnId)}catch(error){
+      if(++protocolRepairs>2)throw error
+      const reason=error instanceof SyntaxError?'Invalid JSON in the tool request.':error instanceof Error?error.message:'Invalid tool request.'
+      setRelayPhase('Correcting app request…');await record('submitted','Correcting app request format; no calls from the rejected batch ran.')
+      await nativeRequest({action:'chatGPTRelaySend',account:username,chatId:id,turnId,text:toolTurnMessage('Your last app-tool batch was rejected before execution. No calls from that rejected batch ran. '+reason+' Return a corrected request for only the remaining needed tools, with 1–8 calls, unique IDs, and this response ID. Do not repeat earlier successful calls. If no app tools remain, give the final answer without any tool markers or empty calls array. Preserve the original task and do not repeat website sign-in or MFA merely to fix this formatting error.',turnId),work:true,url:result.url,context:''})
+      continue
+     }
      if(calls){
       if(++toolRounds>60)throw Error('This request reached 60 tool rounds. Review the saved changes before continuing.')
       setRelayText('');setRelayPhase('Using Planner tools…')
