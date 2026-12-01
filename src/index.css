@@ -3337,3 +3337,5 @@ html, body { touch-action: pan-x pan-y; }
 .day-clock-item > .day-clock-card-slot > .day-clock-card > .day-clock-card-main { position:sticky; top:var(--clock-heading-top,72px); height:auto; max-height:100%; align-self:flex-start; }
 .day-clock-item > .day-clock-card-slot > .day-clock-card > :is(.day-clock-disclosure,.day-clock-edit,.calendar-completion-action) { position:sticky; top:var(--clock-heading-top,72px); align-self:flex-start; max-height:100%; }
 .week-columns-view { --clock-heading-top:64px; }
+/* Reminder clearance belongs to the heading, never the event's time geometry. */
+.day-clock-item > .day-clock-card-slot > .day-clock-card { padding-top:var(--clock-heading-inset,0px); }
