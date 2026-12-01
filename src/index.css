@@ -423,13 +423,13 @@ p {
 
 .tag-section h2 {
   font-size: 14px;
-  font-weight: 500;
+  font-weight: 700;
   color: var(--muted);
 }
 
 .tag-list {
   list-style: none;
-  margin: 8px 0 0;
+  margin: 0;
   padding: 0;
 }
 
@@ -3343,3 +3343,8 @@ html, body { touch-action: pan-x pan-y; }
 /* Keep the resize grip neutral; iOS otherwise paints a wide blue button focus ring. */
 .checklist-sheet .checklist-sheet-handle { appearance:none; -webkit-appearance:none; -webkit-tap-highlight-color:transparent; outline:none; box-shadow:none; }
 .checklist-sheet .checklist-sheet-handle:focus-visible::before { outline:2px solid var(--muted); outline-offset:3px; }
+
+/* Keep midnight inside the timeline paint bounds and align tag-list rhythm. */
+.day-clock-hour:first-child .day-clock-hour-label { top:2px; transform:none; }
+.tag-heading-actions .icon-btn { height:32px; }
+.tag-list > li:first-child .tag-item { padding-top:0; }
