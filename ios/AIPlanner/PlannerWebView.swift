@@ -1119,15 +1119,22 @@ return {url:location.origin+location.pathname,name:projectName,created};
 window.__plannerComposer=()=>{const visible=n=>n&&n.getClientRects().length;return [...document.querySelectorAll('#prompt-textarea,[data-composer-markdown][contenteditable="true"]')].find(visible)||[...document.querySelectorAll('[role="textbox"][contenteditable="true"],textarea')].find(visible)};
 window.__plannerComposerText=box=>{
  if(!box)return '';if(box.tagName==='TEXTAREA')return box.value;
- let text=box.innerText||box.textContent||'',content=box.textContent||'';
- // Suggested replies are editor decorations, not accepted user input. Preserve
- // actual editable text, including mentions and text that merely says Tab.
- for(const node of box.querySelectorAll('[contenteditable="false"],[data-suggestion],[data-ghost-text],[data-testid*="suggestion"]')){
-  if(!node.matches('[data-suggestion],[data-ghost-text],[data-testid*="suggestion"]')&&!/Press\s+Tab\s+to\s+accept/i.test(node.textContent||''))continue;
-  const suggestion=node.innerText||node.textContent||'';if(suggestion)text=text.replace(suggestion,'');
-  const raw=node.textContent||'';if(raw)content=content.replace(raw,'');
+ const clean=box.cloneNode(true);
+ // Ignore suggestion decorations but retain real text and account mentions.
+ for(const node of clean.querySelectorAll('[contenteditable="false"],[data-suggestion],[data-ghost-text],[data-testid*="suggestion"]')){
+  if(node.matches('[data-suggestion],[data-ghost-text],[data-testid*="suggestion"]')||/Press\s+Tab\s+to\s+accept/i.test(node.textContent||''))node.remove();
  }
- return content.trim()?text:'';
+ // innerText adds layout-dependent blank lines between editor paragraphs.
+ // Serialize editor blocks instead so draft verification preserves exact input.
+ const read=(node,root=false)=>{
+  if(node.nodeType===Node.TEXT_NODE)return node.textContent||'';
+  if(node.nodeType!==Node.ELEMENT_NODE)return '';
+  if(node.tagName==='BR')return '\n';
+  const block=['P','DIV','PRE'].includes(node.tagName),placeholder=block&&!node.textContent&&node.childNodes.length===1&&node.firstChild?.nodeName==='BR';
+  const text=placeholder?'':[...node.childNodes].map(child=>read(child)).join('');
+  return !root&&block?text+'\n':text;
+ };
+ const text=read(clean,true).replace(/\n$/,'');return (clean.textContent||'').trim()?text:'';
 };
 // Completed transcript cards must not masquerade as an active sign-in prompt.
 window.__plannerSignInCurrent=(node,allowCompleted=false)=>{
@@ -1774,12 +1781,13 @@ document.addEventListener('click',event=>capture(event.target.closest?.('a[href]
           box.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'deleteContentBackward'}));await new Promise(resolve=>setTimeout(resolve,300));
         }
         if(window.__plannerComposerText(box).trim())throw Error('ChatGPT has an unsent draft. Open the session and send or clear it first.');
-        box.focus();window.__plannerRelayEditing=true;try{
+        window.__plannerRelayEditing=true;box.focus({preventScroll:true});try{
         if(box.tagName==='TEXTAREA'){const inserted=document.execCommand('insertText',false,text);if(!inserted)Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(box,text);box.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertText',data:text}));box.dispatchEvent(new Event('change',{bubbles:true}));}
         else {document.execCommand('insertText',false,text);box.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertText',data:text}));}
-        }finally{window.__plannerRelayEditing=false}
+        }finally{window.__plannerRelayEditing=false;box.blur()}
         await new Promise(resolve=>setTimeout(resolve,500));
-        if(window.__plannerComposerText(box).trim()!==text.trim())throw Error('ChatGPT did not accept the complete draft. Check the session before retrying.');
+        const draftText=value=>value.split(String.fromCharCode(160)).join(' ').trim();
+        if(draftText(window.__plannerComposerText(box))!==draftText(text))throw Error('ChatGPT did not accept the complete draft. Check the session before retrying.');
         let send=null;
         for(let attempt=0;attempt<100;attempt++){
           send=box.closest('form')?.querySelector('button[type="submit"]:not(:disabled)')||[...document.querySelectorAll('button')].find(n=>!n.disabled&&n.getAttribute('aria-disabled')!=='true'&&n.getClientRects().length&&(['send-button','composer-submit-button'].includes(n.dataset.testid)||/^(Send|Send prompt|Send message|Submit)$/i.test(n.getAttribute('aria-label')||n.getAttribute('title')||n.innerText||'')));
@@ -1791,7 +1799,7 @@ document.addEventListener('click',event=>capture(event.target.closest?.('a[href]
         if(projectPath && !inProject())throw Error('ChatGPT left the Test project. Draft retained; no message was sent.');
         window.__plannerPendingPrompt=text;send.click();await new Promise(resolve=>setTimeout(resolve,500));
         const working=[...document.querySelectorAll('button')].some(n=>n.getClientRects().length&&/^(Stop|Stop generating|Stop streaming|Pause task|Stop task)$/i.test(n.getAttribute('aria-label')||n.innerText||''));
-        if(window.__plannerComposerText(box).trim()===text.trim()&&!working)throw Error('ChatGPT did not confirm submission. The draft remains in its session; inspect it before retrying.');
+        if(draftText(window.__plannerComposerText(box))===draftText(text)&&!working)throw Error('ChatGPT did not confirm submission. The draft remains in its session; inspect it before retrying.');
         return true;
         """, arguments: ["text": text, "clearTestDraft": clearTestDraft, "projectPath": project?.deletingLastPathComponent().path ?? ""], in: nil, contentWorld: .page)
         guard result as? Bool == true else { throw NativeError("Message submission was not confirmed.") }
