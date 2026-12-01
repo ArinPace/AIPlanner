@@ -1,3 +1,4 @@
+import {chatSourceArguments} from './chat-site-connections.js'
 import {GENERAL_PLANNER_RULES} from '../worker/general-planner-rules.mjs'
 import {AGENT_FILE_POLICY} from './agent-file-policy.js'
 import {Client} from '@modelcontextprotocol/sdk/client/index.js'
@@ -56,7 +57,7 @@ export async function runPlannerRelayTools(username:string,calls:z.infer<typeof 
    const created=await db().from(receipt.table).insert({[receipt.key]:receipt.value,username,call_id:call.id,request})
    if(created.error){if(created.error.code==='23505')throw new ApiError(409,'This tool request is already processing. Read state before retrying.');throw new ApiError(503,'Could not record this tool request. No action was run.')}
    let result:unknown
-   try{result=await client.callTool({name:call.name,arguments:call.arguments},undefined,{timeout:240000})}
+   try{result=await client.callTool({name:call.name,arguments:receipt.table==='planner_subscription_tool_calls'?chatSourceArguments(call.name,call.arguments):call.arguments},undefined,{timeout:240000})}
    catch(error){result={isError:true,error:error instanceof Error?error.message:'Tool execution failed. Read current state before retrying.'}}
    const cached=JSON.stringify(result).length>32000?{isError:true,error:'This request already ran. The large result was not duplicated into the receipt cache. Read the current app state using smaller pages; never repeat the original write.'}:result
    storage(await db().from(receipt.table).update({result:cached}).eq('username',username).eq(receipt.key,receipt.value).eq('call_id',call.id))

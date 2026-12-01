@@ -8,11 +8,12 @@ test('subscription tools require active owned turns, use real MCP schemas and re
  const original=globalThis.fetch,keys=['SUPABASE_URL','SUPABASE_SERVICE_ROLE_KEY','SUPABASE_SECRET_KEY'],saved=Object.fromEntries(keys.map(k=>[k,process.env[k]]))
  process.env.SUPABASE_URL='https://subscription-tools.test';process.env.SUPABASE_SERVICE_ROLE_KEY='test-only';delete process.env.SUPABASE_SECRET_KEY
  const chatId='11111111-1111-4111-8111-111111111111',turnId='22222222-2222-4222-8222-222222222222'
- let turn:any=null,writes=0,revision=1,state:any={events:[],tags:[],hiddenTagIds:[]};const receipts=new Map<string,any>()
+ let turn:any=null,writes=0,revision=1,state:any={events:[],tags:[],hiddenTagIds:[]};const receipts=new Map<string,any>(),sourceReports:any[]=[]
  globalThis.fetch=async(input,init)=>{
   const req=new Request(input,init),url=new URL(req.url),table=url.pathname.split('/').at(-1)
   assert(!['planner_chat_web_relay','planner_device_tool_calls','planner_vm_jobs','planner_vm_hosts'].includes(table||''))
   if(req.method!=='POST')assert.equal(url.searchParams.get('username'),'eq.owner')
+  if(table==='planner_report_source_health'){sourceReports.push(await req.json());return Response.json(null)}
   if(table==='planner_subscription_chats')return Response.json(url.searchParams.get('id')==='eq.'+chatId?{id:chatId,archived:false,deleted_at:null}:null)
   if(table==='planner_subscription_tool_turns'){
    if(req.method==='POST'){const body=await req.json() as any;assert.equal(body.username,'owner');turn={...body,status:'running',expires_at:new Date(Date.now()+3600000).toISOString()};return new Response(null,{status:201})}
@@ -43,6 +44,7 @@ test('subscription tools require active owned turns, use real MCP schemas and re
   const setup:any=await run('tool_begin',{prompt:'Create a tag'})
   assert(setup.instructions.includes(GENERAL_PLANNER_RULES),'native Chat receives the complete shared general policy');
   assert.match(setup.instructions,/Personal owner instruction/);assert.match(setup.instructions,/CONTEXT ONLY/)
+  const signalCalls=[{id:'connected-albert',name:'planner_source_report',arguments:{source:'albert',connectionKey:'browser',error:null}}];await run('tool_call',{calls:signalCalls});await run('tool_call',{calls:signalCalls});assert.deepEqual(sourceReports,[{p_username:'owner',p_source:'albert',p_connection_key:'chat-browser',p_error:null}]);
   const catalog:any=await run('tool_call',{calls:[{id:'list',name:'relay_list_tools',arguments:{}}]})
   assert(catalog.results[0].result.some((t:any)=>t.name==='planner_app_settings_update'))
   assert(catalog.results[0].result.some((t:any)=>t.name==='planner_save_note'))

@@ -292,6 +292,7 @@ export function SubscriptionChatView({username,active,sidebar,setSidebar}:{usern
       setRelayText('');setRelayPhase('Using Planner tools…')
       const applied=await subscriptionChatRequest<{results:unknown[]}>(undefined,{action:'tool_call',chatId:id,turnId,calls})
       if(cancelRelay.current||scope!==epoch.current||!alive.current)return
+      if(calls.some(call=>call.name==='planner_source_report'||call.name==='planner_gmail_account_report'))await refresh().catch(()=>{})
       invalidateFilesCache();window.dispatchEvent(new Event('planner-files-refresh'));window.dispatchEvent(new Event('planner-calendar-refresh'));window.dispatchEvent(new Event('planner-preferences-refresh'))
       const executed=calls.some(call=>call.name==='planner_client_control')?await (await import('../lib/clientControls')).executeClientResults(applied.results,calls,username,turnId,()=>!cancelRelay.current&&scope===epoch.current&&alive.current):applied.results
       if(cancelRelay.current||scope!==epoch.current||!alive.current)return
