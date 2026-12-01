@@ -107,7 +107,7 @@ export function Header({
         <div className="settings-wrap" ref={settingsRef}>
           <button
             type="button"
-            className={`icon-btn ${settingsOpen ? 'is-active' : ''}`}
+            className={`icon-btn header-settings ${settingsOpen ? 'is-active' : ''}`}
             aria-label="Settings"
             aria-expanded={settingsOpen}
             onClick={() => setSettingsOpen((open) => !open)}

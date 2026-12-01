@@ -3320,9 +3320,15 @@ html, body { touch-action: pan-x pan-y; }
 @media(prefers-reduced-motion:reduce) { .checklist-pages-track { transition:none; } }
 .app-header .header-left > .menu-btn,
 .app-header.is-calendar .header-left > .menu-btn { width:32px; height:32px; min-width:32px; flex:0 0 32px; padding:0; border-radius:50%; aspect-ratio:1; }
-.flow-chat-logo { display:block; object-fit:contain; mix-blend-mode:screen; }
-:root[data-theme=light] .flow-chat-logo { filter:invert(1); mix-blend-mode:multiply; }
+.flow-chat-logo { display:block; flex:none; background:currentColor; mask:url(/flow-mark.svg) center/contain no-repeat; -webkit-mask:url(/flow-mark.svg) center/contain no-repeat; }
 .app-header .header-left > .menu-btn:hover,
 .app-header .header-left > .menu-btn:active,
 .app-header.is-calendar .header-left > .menu-btn:hover,
 .app-header.is-calendar .header-left > .menu-btn:active { background:color-mix(in srgb,var(--text) 8%,transparent); }
+
+.app-header .header-right .header-settings,
+.app-header .header-right .header-calendar-history,
+.app-header.is-calendar .header-right .header-settings,
+.app-header.is-calendar .header-right .header-calendar-history { width:32px; height:32px; min-width:32px; flex:0 0 32px; padding:0; border-radius:50%; aspect-ratio:1; }
+.app-header .header-right :is(.header-settings,.header-calendar-history):is(:hover,:active,.is-active) { background:color-mix(in srgb,var(--text) 8%,transparent); }
+.main-ai-bubble > .flow-chat-logo { border:0; border-radius:0; font-size:inherit; }
