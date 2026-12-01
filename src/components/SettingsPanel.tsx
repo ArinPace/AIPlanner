@@ -1,3 +1,4 @@
+import {useStickyCalendarTitles,setStickyCalendarTitles} from '../lib/stickyCalendarTitles'
 import {useWeekColumns,setWeekColumns,useWeekColumnScale,setWeekColumnScale} from '../lib/weekColumns'
 import {useDesktopWeekScale} from '../lib/desktopWeekScale'
 import {useShowIntensity,setShowIntensity} from '../lib/showIntensity'
@@ -31,6 +32,7 @@ function shortcutMod(): string {
 }
 
 export function SettingsPanel({ calendarDisplay, zoom, onZoomChange, onClose, onLogout }: SettingsPanelProps) {
+  const stickyTitles=useStickyCalendarTitles()
   const rowControls=useCalendarRowControls()
   const translucence=useTranslucence()
   const showIntensity=useShowIntensity()
@@ -75,6 +77,8 @@ export function SettingsPanel({ calendarDisplay, zoom, onZoomChange, onClose, on
         }} />
       </label>
       <details className="settings-group"><summary>More display options</summary>
+      <label className="settings-theme"><span>Keep event titles visible while scrolling</span><input type="checkbox" role="switch" checked={stickyTitles} onChange={event=>setStickyCalendarTitles(event.target.checked)}/></label>
+      <p className="quiet">Pins event and folder titles until their time block scrolls past.</p>
       <label className="settings-theme"><span>Scale day view to duration</span><input type="checkbox" role="switch" aria-label="Scale day view to duration" checked={calendarDisplay.settings.week} disabled={calendarDisplay.saving||calendarDisplay.settings.dayTimeMarkers} onChange={e=>void calendarDisplay.change('week',e.target.checked)}/></label>
       {calendarDisplay.settings.dayTimeMarkers&&<p className="quiet">Time markers use true duration. Turn them off to adjust day row scaling.</p>}
         <label className="settings-theme"><span>Show intensity</span><input type="checkbox" role="switch" checked={showIntensity} onChange={e=>setShowIntensity(e.target.checked)}/></label>

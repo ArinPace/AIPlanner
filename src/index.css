@@ -3348,3 +3348,5 @@ html, body { touch-action: pan-x pan-y; }
 .day-clock-hour:first-child .day-clock-hour-label { top:2px; transform:none; }
 .tag-heading-actions .icon-btn { height:32px; }
 .tag-list > li:first-child .tag-item { padding-top:0; }
+
+.day-clock-layout.has-static-titles .day-clock-item > .day-clock-card-slot > .day-clock-card > :is(.day-clock-card-main,.day-clock-disclosure,.day-clock-edit,.calendar-completion-action) { position:static; top:auto; }

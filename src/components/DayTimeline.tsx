@@ -1,3 +1,4 @@
+import {useStickyCalendarTitles} from '../lib/stickyCalendarTitles'
 import {useState,useRef,useLayoutEffect,type CSSProperties,type ReactNode,type Ref} from 'react'
 import {formatHour,formatTimeCompact,isToday,addDays} from '../lib/dates'
 import {timelineBounds} from '../lib/dayTimeline'
@@ -20,6 +21,7 @@ type Props={
  nowRef?:Ref<HTMLDivElement>
 }
 export function DayTimeline({folderAxis='side',compactHistory=false,day,now,zoom,rows,childrenFor,hidden,available=isFreeTimeRow,renderCard,reminderStyle,onSelect,onSlot,nowRef}:Props){
+ const stickyTitles=useStickyCalendarTitles()
  const [expanded,setExpanded]=useState<Set<string>>(()=>new Set())
  const root=useRef<HTMLDivElement>(null)
  useLayoutEffect(()=>{
@@ -76,7 +78,7 @@ export function DayTimeline({folderAxis='side',compactHistory=false,day,now,zoom
  }
  const nowMinute=now.getHours()*60+now.getMinutes()+now.getSeconds()/60
  const history=completedRows.length>0?<details className="day-clock-history"><summary>Completed ({completedRows.length})</summary>{childCards(completedRows)}</details>:null
- return <div ref={root} className="day-clock-layout">
+ return <div ref={root} className={'day-clock-layout'+(stickyTitles?'':' has-static-titles')}>
   {compactHistory?<div className="week-column-history-slot">{history}</div>:history}
   {rows.filter(item=>item.event.allDay&&!hidden(item)).map(item=>item.event.reminder?line(item):<div key={item.event.id} className="day-clock-all-day">{renderCard(item,{folder:false,open:false,height:40})}</div>)}
   <div className="day-clock" style={{height:1440*pixelsPerMinute,'--clock-hour-height':96*zoom} as CSSProperties}>
