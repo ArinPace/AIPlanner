@@ -3350,3 +3350,12 @@ html, body { touch-action: pan-x pan-y; }
 .tag-list > li:first-child .tag-item { padding-top:0; }
 
 .day-clock-layout.has-static-titles .day-clock-item > .day-clock-card-slot > .day-clock-card > :is(.day-clock-card-main,.day-clock-disclosure,.day-clock-edit,.calendar-completion-action) { position:static; top:auto; }
+
+/* Isolate month layout while nearby colour summaries are prepared on demand. */
+.year-month { contain:layout style; }
+.day-clock-reminder { border-top:0; display:flex; align-items:center; gap:4px; }
+.day-clock-reminder::before,.day-clock-reminder::after { content:''; border-top:1px solid currentColor; }
+.day-clock-reminder::before { flex:0 0 8px; }
+.day-clock-reminder::after { flex:1; }
+.day-clock-reminder > span { background:transparent; font-weight:700; transform:none; margin-left:0; padding:0; flex:0 1 auto; }
+.week-scale-reminder > span { background:transparent; font-weight:700; }
