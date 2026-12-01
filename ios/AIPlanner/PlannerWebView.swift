@@ -885,6 +885,7 @@ struct PlannerWebView: UIViewRepresentable {
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-UITestGuestRelay") { configuration.websiteDataStore = .nonPersistent() }
         #endif
+        configuration.userContentController.addUserScript(WKUserScript(source: Self.relayKeyboardScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         configuration.userContentController.addUserScript(WKUserScript(source: Self.composerReader, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         configuration.userContentController.addUserScript(WKUserScript(source: Self.deletionObserver, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         let blobBridge=PlannerRelayBlobBridge(owner:self);blobDownloadBridge=blobBridge
@@ -940,6 +941,7 @@ struct PlannerWebView: UIViewRepresentable {
     }
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        setInteractive(navigationController?.presentingViewController != nil)
         watchAuthentication()
         browser.setNeedsLayout(); browser.layoutIfNeeded()
         // A cold offscreen WebKit load can remain provisional. Start it again
@@ -1336,6 +1338,21 @@ return {selectedModel:window.__plannerSelectedModel||'',sliders:ranges,summary:(
         setInteractive(true);defer{setInteractive(false)}
         return try await browser.callAsyncJavaScript(Self.modelMenuScript,arguments:["operation":operation,"id":id as Any? ?? NSNull(),"value":value as Any? ?? NSNull()],in:nil,contentWorld:.page) as? [String:Any] ?? [:]
     }
+    private static let relayKeyboardScript = #"""
+    (()=>{
+      const saved=new Map();let suppressed=false;
+      const editable=node=>node instanceof HTMLElement&&(node.matches('input,textarea')||node.isContentEditable);
+      const prepare=node=>{if(!editable(node)||!suppressed)return;if(!saved.has(node))saved.set(node,node.getAttribute('inputmode'));node.setAttribute('inputmode','none')};
+      window.__plannerSetRelayKeyboardSuppressed=value=>{
+        suppressed=!!value;
+        if(suppressed){document.querySelectorAll('input,textarea,[contenteditable=true]').forEach(prepare);if(editable(document.activeElement)&&!window.__plannerRelayEditing)document.activeElement.blur()}
+        else{for(const [node,mode] of saved){if(mode===null)node.removeAttribute('inputmode');else node.setAttribute('inputmode',mode)}saved.clear()}
+      };
+      const focus=HTMLElement.prototype.focus;
+      HTMLElement.prototype.focus=function(...args){prepare(this);if(suppressed&&editable(this)&&!window.__plannerRelayEditing)return;focus.apply(this,args)};
+      document.addEventListener('focusin',event=>{prepare(event.target);if(suppressed&&editable(event.target)&&!window.__plannerRelayEditing)queueMicrotask(()=>{if(suppressed&&document.activeElement===event.target&&!window.__plannerRelayEditing)event.target.blur()})},true);
+    })();
+    """#
     private var snapshotScript: String { """
     (()=>{const visible=n=>!!n.getClientRects().length;
     const box=window.__plannerComposer();
@@ -1349,7 +1366,7 @@ return {selectedModel:window.__plannerSelectedModel||'',sliders:ranges,summary:(
     let raw=[...document.querySelectorAll('[data-message-author-role="assistant"],[data-markdown-text-style="assistant-message"]')];
     raw.push(...[...document.querySelectorAll('[data-local-conversation-final-assistant="true"]')].filter(n=>!n.querySelector('[data-message-author-role="assistant"],[data-markdown-text-style="assistant-message"]')&&n.querySelector('a[download],a[href^="sandbox:"],button[aria-label^="Download "],button[aria-label="Save image"]')));
     if(!raw.length)raw=[...document.querySelectorAll('button[aria-label="Copy response"]')].map(button=>button.closest('li')).filter(Boolean);
-    const replies=raw.filter(n=>!raw.some(other=>other!==n&&other.contains(n)));
+    const replies=raw.filter(n=>visible(n)&&!n.closest('[hidden],[aria-hidden=true]')&&!raw.some(other=>other!==n&&other.contains(n)));
     const last=replies.at(-1);const workTurn=last?.closest('[data-turn-key]');let turn=last?.closest('[data-testid^="conversation-turn"],article,li')||last;
     // Work virtualizes older turns. Never attribute a newly mounted historical
     // response to the current request merely because its text/count changed.
@@ -1367,7 +1384,7 @@ return {selectedModel:window.__plannerSelectedModel||'',sliders:ranges,summary:(
       const other=[...node.querySelectorAll('[data-message-author-role="assistant"],[data-markdown-text-style="assistant-message"]')].some(n=>n!==last&&!n.contains(last)&&!last.contains(n));
       if(other)break;if(node.querySelector(completionSelector)){turn=node;break}
     }
-    const clean=last?.cloneNode(true);clean?.querySelectorAll('button,svg,script,style').forEach(node=>node.remove());
+    const readReply=node=>{const clean=node?.cloneNode(true);clean?.querySelectorAll('button,svg,script,style').forEach(node=>node.remove());
     // Preserve rendered links before extracting plain text for Planner Markdown.
     // File download controls keep their separate authenticated transfer path.
     clean?.querySelectorAll('a[href]').forEach(link=>{
@@ -1387,11 +1404,15 @@ return {selectedModel:window.__plannerSelectedModel||'',sliders:ranges,summary:(
       const nl=String.fromCharCode(10);target.replaceWith(document.createTextNode(nl+(marked?text:'PLANNER_TOOL_REQUEST'+nl+text+nl+'END_PLANNER_TOOL_REQUEST')+nl));
     });
     const response=(clean?(clean.innerText||clean.textContent||'').trim():'').replace(/(PLANNER_TOOL_REQUEST\\s*)(?:json|planner-tools)\\s*(?=[{])/i,'$1');
+    return response;};
+    const response=readReply(last);
+    const currentReplies=attributed?replies.filter(node=>workTurn?node.closest('[data-turn-key]')===workTurn:user?!!(user.compareDocumentPosition(node)&Node.DOCUMENT_POSITION_FOLLOWING):node===last):[];
+    const messages=currentReplies.map((node,index)=>({id:node.closest('[data-chatgpt-selection-message-id]')?.getAttribute('data-chatgpt-selection-message-id')||node.getAttribute('data-message-id')||node.closest('[data-message-id]')?.getAttribute('data-message-id')||'part:'+index,text:readReply(node)})).filter(message=>message.text);
     const messageNode=last?.closest('[data-chatgpt-selection-message-id]')||last?.querySelector('[data-chatgpt-selection-message-id]');
     const outputScope=workFinal||turn;
     const outputs=outputScope?[...outputScope.querySelectorAll('a[download],a[href^="sandbox:"],a[href*="/backend-api/files/"],a[href*="/backend-api/estuary/content"],button[aria-label^="Download "],button[aria-label="Save image"],[data-file-reference="true"][role="button"][aria-label^="Download "]')].map((node,index)=>{node.dataset.plannerDownloadId ||= (messageNode?.getAttribute('data-chatgpt-selection-message-id')||last?.getAttribute('data-message-id')||turn?.id||crypto.randomUUID())+':'+index;let cardName='';if(node.getAttribute('aria-label')==='Download file'){for(let parent=node.parentElement,depth=0;parent&&depth<6;parent=parent.parentElement,depth++){const preview=[...parent.querySelectorAll('button[aria-label]')].find(n=>/^Open preview of /i.test(n.getAttribute('aria-label')));if(preview){cardName=preview.getAttribute('aria-label').replace(/^Open preview of /i,'');break}}}const name=(node.getAttribute('download')||cardName||node.innerText||node.getAttribute('aria-label')||'Download file').trim();return {key:node.dataset.plannerDownloadId,name:(cardName?name:name.replace(/^Download (?=.+[.][A-Za-z0-9]{1,12}$)/i,'')).slice(0,240)}}):[];
     const replyKey=messageNode?.getAttribute('data-chatgpt-selection-message-id')||last?.getAttribute('data-message-id')||last?.closest('[data-message-id]')?.getAttribute('data-message-id')||turn?.id||turn?.getAttribute('data-testid')||'';
-    return {attributed,credentialRequired,files:outputs,ready:!!box,needsLogin:(!box&&guest)||(!secureForm&&[...document.querySelectorAll('input[type="password"]')].some(n=>window.__plannerSignInCurrent?.(n))),guest,interaction,running,count:replies.length,replyKey,text:response,final:workTurn?!!workFinal&&!!workTurn.querySelector('[data-talvt-turn-state="complete"]'):!!turn?.querySelector(completionSelector),url:location.href};})()
+    return {attributed,messages,credentialRequired,files:outputs,ready:!!box,needsLogin:(!box&&guest)||(!secureForm&&[...document.querySelectorAll('input[type="password"]')].some(n=>window.__plannerSignInCurrent?.(n))),guest,interaction,running,count:replies.length,replyKey,text:response,final:workTurn?!!workFinal&&!!workTurn.querySelector('[data-talvt-turn-state="complete"]'):!!turn?.querySelector(completionSelector),url:location.href};})()
     """ }
     private func snapshot() async throws -> [String: Any] {
         loadViewIfNeeded()
@@ -1400,6 +1421,8 @@ return {selectedModel:window.__plannerSelectedModel||'',sliders:ranges,summary:(
         return try await browser.evaluateJavaScript(snapshotScript) as? [String: Any] ?? [:]
     }
     func setInteractive(_ allowed: Bool) {
+        let visible = navigationController?.presentingViewController != nil
+        browser?.evaluateJavaScript("window.__plannerSetRelayKeyboardSuppressed?.(" + (visible ? "false" : "true") + ")", completionHandler:nil)
         if !allowed && navigationController?.presentingViewController != nil { return }
         browser?.evaluateJavaScript("if(document.body)document.body.inert=" + (allowed ? "false" : "true"), completionHandler: { _, _ in })
         if !allowed, let browser {
@@ -1434,8 +1457,8 @@ return {selectedModel:window.__plannerSelectedModel||'',sliders:ranges,summary:(
         const box=window.__plannerComposer();
         const value=window.__plannerComposerText(box);
         if(!box||value!==expected)throw Error('The ChatGPT draft changed. Read it again before clearing.');
-        box.focus();window.__plannerRelayEditing=true;try{if(box.tagName==='TEXTAREA'){box.select();document.execCommand('delete');if(box.value)Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(box,'');}else{document.getSelection().selectAllChildren(box);document.execCommand('delete');const remaining=window.__plannerComposerText(box);if(remaining.trim()){if(remaining!==expected)throw Error('The ChatGPT draft changed. Review it again.');box.replaceChildren();}}
-        box.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'deleteContentBackward'}));}finally{window.__plannerRelayEditing=false}window.__plannerHumanDraft=false;await new Promise(r=>setTimeout(r,300));if(window.__plannerComposerText(box).trim())throw Error('Clearing the draft was not confirmed. Open the session to inspect it.');return true;
+        window.__plannerRelayEditing=true;box.focus({preventScroll:true});try{if(box.tagName==='TEXTAREA'){box.select();document.execCommand('delete');if(box.value)Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(box,'');}else{document.getSelection().selectAllChildren(box);document.execCommand('delete');const remaining=window.__plannerComposerText(box);if(remaining.trim()){if(remaining!==expected)throw Error('The ChatGPT draft changed. Review it again.');box.replaceChildren();}}
+        box.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'deleteContentBackward'}));}finally{window.__plannerRelayEditing=false;box.blur()}window.__plannerHumanDraft=false;await new Promise(r=>setTimeout(r,300));if(window.__plannerComposerText(box).trim())throw Error('Clearing the draft was not confirmed. Open the session to inspect it.');return true;
         """, arguments: ["expected": expected], in: nil, contentWorld: .page)
     }
     private static var blobDownloadCapture: String { #"""
@@ -1823,7 +1846,7 @@ document.addEventListener('click',event=>capture(event.target.closest?.('a[href]
         }
         let replyKey = state["replyKey"] as? String ?? "", replyText = state["text"] as? String ?? ""
         let newReply = state["attributed"] as? Bool != false && ((state["count"] as? Int ?? 0) > baseline || (!replyKey.isEmpty && !baselineReplyKey.isEmpty && replyKey != baselineReplyKey) || (!replyText.isEmpty && !baselineReplyText.isEmpty && replyText != baselineReplyText))
-        if !newReply { state["text"] = "" }
+        if !newReply { state["text"] = ""; state["messages"] = [] }
         if let parsed = canonicalConversation(state["url"] as? String) { let canonical = "https://chatgpt.com" + parsed.path; state["url"] = canonical; UserDefaults.standard.set(canonical, forKey: "chatgpt-conversation:" + account + ":" + chatId) } else { state.removeValue(forKey: "url") }
         if state["interaction"] as? Bool == true { state["phase"]="interaction";state["message"]="Continue in ChatGPT to approve access or sign in securely.";return state }
         sawRunning = sawRunning || state["running"] as? Bool == true
@@ -1936,6 +1959,7 @@ return {url:urls[0]||null};
         inspectPageForTest()
         #endif
         webFailure = nil; recoveryCount = 0
+        setInteractive(navigationController?.presentingViewController != nil)
         status.text = siteSignInMode ? "Opening website sign-in…" : "ChatGPT session · Sign in or approve access, then tap Planner. No credentials are copied to Planner."
     }
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {

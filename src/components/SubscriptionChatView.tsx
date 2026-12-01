@@ -1,3 +1,4 @@
+import {relayTranscript,type RelayMessage} from '../lib/relayTranscript'
 import {gmailAccountPrompt} from '../lib/chatAppAccounts'
 import {clearReviewedDraft} from '../lib/remoteDraftRecovery'
 import {sourceConnectionPrompt} from '../lib/sourceConnectionPrompt'
@@ -44,7 +45,7 @@ export function SubscriptionChatView({username,active,sidebar,setSidebar}:{usern
  const [signedIn,setSignedIn]=useState(()=>{try{return sessionStorage.getItem('planner-chat-signed-in:'+username)==='true'}catch{return false}}),[sessionState,setSessionState]=useState<'checking'|'connected'|'signed-out'|'unavailable'>(native?'checking':'signed-out')
  const [draftError,setDraftError]=useState(''),[clearingDraft,setClearingDraft]=useState(false)
  const [relayReady,setRelayReady]=useState(false),[relayPrompt,setRelayPrompt]=useState(''),[relayText,setRelayText]=useState(''),[relayPhase,setRelayPhase]=useState(''),[remoteDraft,setRemoteDraft]=useState<string|null>(null)
- type Recovery={bundleProgress?:{key:string;completed:string[]};chatId:string;turnId:string;prompt:string;reply:string;outputs?:{key:string;name:string}[];providerUrl?:string;toolTurnId?:string}
+ type Recovery={providerReply?:string;bundleProgress?:{key:string;completed:string[]};chatId:string;turnId:string;prompt:string;reply:string;outputs?:{key:string;name:string}[];providerUrl?:string;toolTurnId?:string}
  const recoveryKey='planner-relay-recovery:'+username
  const [recovery,setRecovery]=useState<Recovery|null>(()=>{try{return JSON.parse(localStorage.getItem(recoveryKey)||'null')}catch{return null}})
  const savingReply=useRef(false)
@@ -180,7 +181,7 @@ export function SubscriptionChatView({username,active,sidebar,setSidebar}:{usern
   try{
   while(value.outputs?.length){
    const output=value.outputs[0];setRelayPhase('Downloading '+output.name+'…')
-   const file=await nativeRequest<Omit<RelayFile,'id'>>({action:'chatGPTRelayDownload',account:username,key:output.key,url:value.providerUrl,reply:value.reply})
+   const file=await nativeRequest<Omit<RelayFile,'id'>>({action:'chatGPTRelayDownload',account:username,key:output.key,url:value.providerUrl,reply:value.providerReply??value.reply})
    const bundled=await unpackRelayBundle(file,value.turnId)
    if(bundled){
     const completed=value.bundleProgress?.key===output.key?[...value.bundleProgress.completed]:[]
@@ -216,7 +217,7 @@ export function SubscriptionChatView({username,active,sidebar,setSidebar}:{usern
   if(!prompt||!id||busy||!resuming&&restoring||sendLock.current||recovery)return
   if(attachments.length&&(window.plannerNativeChatGPTRelayVersion||0)<2){setError('Update the iPhone app to enable file forwarding.');return}
   const clearComposer=!resuming&&!scheduledRunId&&(!override||override.trim()===message.trim())
-  if(clearComposer)setMessage('')
+  if(clearComposer){const input=document.getElementById('subscription-message');if(input===document.activeElement)input?.blur();setMessage('')}
   followThread.current=true;sendLock.current=true;setBusy(true);setError('');setRelayPrompt(displayLabel||(scheduledRunId?'Scheduled planner review':prompt));setRelayText(resuming?.partial_reply||'');setRelayPhase(resuming?'Restoring reply…':'Connecting…');setInteraction(false);cancelRelay.current=false
   const turnId=resuming?.id||crypto.randomUUID(),scope=epoch.current
   let resumeVerified=false,scheduledCompleted=false,attemptSaved=Boolean(resuming),visibleReply=resuming?.partial_reply||'',failure='',lastSavedPartial='',lastPartialAt=0
@@ -263,15 +264,16 @@ export function SubscriptionChatView({username,active,sidebar,setSidebar}:{usern
    await record('submitted',resuming?'Restoring reply…':'Thinking…')
    if(submitted.url&&/^https:\/\/chatgpt\.com\/(?:g\/[A-Za-z0-9_-]+\/)?c\/[A-Za-z0-9_-]+$/.test(submitted.url)&&submitted.url!==submittedURL){await subscriptionChatRequest(undefined,{action:'relay_bind',chatId:id,url:submitted.url});submittedURL=submitted.url;setWorkspace(current=>current?{...current,chat:{...current.chat,provider_url:submitted.url},chats:current.chats.map(chat=>chat.id===id?{...chat,provider_url:submitted.url}:chat)}:current)}
    setRelayPhase('Thinking…')
+   const transcript=relayTranscript(visibleReply,toolsEnabled);let delivery=0
    let toolRounds=0,protocolRepairs=0,boundURL=submittedURL,signInShown=false,credentialShown=false
    while(!cancelRelay.current&&alive.current&&scope===epoch.current){
     await new Promise(resolve=>setTimeout(resolve,500))
-    const result=await nativeRequest<{phase:string;text?:string;message?:string;needsLogin?:boolean;interaction?:boolean;credentialRequired?:boolean;url?:string;files?:{key:string;name:string}[]}>({action:'chatGPTRelayStatus',account:username})
+    const result=await nativeRequest<{phase:string;text?:string;messages?:RelayMessage[];message?:string;needsLogin?:boolean;interaction?:boolean;credentialRequired?:boolean;url?:string;files?:{key:string;name:string}[]}>({action:'chatGPTRelayStatus',account:username})
     if(scope!==epoch.current||!alive.current)return
     if(cancelRelay.current)break
     if(result.phase==='idle'&&!result.needsLogin)throw Error('The reply is no longer active. No final reply was saved; check the ChatGPT session before retrying.')
     if(result.url&&/^https:\/\/chatgpt\.com\/(?:g\/[A-Za-z0-9_-]+\/)?c\/[A-Za-z0-9_-]+$/.test(result.url)&&result.url!==boundURL){await subscriptionChatRequest(undefined,{action:'relay_bind',chatId:id,url:result.url});boundURL=result.url}
-    if(typeof result.text==='string'&&['working','completed','interaction'].includes(result.phase)){const readable=toolsEnabled?relayVisible(result.text):result.text;if(readable.trim()){visibleReply=readable;setRelayText(visibleReply)}}
+    if(typeof result.text==='string'&&['working','completed','interaction'].includes(result.phase)){const readable=transcript(result.messages,result.text,delivery);if(readable.trim()){visibleReply=readable;setRelayText(visibleReply)}}
     if(result.phase==='working'){
      setRelayPhase(visibleReply?'Responding…':'Thinking…')
      if(visibleReply!==lastSavedPartial&&Date.now()-lastPartialAt>=2500){lastSavedPartial=visibleReply;lastPartialAt=Date.now();await record('submitted',visibleReply?'Responding…':'Thinking…')}
@@ -283,7 +285,7 @@ export function SubscriptionChatView({username,active,sidebar,setSidebar}:{usern
      if(toolsEnabled)try{calls=relayCalls(result.text||'',turnId)}catch(error){
       if(++protocolRepairs>2)throw error
       const reason=error instanceof SyntaxError?'Invalid JSON in the tool request.':error instanceof Error?error.message:'Invalid tool request.'
-      setRelayPhase('Correcting app request…');await record('submitted','Correcting app request format; no calls from the rejected batch ran.')
+      delivery++;setRelayPhase('Correcting app request…');await record('submitted','Correcting app request format; no calls from the rejected batch ran.')
       await nativeRequest({action:'chatGPTRelaySend',account:username,chatId:id,turnId,text:toolTurnMessage('Your last app-tool batch was rejected before execution. No calls from that rejected batch ran. '+reason+' Return a corrected request for only the remaining needed tools, with 1–8 calls, unique IDs, and this response ID. Do not repeat earlier successful calls. If no app tools remain, give the final answer without any tool markers or empty calls array. Preserve the original task and do not repeat website sign-in or MFA merely to fix this formatting error.',turnId),work:true,url:result.url,context:''})
       continue
      }
@@ -296,10 +298,10 @@ export function SubscriptionChatView({username,active,sidebar,setSidebar}:{usern
       invalidateFilesCache();window.dispatchEvent(new Event('planner-files-refresh'));window.dispatchEvent(new Event('planner-calendar-refresh'));window.dispatchEvent(new Event('planner-preferences-refresh'))
       const executed=calls.some(call=>call.name==='planner_client_control')?await (await import('../lib/clientControls')).executeClientResults(applied.results,calls,username,turnId,()=>!cancelRelay.current&&scope===epoch.current&&alive.current):applied.results
       if(cancelRelay.current||scope!==epoch.current||!alive.current)return
-      await nativeRequest({action:'chatGPTRelaySend',account:username,chatId:id,turnId,text:toolResultsMessage(executed,turnId),work:true,url:result.url,context:''})
+      delivery++;await nativeRequest({action:'chatGPTRelaySend',account:username,chatId:id,turnId,text:toolResultsMessage(executed,turnId),work:true,url:result.url,context:''})
       setRelayPhase('Working… Keep Planner open.');continue
      }
-     const value:Recovery={chatId:id,turnId,prompt:displayLabel||(scheduledRunId?'Scheduled planner review':savedPrompt),reply:toolsEnabled?relayVisible(result.text||''):result.text||'',toolTurnId:toolsEnabled?turnId:undefined,outputs:result.files||[],providerUrl:result.url&&/^https:\/\/chatgpt\.com\/(?:g\/[A-Za-z0-9_-]+\/)?c\/[A-Za-z0-9_-]+$/.test(result.url)?result.url:undefined}
+     const value:Recovery={chatId:id,turnId,prompt:displayLabel||(scheduledRunId?'Scheduled planner review':savedPrompt),reply:visibleReply,providerReply:toolsEnabled?relayVisible(result.text||''):result.text||'',toolTurnId:toolsEnabled?turnId:undefined,outputs:result.files||[],providerUrl:result.url&&/^https:\/\/chatgpt\.com\/(?:g\/[A-Za-z0-9_-]+\/)?c\/[A-Za-z0-9_-]+$/.test(result.url)?result.url:undefined}
      setRecovery(value);try{localStorage.setItem(recoveryKey,JSON.stringify(value))}catch{setError('Reply received. Keep this page open until it is saved.')}
      setRelayPhase('Saving reply…');await saveReply(value);scheduledCompleted=true;setRelayPrompt('');setRelayText('');setAttachments([]);return
     }
