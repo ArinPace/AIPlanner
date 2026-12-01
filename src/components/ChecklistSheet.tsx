@@ -13,7 +13,7 @@ export function ChecklistSheet({open,title,page,onPageChange,onClose,children}:{
  const pages=['combined','todo','work'] as const
  const pageIndex=pages.indexOf(page)
  const gesturePage=useRef(page);gesturePage.current=page
- const wheelGesture=useRef({distance:0,last:0,finished:false,delta:0})
+ const wheelGesture=useRef({distance:0,last:0,finished:false,delta:0,tail:0})
  const track=useRef<HTMLDivElement>(null)
  const ref=useRef<HTMLDialogElement>(null),changePage=useRef(onPageChange);changePage.current=onPageChange
  const [toolbarTarget,setToolbarTarget]=useState<HTMLDivElement|null>(null),[offset,setOffset]=useState(0),[paging,setPaging]=useState(false),[closing,setClosing]=useState(false)
@@ -70,9 +70,10 @@ export function ChecklistSheet({open,title,page,onPageChange,onClose,children}:{
    if(event.ctrlKey||event.metaKey)return
    const gesture=wheelGesture.current,now=performance.now()
    const reversed=gesture.distance*event.deltaX<0&&Math.abs(event.deltaX)>=5
-   const fresh=gesture.finished||now-gesture.last>120||reversed
+   const newBurst=gesture.finished&&gesture.tail>=2&&Math.abs(event.deltaX)>=24&&Math.abs(event.deltaX)>gesture.delta*3
+   const fresh=now-gesture.last>65||reversed||newBurst
    if(fresh){
-    gesture.distance=0;gesture.finished=false;gesture.delta=0
+    gesture.distance=0;gesture.finished=false;gesture.delta=0;gesture.tail=0
     if(wheelTimer)clearTimeout(wheelTimer)
     wheelStartOffset=track.current?new DOMMatrixReadOnly(getComputedStyle(track.current).transform).m41+pages.indexOf(gesturePage.current)*node.clientWidth:0
    }
@@ -81,6 +82,7 @@ export function ChecklistSheet({open,title,page,onPageChange,onClose,children}:{
    const elapsed=fresh?16:gesture.last?Math.max(8,now-gesture.last):16,previousDelta=gesture.delta
    gesture.last=now
    if(event.cancelable)event.preventDefault()
+   if(gesture.finished){gesture.tail=Math.abs(event.deltaX)<10?gesture.tail+1:0;gesture.delta=Math.abs(event.deltaX);return}
    const delta=event.deltaX*(event.deltaMode===1?16:event.deltaMode===2?node.clientWidth:1)
    gesture.delta=Math.abs(delta);gesture.distance+=delta
    horizontal=-gesture.distance
