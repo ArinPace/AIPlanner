@@ -3332,3 +3332,8 @@ html, body { touch-action: pan-x pan-y; }
 .app-header.is-calendar .header-right .header-calendar-history { width:32px; height:32px; min-width:32px; flex:0 0 32px; padding:0; border-radius:50%; aspect-ratio:1; }
 .app-header .header-right :is(.header-settings,.header-calendar-history):is(:hover,:active,.is-active) { background:color-mix(in srgb,var(--text) 8%,transparent); }
 .main-ai-bubble > .flow-chat-logo { border:0; border-radius:0; font-size:inherit; }
+/* Pin each timed event's heading inside its own duration, like free time. */
+.day-clock-item > .day-clock-card-slot > .day-clock-card { overflow:visible; }
+.day-clock-item > .day-clock-card-slot > .day-clock-card > .day-clock-card-main { position:sticky; top:var(--clock-heading-top,72px); height:auto; max-height:100%; align-self:flex-start; }
+.day-clock-item > .day-clock-card-slot > .day-clock-card > :is(.day-clock-disclosure,.day-clock-edit,.calendar-completion-action) { position:sticky; top:var(--clock-heading-top,72px); align-self:flex-start; max-height:100%; }
+.week-columns-view { --clock-heading-top:64px; }
