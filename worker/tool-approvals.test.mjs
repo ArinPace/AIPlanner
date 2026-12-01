@@ -5,7 +5,7 @@ test('authorized PDF collection is approved even without interactive browser con
  const config=browserToolApprovals(false)
  assert.equal(config['mcp_servers.browser.tools.browser_save_file.approval_mode'],'approve')
  assert.equal(config['mcp_servers.browser.tools.browser_import_pdf.approval_mode'],'approve')
- assert.equal(Object.keys(config).length,2)
+ assert.equal(Object.keys(config).length,3)
  assert.equal(config['mcp_servers.browser.tools.browser_action.approval_mode'],undefined)
  assert.equal(config['mcp_servers.browser.tools.browser_read_whatsapp_chat.approval_mode'],undefined)
 })

@@ -2,7 +2,7 @@
 // including unattended reviews; it does not grant interactive website writes.
 export function browserToolApprovals(interactive=false,automatic=false){
  if(automatic&&interactive)return {'mcp_servers.browser.default_tools_approval_mode':'approve'}
- const tools=['browser_save_file','browser_import_pdf',...(interactive?['browser_albert_watch_inspect','browser_albert_watch_test','browser_navigate','browser_action','browser_tabs','browser_snapshot','browser_screenshot','browser_view_image','browser_read']:[])]
+ const tools=['browser_save_screenshot_pack','browser_save_file','browser_import_pdf',...(interactive?['browser_albert_watch_inspect','browser_albert_watch_test','browser_navigate','browser_action','browser_tabs','browser_snapshot','browser_screenshot','browser_view_image','browser_read']:[])]
  return Object.fromEntries(tools.map(name=>['mcp_servers.browser.tools.'+name+'.approval_mode','approve']))
 }
 
