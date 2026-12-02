@@ -11,3 +11,16 @@ test('Albert monitors are bounded read-only configs on trusted HTTPS NYU hosts',
  assert(!albertWatchSchema.safeParse({...base,notify:'whatsapp:SomeoneElse'}).success)
  assert(shouldRunVm({hasMonitors:true,scheduled:false,jobs:[]}));assert(!shouldRunVm({scheduled:false,jobs:[]}))
 })
+
+test('exact conditional alternatives require both class identities and explicit swap authorization',async()=>{
+ const {albertEnrollmentInstructions}=await import('./albert-watches.js')
+ const autoEnroll={mode:'conditionalSwap',term:'1274',classNumber:'1234',fromClassNumber:'2765',fromCourse:'SOIM-UB 125-029 Hall',toCourse:'SOIM-UB 125 Caruana verified section',authorizedAt:'2026-12-02T19:40:00Z',swapAuthorizedAt:'2026-12-02T19:40:00Z'}
+ assert(albertWatchSchema.safeParse({...base,autoEnroll}).success)
+ for(const field of ['fromClassNumber','fromCourse','toCourse','swapAuthorizedAt']){const incomplete={...autoEnroll};delete incomplete[field as keyof typeof incomplete];assert(!albertWatchSchema.safeParse({...base,autoEnroll:incomplete}).success)}
+ assert(!albertWatchSchema.safeParse({...base,autoEnroll:{...autoEnroll,classNumber:'2765'}}).success)
+ const instruction=albertEnrollmentInstructions(autoEnroll,'open');assert.match(instruction,/1234/);assert.match(instruction,/2765/);assert.match(instruction,/STILL ENROLLED/);assert.match(instruction,/mutually exclusive/);assert.match(instruction,/Never separately drop/)
+ for(const status of ['closed','unknown'])assert.match(albertEnrollmentInstructions(autoEnroll,status),/Do not enroll/)
+ assert.match(albertEnrollmentInstructions({...autoEnroll,swapAuthorizedAt:undefined},'open'),/Do not enroll/)
+ const existing={term:'1274',classNumber:'2764',authorizedAt:'2026-11-23T19:55:50Z',mode:'conditionalSwap',fromSection:'029',toSection:'028',swapAuthorizedAt:'2026-11-23T20:01:52Z'}
+ assert(albertWatchSchema.safeParse({...base,autoEnroll:existing}).success);assert.match(albertEnrollmentInstructions(existing,'open'),/old class2765 and replacement2764/)
+})
