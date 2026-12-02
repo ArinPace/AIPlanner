@@ -1,3 +1,5 @@
+import {ChatFilePreview} from './ChatFilePreview'
+import {openPlannerLink,openBrowserLink} from '../lib/linkPreference'
 import {ChecklistFiltersContext} from '../lib/checklistFilters'
 import {ChecklistFilterDecorations,checklistFiltersKey} from '../lib/checklistFilterDecorations'
 import {createPortal} from 'react-dom'
@@ -18,6 +20,7 @@ import {TextStyleKit} from '@tiptap/extension-text-style'
 import {NoteIcon} from './NoteIcons'
 
 export function NoteEditor({toolbarVisible=true,compactChecklist=false,scheduleLabels,value,richText,richTextSource,onChange,onNew,onDelete,onShare,onHistory,onSettings,onPin,showPin=true,pinned,onSearch,onMore,header,noteTitle,protectedNote=false,disabled=false,onSave,dirty=false,saving=false}:{toolbarVisible?:boolean;compactChecklist?:boolean;scheduleLabels?:ScheduleLabels;onSave?:()=>void;dirty?:boolean;saving?:boolean;value:string;richText?:string;richTextSource?:string;onChange:(value:string,richText:string)=>void;onNew?:()=>void;onDelete:()=>void;onShare:()=>void;onHistory?:()=>void;onSettings?:()=>void;onPin:()=>void;showPin?:boolean;pinned:boolean;onSearch?:()=>void;onMore?:()=>void;disabled?:boolean;header?:ReactNode;noteTitle?:string;protectedNote?:boolean}){
+ const [previewFile,setPreviewFile]=useState<string|null>(null)
  const filters=useContext(ChecklistFiltersContext)
  const toolbarTarget=useContext(ChecklistSheetToolbar)
  const [menu,setMenu]=useState<'format'|'media'|'table'|null>(null),[attachment,setAttachment]=useState<'link'|'image'|null>(null),[url,setUrl]=useState('')
@@ -60,7 +63,16 @@ export function NoteEditor({toolbarVisible=true,compactChecklist=false,scheduleL
   {attachment&&<div className="apple-attachment-form"><label>{attachment==='image'?'Image URL':'Link URL'}<input type="url" autoFocus value={url} onChange={e=>setUrl(e.target.value)} placeholder="https://" onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();addLink()}}}/></label><button type="button" onClick={addLink} disabled={!/^https?:\/\//i.test(url)}>Add</button><button type="button" onClick={()=>setAttachment(null)}>Cancel</button></div>}
   <div className="apple-note-scroll">
    {header}
-   <EditorContent editor={editor}/>
+   <div onClickCapture={event=>{
+    const link=(event.target as Element).closest('a[href]');if(!link||!event.currentTarget.contains(link))return
+    if(window.getSelection()?.toString())return
+    const href=link.getAttribute('href')||'',file=href.match(/^#planner-chat-file\/([a-f0-9-]{36})$/i)?.[1]
+    event.preventDefault();event.stopPropagation()
+    if(file)setPreviewFile(file)
+    else if(/^https?:\/\//i.test(href))openPlannerLink(href)
+    else if(/^(mailto:|tel:)/i.test(href))openBrowserLink(href)
+   }}><EditorContent editor={editor}/></div>
   </div>
+  {previewFile&&<ChatFilePreview id={previewFile} allowSave={false} onClose={()=>setPreviewFile(null)}/>}
  </div>
 }
