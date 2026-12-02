@@ -24,3 +24,11 @@ test('exact conditional alternatives require both class identities and explicit 
  const existing={term:'1274',classNumber:'2764',authorizedAt:'2026-11-23T19:55:50Z',mode:'conditionalSwap',fromSection:'029',toSection:'028',swapAuthorizedAt:'2026-11-23T20:01:52Z'}
  assert(albertWatchSchema.safeParse({...base,autoEnroll:existing}).success);assert.match(albertEnrollmentInstructions(existing,'open'),/old class2765 and replacement2764/)
 })
+
+test('listener-native replacements never depend on Albert Swap and stop on add-first constraints',async()=>{
+ const {albertEnrollmentInstructions}=await import('./albert-watches.js')
+ const plan={mode:'listenerNativeSwap',term:'1274',classNumber:'1234',fromClassNumber:'2765',fromCourse:'SOIM-UB125 Hall029',toCourse:'SOIM-UB125 verified alternative',authorizedAt:'2026-12-02T19:40:00Z',swapAuthorizedAt:'2026-12-02T19:40:00Z'}
+ assert(albertWatchSchema.safeParse({...base,autoEnroll:plan}).success)
+ const text=albertEnrollmentInstructions(plan,'open');assert.match(text,/Do not open or depend on Albert built-in Swap/);assert.match(text,/WITHOUT dropping the original first/);assert.match(text,/fresh enrolled roster/);assert.match(text,/disable sibling listener alternatives/);assert.match(text,/credit/);assert.match(text,/STOP/);assert.match(text,/BOTH courses remain/)
+ assert.match(albertEnrollmentInstructions(plan,'unknown'),/Do not enroll/)
+})
