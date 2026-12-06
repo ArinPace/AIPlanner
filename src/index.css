@@ -3461,3 +3461,11 @@ html, body { touch-action: pan-x pan-y; }
 
 /* Vertical panning stays native; horizontal day drags lock their own axis. */
 .week-columns-view { touch-action:pan-y pinch-zoom; }
+
+/* One opaque sticky header layer prevents cross-column paint during iOS pans. */
+.week-columns-header { position:sticky; top:0; z-index:20; height:64px; background:var(--bg); }
+.week-columns-header .week-column-header { position:relative; top:auto; z-index:auto; box-sizing:border-box; }
+.week-columns-header .week-shared-ruler-header { position:sticky; left:0; top:auto; z-index:2; box-sizing:border-box; border-right:1px solid var(--line); }
+.week-column { position:relative; isolation:isolate; overflow:clip; }
+.week-columns-view .day-clock { content-visibility:visible; }
+.week-columns-view { isolation:isolate; scroll-snap-type:none; }
