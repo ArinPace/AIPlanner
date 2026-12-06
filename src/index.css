@@ -3410,3 +3410,8 @@ html, body { touch-action: pan-x pan-y; }
  html:not([data-iphone-app=true]) .header-agent-button { padding:8px 4px; font-size:12px; }
  html:not([data-iphone-app=true]) .workspace-more { left:calc(50% + 80px); }
 }
+
+/* Reminder labels share collision columns and stay within their day bounds. */
+.day-clock-reminder > span { min-width:0; max-width:calc(100% - 24px); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.day-clock-reminder.is-start-edge > span { transform:translateY(50%); }
+.day-clock-reminder.is-end-edge > span { transform:translateY(-50%); }
