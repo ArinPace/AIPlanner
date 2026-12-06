@@ -1,12 +1,3 @@
-import {useStickyCalendarTitles,setStickyCalendarTitles} from '../lib/stickyCalendarTitles'
-import {useWeekColumns,setWeekColumns,useWeekColumnScale,setWeekColumnScale} from '../lib/weekColumns'
-import {useDesktopWeekScale} from '../lib/desktopWeekScale'
-import {useShowIntensity,setShowIntensity} from '../lib/showIntensity'
-import {useEventDifficulty,setEventDifficulty} from '../lib/eventDifficulty'
-import {useTranslucence,setTranslucence} from '../lib/translucence'
-import {useFolderItemCounts,setFolderItemCounts} from '../lib/folderItemCounts'
-import {useCalendarRowControls,setCalendarRowControls} from '../lib/calendarRowControls'
-import {readFolderAnimations,setFolderAnimations} from '../lib/folderAnimations'
 import {isIPhoneApp} from '../lib/platform'
 import {externalLinks, setExternalLinks} from '../lib/linkPreference'
 import type {useCalendarDisplay} from '../lib/useCalendarDisplay'
@@ -32,16 +23,6 @@ function shortcutMod(): string {
 }
 
 export function SettingsPanel({ calendarDisplay, zoom, onZoomChange, onClose, onLogout }: SettingsPanelProps) {
-  const stickyTitles=useStickyCalendarTitles()
-  const rowControls=useCalendarRowControls()
-  const translucence=useTranslucence()
-  const showIntensity=useShowIntensity()
-  const showDifficulty=useEventDifficulty()
-  const showItemCounts=useFolderItemCounts()
-  const weekColumns=useWeekColumns()
-  const columnScale=useWeekColumnScale()
-  const desktopWeekScale=useDesktopWeekScale()
-  const [folderAnimations,setFolderAnimationsState]=useState(readFolderAnimations)
   const [openExternally, setOpenExternally] = useState(externalLinks)
   const [downloadError,setDownloadError]=useState('')
   const mod = shortcutMod()
@@ -76,25 +57,8 @@ export function SettingsPanel({ calendarDisplay, zoom, onZoomChange, onClose, on
           applyTheme(next)
         }} />
       </label>
-      <details className="settings-group"><summary>More display options</summary>
-      <label className="settings-theme"><span>Keep event titles visible while scrolling</span><input type="checkbox" role="switch" checked={stickyTitles} onChange={event=>setStickyCalendarTitles(event.target.checked)}/></label>
-      <p className="quiet">Pins event and folder titles until their time block scrolls past.</p>
-      <label className="settings-theme"><span>Scale day view to duration</span><input type="checkbox" role="switch" aria-label="Scale day view to duration" checked={calendarDisplay.settings.week} disabled={calendarDisplay.saving||calendarDisplay.settings.dayTimeMarkers} onChange={e=>void calendarDisplay.change('week',e.target.checked)}/></label>
-      {calendarDisplay.settings.dayTimeMarkers&&<p className="quiet">Time markers use true duration. Turn them off to adjust day row scaling.</p>}
-        <label className="settings-theme"><span>Show intensity</span><input type="checkbox" role="switch" checked={showIntensity} onChange={e=>setShowIntensity(e.target.checked)}/></label>
-        <label className="settings-theme"><span>Show event difficulty</span><input type="checkbox" role="switch" checked={showDifficulty} onChange={e=>setEventDifficulty(e.target.checked)}/></label>
-      <label className="settings-theme"><span>Translucence</span><input type="checkbox" role="switch" checked={translucence} onChange={event=>setTranslucence(event.target.checked)}/></label>
-      <label className="settings-theme"><span>Folder animations</span><input type="checkbox" role="switch" checked={folderAnimations} onChange={event=>{setFolderAnimationsState(event.target.checked);setFolderAnimations(event.target.checked)}}/></label>
-      <label className="settings-theme"><span>Folder item counts</span><input type="checkbox" role="switch" checked={showItemCounts} onChange={event=>setFolderItemCounts(event.target.checked)}/></label>
-      </details>
-      <label className="settings-field"><span>Event controls</span><select aria-label="Event controls" value={rowControls} onChange={event=>setCalendarRowControls(event.target.value==='left'?'left':'right')}><option value="right">Clean lines, checkbox on right</option><option value="left">Checkboxes and bullets on left</option></select></label>
-      <label className="settings-field"><span>Week layout</span><select aria-label="Week layout" value={weekColumns?'columns':'rows'} onChange={e=>setWeekColumns(e.target.value==='columns')}><option value="rows">Days in rows</option><option value="columns">Days side by side</option></select></label>
-      {weekColumns&&<p className="quiet">Phones show two days at a time; scroll sideways for the rest of the week.</p>}
-      {weekColumns&&<label className="settings-theme"><span>Week view time scale</span><input type="checkbox" role="switch" aria-label="Show week view time scale" checked={columnScale} onChange={e=>setWeekColumnScale(e.target.checked)}/></label>}
-      {!weekColumns&&desktopWeekScale.supported&&<label className="settings-theme"><span>Week view time scale (this laptop)</span><input type="checkbox" role="switch" aria-label="Show week view time scale" checked={desktopWeekScale.enabled} onChange={e=>desktopWeekScale.setEnabled(e.target.checked)}/></label>}
-      <label className="settings-theme"><span>Day view time markers</span><input type="checkbox" role="switch" aria-label="Show day view time markers" checked={calendarDisplay.settings.dayTimeMarkers} disabled={calendarDisplay.saving} onChange={e=>void calendarDisplay.change('dayTimeMarkers',e.target.checked)}/></label>
-      {calendarDisplay.settings.dayTimeMarkers&&<p className="quiet">Shows an hourly ruler with time-scaled events, folders beside their contents, and reminders as labeled lines.</p>}
-
+      <label className="settings-theme"><span>List mode</span><input type="checkbox" role="switch" aria-label="List mode" checked={!calendarDisplay.settings.dayTimeMarkers} disabled={calendarDisplay.saving} onChange={e=>void calendarDisplay.change({dayTimeMarkers:!e.target.checked,week:false,month:false})}/></label>
+      <p className="quiet">Show Day, Week, and Month as lists without time rulers or duration scaling.</p>
       {calendarDisplay.error&&<p role="alert" className="form-error">{calendarDisplay.error}</p>}
       <label className="settings-field">
         <span>Zoom</span>

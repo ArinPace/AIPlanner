@@ -9,5 +9,5 @@ export async function calendarDisplaySettings(username:string,input?:unknown){
   storage(await db().from('planner_vm_settings').update({...('week'in patch?{week_scale_to_duration:patch.week}:{}),...('month'in patch?{month_scale_to_duration:patch.month}:{}),...('dayTimeMarkers'in patch?{day_time_markers:patch.dayTimeMarkers}:{})}).eq('username',username))
  }
  const row=storage(await db().from('planner_vm_settings').select(fields).eq('username',username).maybeSingle())
- return {week:row?.week_scale_to_duration===true,month:row?.month_scale_to_duration===true,dayTimeMarkers:row?.day_time_markers===true}
+ return {week:row?.week_scale_to_duration===true,month:row?.month_scale_to_duration===true,dayTimeMarkers:row?.day_time_markers!==false}
 }

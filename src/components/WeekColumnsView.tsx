@@ -1,4 +1,3 @@
-import {useWeekColumnScale} from '../lib/weekColumns'
 import {PlannerDate as Date} from '../lib/timezone'
 import {useEffect,useLayoutEffect,useMemo,useRef,useState,type CSSProperties} from 'react'
 import type {CalendarEvent,Occurrence,Tag} from '../types'
@@ -10,8 +9,8 @@ import {eventAppearance} from '../lib/eventAppearance'
 import {eventColor} from '../lib/colors'
 import {isFreeTimeRow,freeTimeAppearance,withFreeTime} from '../lib/freeTime'
 import {occurrenceChecked} from '../lib/eventChecklist'
-export function WeekColumnsView({cursor,occurrences,tags,zoom,visibleEventIds,showFreeTime,active,onEventClick,onFreeTimeClick,onDayOpen}:{cursor:Date;occurrences:Occurrence[];tags:Tag[];zoom:number;visibleEventIds?:ReadonlySet<string>;showFreeTime:boolean;active:boolean;onEventClick:(event:CalendarEvent,start:Date)=>void;onFreeTimeClick?:(item:Occurrence)=>void;onDayOpen:(date:Date)=>void}){
- const timeScale=useWeekColumnScale(),[opened,setOpened]=useState<Set<string>>(()=>new Set())
+export function WeekColumnsView({cursor,occurrences,tags,zoom,timeScale=true,visibleEventIds,showFreeTime,active,onEventClick,onFreeTimeClick,onDayOpen}:{cursor:Date;occurrences:Occurrence[];tags:Tag[];zoom:number;timeScale?:boolean;visibleEventIds?:ReadonlySet<string>;showFreeTime:boolean;active:boolean;onEventClick:(event:CalendarEvent,start:Date)=>void;onFreeTimeClick?:(item:Occurrence)=>void;onDayOpen:(date:Date)=>void}){
+ const [opened,setOpened]=useState<Set<string>>(()=>new Set())
  const ref=useRef<HTMLDivElement>(null),scale=useRef(zoom);scale.current=zoom
  const [now,setNow]=useState(()=>new Date())
  useEffect(()=>{if(!active)return;const timer=setInterval(()=>setNow(new Date()),30000);return()=>clearInterval(timer)},[active])
