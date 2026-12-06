@@ -24,7 +24,7 @@ try {
  assert.equal(await page.locator('[data-calendar-tags="study"]').first().evaluate(el=>getComputedStyle(el).filter),'none')
  await page.getByRole('button',{name:'Edit Classes tag',exact:true}).click();await page.getByRole('textbox',{name:'Tag name',exact:true}).waitFor();await page.getByRole('button',{name:'Cancel',exact:true}).click()
  const from=await page.getByRole('button',{name:'Edit Classes tag',exact:true}).boundingBox(),to=await page.getByRole('button',{name:'Edit Studying tag',exact:true}).boundingBox()
- await page.mouse.move(from.x+6,from.y+10);await page.mouse.down();await page.waitForTimeout(340);assert.equal(await page.locator('.is-tag-lifted').count(),1);await page.mouse.move(to.x+6,to.y+10,{steps:8});await page.mouse.up()
+ await page.mouse.move(from.x+6,from.y+10);await page.mouse.down();await page.mouse.move(from.x+6,from.y+14);assert.equal(await page.locator('.is-tag-lifted').count(),1);await page.mouse.move(to.x+6,to.y+10,{steps:8});await page.mouse.up()
  assert.deepEqual(await page.locator('[data-sidebar-tag]').evaluateAll(nodes=>nodes.map(n=>n.dataset.sidebarTag)),['study','school'])
  await page.locator('[data-sidebar-tag=study]').press('ArrowDown')
  assert.deepEqual(await page.locator('[data-sidebar-tag]').evaluateAll(nodes=>nodes.map(n=>n.dataset.sidebarTag)),['school','study'])
