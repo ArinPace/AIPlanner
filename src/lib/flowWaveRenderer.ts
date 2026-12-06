@@ -3,18 +3,19 @@ export type WaveStrand={points:Float32Array;flat:Float32Array;normals:Float32Arr
 const clamp=(n:number)=>Math.max(0,Math.min(1,n))
 const ease=(n:number)=>{const t=clamp(n);return t*t*(3-2*t)}
 export function waveState(time:number){
- const half=Math.floor(time/8),t=time-half*8,direction=half%2===0?1:-1
+ const half=Math.floor(time/10.4),t=time-half*10.4,direction=half%2===0?1:-1
  const ripples=t>=3.5&&t<6.1?ease((t-3.5)/.7)*Math.exp(-Math.max(0,t-4.2)*2.2)*(1-ease((t-5.7)/.4)):0
  if(t<1.2)return {direction,sea:0,crash:0,travel:10*Math.sin(t*Math.PI/4),ripples,still:false,phase:'wave',half}
  if(t<4.9)return {direction,sea:ease((t-1.2)/3.7),crash:0,travel:10*Math.sin(t*Math.PI/4)*(1-ease((t-1.2)/3.7)),ripples,still:false,phase:'shrink',half}
  if(t<6.5)return {direction,sea:1,crash:0,travel:0,ripples,still:t>=6.1,phase:'ocean',half}
- return {direction:-direction,sea:1-ease((t-6.5)/1.5),crash:0,travel:0,ripples:0,still:false,phase:'rise',half}
+ return {direction:-direction,sea:1-ease((t-6.5)/3.9),crash:0,travel:0,ripples:.65*Math.sin(Math.PI*ease((t-6.5)/1.4)),still:false,phase:'rise',half}
 }
 export function strandMotion(time:number,phase:number){
- const t=time%8,state=waveState(time)
- // Each filament recedes on its own clock, without a synchronized impact.
+ const t=time%10.4,state=waveState(time)
+ // Reverse the same independent strand clocks as the next curl grows.
  const delay=.18+.18*Math.sin(phase),duration=3.05+.28*Math.cos(phase*1.7)
- const sea=t<6.5?ease((t-1.2-delay)/duration):1-ease((t-6.5)/1.5)
+ const local=t<6.5?t:1.2+(10.4-t)/3.9*3.7
+ const sea=ease((local-1.2-delay)/duration)
  return {sea,amplitude:(1-sea)**1.35,ripples:state.ripples}
 }
 export async function loadWave():Promise<WaveStrand[]>{
@@ -68,7 +69,7 @@ export function drawWave(ctx:Context,strands:WaveStrand[],time:number,width:numb
  for(const {points,flat,normals,tones,layer,phase} of strands){
   let previousX=0,previousY=0,previousBucket=-1
   const motion=strandMotion(reduced?0:time,phase)
-  const sway=reduced?0:Math.sin(time*Math.PI/4+phase)*1.5+Math.sin(time*Math.PI/2+phase*1.3)*.6
+  const sway=reduced?0:Math.sin(time*Math.PI*2/10.4+phase)*1.5+Math.sin(time*Math.PI*4/10.4+phase*1.3)*.6
   for(let i=0;i<tones.length;i++){
    const x=points[i*2],y=points[i*2+1],crest=clamp((600-y)/400)*clamp((650-x)/450)
    const sea=motion.sea,amplitude=motion.amplitude
