@@ -3470,8 +3470,7 @@ html, body { touch-action: pan-x pan-y; }
 
 .desktop-calendar-return { display:none; }
 @media (min-width:700px) and (any-hover:hover) and (any-pointer:fine) {
- html:not([data-iphone-app=true]) .app-header .desktop-home,
- html:not([data-iphone-app=true]) .app-header .header-left > .menu-btn { display:none; }
+ html:not([data-iphone-app=true]) .app-header .desktop-home { display:none; }
  html:not([data-iphone-app=true]) .app-header.has-calendar-return .calendar-date-navigation,
  html:not([data-iphone-app=true]) .app-header.has-calendar-return .header-center { display:none; }
  html:not([data-iphone-app=true]) .app-header.has-calendar-return { grid-template-rows:56px; min-height:70px; row-gap:0; }

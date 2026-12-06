@@ -12,7 +12,7 @@ try{for(const [width,native] of [[700,false],[820,false],[900,false],[1024,false
   assert.deepEqual(state.buttons.map(b=>b.label),['To-do','More'])
   const tools=await page.locator('.header-right').boundingBox()
   assert(!(await page.getByRole('button',{name:'Flow home',exact:true}).isVisible()))
-  assert(!(await page.getByRole('button',{name:'Toggle sidebar',exact:true}).isVisible()))
+  const sidebarToggle=page.getByRole('button',{name:'Toggle sidebar',exact:true});assert(await sidebarToggle.isVisible());await sidebarToggle.click();assert(!(await page.locator('.sidebar').isVisible()),'Sidebar closes');await sidebarToggle.click();await page.locator('.sidebar').waitFor()
   assert(state.buttons[1].right<=tools.x,'Navigation clears settings')
   assert(Math.abs(state.plus.y+state.plus.height/2-state.selector.y-state.selector.height/2)<2)
   assert(state.buttons[0].right<=state.today.x,'To-do clears Today');assert(state.buttons[1].left>=state.today.x+state.today.width,'More clears Today')
