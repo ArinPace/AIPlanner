@@ -1,6 +1,6 @@
 import type { CalendarView } from '../types'
 
-export const MIN_ZOOM = 0.6
+export const MIN_ZOOM = 0.4
 export const MAX_ZOOM = 2
 export const ZOOM_STEP = 0.1
 export const DEFAULT_ZOOM = 1

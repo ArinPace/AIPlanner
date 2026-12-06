@@ -3,7 +3,7 @@ import {ScreenTimeIcon} from './Icons'
 import {nativeRequest,supportsScreenTime} from '../lib/platform'
 import {replicaContext} from '../lib/localReplica'
 import { TagChart } from './TagChart'
-import { useRef,useState, type FormEvent,type CSSProperties } from 'react'
+import { useEffect,useLayoutEffect,useRef,useState, type FormEvent,type CSSProperties } from 'react'
 import type { CalendarEvent, CalendarView, Tag } from '../types'
 import { nextTagColor, TAG_COLORS } from '../lib/colors'
 import { PlusIcon, TrashIcon } from './Icons'
@@ -48,8 +48,29 @@ export function Sidebar({
   onDeleteTag,
 }: SidebarProps) {
   const [hoveredTag,setHoveredTag]=useState<string|null>(null)
-  const dragging=useRef<string|null>(null)
-  const [dropTag,setDropTag]=useState<string|null>(null)
+  const listRef=useRef<HTMLUListElement>(null)
+  const pending=useRef<{id:string;y:number;timer:ReturnType<typeof setTimeout>;row:HTMLLIElement;pointer:number}|null>(null)
+  const suppressClick=useRef(false)
+  const [drag,setDrag]=useState<{id:string;delta:number;target:string;height:number}|null>(null)
+  const dropRects=useRef<Map<string,DOMRect>|null>(null)
+  useEffect(()=>()=>{if(pending.current)clearTimeout(pending.current.timer)},[])
+  useLayoutEffect(()=>{
+   if(!dropRects.current)return
+   const previous=dropRects.current;dropRects.current=null
+   if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
+   listRef.current?.querySelectorAll<HTMLElement>('[data-sidebar-tag]').forEach(row=>{const old=previous.get(row.dataset.sidebarTag!),now=row.getBoundingClientRect();if(old&&Math.abs(old.top-now.top)>1)row.animate([{transform:`translateY(${old.top-now.top}px)`},{transform:'translateY(0)'}],{duration:240,easing:'cubic-bezier(.2,.8,.2,1)'})})
+  },[tags])
+  function finishDrag(commit:boolean){
+   const held=pending.current;if(held)clearTimeout(held.timer)
+   if(!commit)suppressClick.current=false
+   if(drag&&commit&&drag.target!==drag.id){
+    dropRects.current=new Map([...listRef.current!.querySelectorAll<HTMLElement>('[data-sidebar-tag]')].map(row=>[row.dataset.sidebarTag!,row.getBoundingClientRect()]))
+    onReorderTag(drag.id,drag.target)
+   }
+   else if(drag&&held&&!matchMedia('(prefers-reduced-motion: reduce)').matches)held.row.animate([{transform:getComputedStyle(held.row).transform},{transform:'translateY(0) scale(1)'}],{duration:200,easing:'ease-out'})
+   if(held?.row.hasPointerCapture(held.pointer))held.row.releasePointerCapture(held.pointer)
+   pending.current=null;setDrag(null);setTimeout(()=>{suppressClick.current=false},0)
+  }
   const allSelected=[FREE_TIME_TAG_ID,...tags.map(tag=>tag.id)].every(id=>!hiddenTagIds.has(id))
   const [chart, setChart] = useState(false)
   const [adding, setAdding] = useState(false)
@@ -141,13 +162,18 @@ export function Sidebar({
         )}
 
         {screenTimeError&&<p role="alert" className="form-error">{screenTimeError}</p>}
-        <ul className="tag-list">
+        <ul ref={listRef} className={'tag-list'+(drag?' is-reordering':'')}>
           <li onMouseEnter={()=>setHoveredTag(FREE_TIME_TAG_ID)} onMouseLeave={()=>setHoveredTag(null)}><div className="tag-item" style={{'--tag-color':'var(--muted)'} as CSSProperties}><label className="sidebar-check-target"><input aria-label="Show Free time events" type="checkbox" checked={!hiddenTagIds.has(FREE_TIME_TAG_ID)} onChange={()=>onToggleTag(FREE_TIME_TAG_ID)}/></label><span className="tag-edit"><span className="tag-name">Free time</span></span></div>{supportsScreenTime()&&<button type="button" className="icon-btn" aria-label="Screen Time for Free time tag" onClick={()=>openTagScreenTime(FREE_TIME_TAG_ID,'Free time')}><ScreenTimeIcon/></button>}<span className="tag-delete-placeholder" aria-hidden="true"/></li>
           {tags.map((tag) => {
             const visible = !hiddenTagIds.has(tag.id)
             return (
-              <li key={tag.id} data-sidebar-tag={tag.id} className={dropTag===tag.id?'is-tag-drop-target':''} onMouseEnter={()=>setHoveredTag(tag.id)} onMouseLeave={()=>setHoveredTag(null)}>
-                <button type="button" className="tag-drag-handle" aria-label={'Reorder '+tag.name} title="Drag to reorder; arrow keys move up or down" onKeyDown={event=>{if(event.key!=='ArrowUp'&&event.key!=='ArrowDown')return;event.preventDefault();const index=tags.findIndex(item=>item.id===tag.id),target=tags[index+(event.key==='ArrowUp'?-1:1)];if(target)onReorderTag(tag.id,target.id)}} onPointerDown={event=>{if(event.button!==0)return;dragging.current=tag.id;event.currentTarget.setPointerCapture(event.pointerId)}} onPointerMove={event=>{if(!dragging.current)return;const target=document.elementFromPoint(event.clientX,event.clientY)?.closest<HTMLElement>('[data-sidebar-tag]')?.dataset.sidebarTag;setDropTag(target||null)}} onPointerUp={event=>{const target=document.elementFromPoint(event.clientX,event.clientY)?.closest<HTMLElement>('[data-sidebar-tag]')?.dataset.sidebarTag;if(dragging.current&&target&&target!==dragging.current)onReorderTag(dragging.current,target);dragging.current=null;setDropTag(null)}} onPointerCancel={()=>{dragging.current=null;setDropTag(null)}}><svg width="12" height="18" viewBox="0 0 12 18" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M2 5h8M2 9h8M2 13h8"/></svg></button>
+              <li key={tag.id} data-sidebar-tag={tag.id} tabIndex={0} aria-label={'Reorder '+tag.name} className={drag?.id===tag.id?'is-tag-lifted':drag?'is-tag-shifting':''} style={drag?{transform:drag.id===tag.id?`translateY(${drag.delta}px) scale(1.025)`:(()=>{const from=tags.findIndex(item=>item.id===drag.id),to=tags.findIndex(item=>item.id===drag.target),index=tags.findIndex(item=>item.id===tag.id);const shift=from<to&&index>from&&index<=to?-drag.height:from>to&&index>=to&&index<from?drag.height:0;return `translateY(${shift}px) rotate(${shift?(index%2?-.6:.6):0}deg)`})()}:undefined} onMouseEnter={()=>{if(!drag)setHoveredTag(tag.id)}} onMouseLeave={()=>setHoveredTag(null)}
+                onKeyDown={event=>{if(event.target!==event.currentTarget||!['ArrowUp','ArrowDown'].includes(event.key))return;event.preventDefault();const index=tags.findIndex(item=>item.id===tag.id),target=tags[index+(event.key==='ArrowUp'?-1:1)];if(target)onReorderTag(tag.id,target.id)}}
+                onClickCapture={event=>{if(suppressClick.current){event.preventDefault();event.stopPropagation();suppressClick.current=false}}}
+                onContextMenu={event=>{if(pending.current||drag)event.preventDefault()}}
+                onPointerDown={event=>{if(event.button!==0||(event.target as Element).closest('input,.tag-delete,.sidebar-check-target')||!(event.target as Element).closest('.tag-edit'))return;const row=event.currentTarget,y=event.clientY,pointer=event.pointerId;suppressClick.current=false;const timer=setTimeout(()=>{if(!pending.current)return;row.setPointerCapture(pointer);suppressClick.current=true;setHoveredTag(null);setDrag({id:tag.id,delta:0,target:tag.id,height:row.getBoundingClientRect().height})},280);pending.current={id:tag.id,y,timer,row,pointer}}}
+                onPointerMove={event=>{const held=pending.current;if(!held)return;if(!drag){if(Math.abs(event.clientY-held.y)>8){clearTimeout(held.timer);pending.current=null}return}event.preventDefault();const rows=[...listRef.current!.querySelectorAll<HTMLElement>('[data-sidebar-tag]')],origin=held.row.offsetTop,position=origin+(event.clientY-held.y)+drag.height/2,target=rows.reduce((best,row)=>Math.abs(row.offsetTop+row.offsetHeight/2-position)<Math.abs(best.offsetTop+best.offsetHeight/2-position)?row:best,held.row);setDrag({...drag,delta:event.clientY-held.y,target:target.dataset.sidebarTag!})}}
+                onPointerUp={()=>finishDrag(true)} onPointerCancel={()=>finishDrag(false)}>
                 <div className="tag-item" style={{'--tag-color':tag.color} as CSSProperties}>
                   <label className="sidebar-check-target"><input aria-label={`Show ${tag.name} events`} type="checkbox" checked={visible} onChange={() => onToggleTag(tag.id)} /></label>
                   <button type="button" className="tag-edit" aria-label={`Edit ${tag.name} tag`} onClick={()=>{setEditing(tag.id);setName(tag.name);setColor(tag.color);setAdding(true)}}><span className="tag-name">{tag.name}</span></button>

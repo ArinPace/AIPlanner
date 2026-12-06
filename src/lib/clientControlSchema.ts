@@ -7,7 +7,7 @@ export const clientControlSchema=z.discriminatedUnion('action',[
  z.object({action:action('ui_read')}).strict(),
  z.object({action:action('ui_navigate'),tab:z.enum(['calendar','files','todo','work','agent','chat','screentime']),view:z.enum(['day','week','month','year']).optional(),date:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional()}).strict(),
  z.object({action:action('ui_settings'),open:z.boolean()}).strict(),
- z.object({action:action('ui_preferences'),expected:z.object({theme:z.enum(['light','dark']),zoom:z.number(),hiddenTypes:z.array(z.enum(['fixed','planned']))}).strict(),theme:z.enum(['light','dark']).optional(),zoom:z.number().min(0.6).max(2).optional(),hiddenTypes:z.array(z.enum(['fixed','planned'])).max(2).optional()}).strict(),
+ z.object({action:action('ui_preferences'),expected:z.object({theme:z.enum(['light','dark']),zoom:z.number(),hiddenTypes:z.array(z.enum(['fixed','planned']))}).strict(),theme:z.enum(['light','dark']).optional(),zoom:z.number().min(0.4).max(2).optional(),hiddenTypes:z.array(z.enum(['fixed','planned'])).max(2).optional()}).strict(),
  z.object({action:action('screen_time_read')}).strict(),
  z.object({action:action('screen_time_authorize')}).strict(),
  z.object({action:action('screen_time_pick_apps')}).strict(),
