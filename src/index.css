@@ -3368,25 +3368,25 @@ html, body { touch-action: pan-x pan-y; }
 /* Desktop workspace navigation flanks the centered calendar navigator. */
 .desktop-brand-mark { display:none; }
 @media (min-width:1024px) and (hover:hover) and (pointer:fine) {
- .app-header .user-chip { display:none; }
- .app-header .calendar-navigation .today-btn { width:112px; min-width:112px; max-width:112px; padding-inline:8px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
- .app-header .brand > svg { display:none; }
- .app-header .brand > .desktop-brand-mark { display:block; width:34px; height:34px; flex:0 0 34px; }
- .app-header.is-calendar { min-height:70px; grid-template-rows:56px auto; padding-bottom:4px; }
- .app-header.is-calendar:has(.header-center[hidden]) { grid-template-rows:56px; }
- .sidebar-calendar-controls { display:flex; align-items:center; gap:8px; margin:16px 12px 12px; }
- .sidebar-calendar-controls .sidebar-create { flex:0 0 44px; width:44px; height:44px; margin:0; }
- .sidebar-calendar-controls .sidebar-view-switch { flex:1; width:auto; margin:0; min-width:0; }
- .sidebar-calendar-controls .sidebar-view-switch button { padding:9px 4px; font-size:12px; }
- .bottom-workspace-nav { top:6px; bottom:auto; left:50%; transform:translateX(-50%); width:460px; min-height:56px; height:56px; box-sizing:border-box; display:grid; grid-template-columns:62px 62px 184px 62px 62px; gap:2px; padding:0; border:0; border-radius:0; background:transparent; box-shadow:none; backdrop-filter:none; -webkit-backdrop-filter:none; pointer-events:none; }
- .bottom-workspace-nav button { height:52px; pointer-events:auto; border-radius:12px; font-size:10px; gap:3px; }
- .bottom-workspace-nav button:nth-child(1) { grid-column:1; }
- .bottom-workspace-nav button:nth-child(2) { grid-column:2; }
- .bottom-workspace-nav button:nth-child(3) { grid-column:4; }
- .bottom-workspace-nav button:nth-child(4) { grid-column:5; }
- .bottom-workspace-nav button:hover { background:color-mix(in srgb,var(--text) 6%,transparent); }
- .bottom-workspace-nav:not(.has-calendar-header) { width:300px; grid-template-columns:repeat(4,62px); justify-content:center; border-radius:18px; background:var(--panel); }
- .bottom-workspace-nav:not(.has-calendar-header) button:nth-child(n) { grid-column:auto; }
- .workspace-more { top:68px; bottom:auto; left:calc(50% + 100px); width:190px; }
- .bottom-navigation-shade { display:none; }
+ html:not([data-iphone-app=true]) .app-header .user-chip { display:none; }
+ html:not([data-iphone-app=true]) .app-header .calendar-navigation .today-btn { width:112px; min-width:112px; max-width:112px; padding-inline:8px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+ html:not([data-iphone-app=true]) .app-header .brand > svg { display:none; }
+ html:not([data-iphone-app=true]) .app-header .brand > .desktop-brand-mark { display:block; width:34px; height:34px; flex:0 0 34px; }
+ html:not([data-iphone-app=true]) .app-header.is-calendar { min-height:70px; grid-template-rows:56px auto; padding-bottom:4px; }
+ html:not([data-iphone-app=true]) .app-header.is-calendar:has(.header-center[hidden]) { grid-template-rows:56px; }
+ html:not([data-iphone-app=true]) .sidebar-calendar-controls { display:flex; align-items:center; gap:8px; margin:16px 12px 12px; }
+ html:not([data-iphone-app=true]) .sidebar-calendar-controls .sidebar-create { flex:0 0 44px; width:44px; height:44px; margin:0; }
+ html:not([data-iphone-app=true]) .sidebar-calendar-controls .sidebar-view-switch { flex:1; width:auto; margin:0; min-width:0; }
+ html:not([data-iphone-app=true]) .sidebar-calendar-controls .sidebar-view-switch button { padding:9px 4px; font-size:12px; }
+ html:not([data-iphone-app=true]) .bottom-workspace-nav { top:6px; bottom:auto; left:50%; transform:translateX(-50%); width:460px; min-height:56px; height:56px; box-sizing:border-box; display:grid; grid-template-columns:62px 62px 184px 62px 62px; gap:2px; padding:0; border:0; border-radius:0; background:transparent; box-shadow:none; backdrop-filter:none; -webkit-backdrop-filter:none; pointer-events:none; }
+ html:not([data-iphone-app=true]) .bottom-workspace-nav button { height:52px; pointer-events:auto; border-radius:12px; font-size:10px; gap:3px; }
+ html:not([data-iphone-app=true]) .bottom-workspace-nav button:nth-child(1) { grid-column:1; }
+ html:not([data-iphone-app=true]) .bottom-workspace-nav button:nth-child(2) { grid-column:2; }
+ html:not([data-iphone-app=true]) .bottom-workspace-nav button:nth-child(3) { grid-column:4; }
+ html:not([data-iphone-app=true]) .bottom-workspace-nav button:nth-child(4) { grid-column:5; }
+ html:not([data-iphone-app=true]) .bottom-workspace-nav button:hover { background:color-mix(in srgb,var(--text) 6%,transparent); }
+ html:not([data-iphone-app=true]) .bottom-workspace-nav:not(.has-calendar-header) { width:300px; grid-template-columns:repeat(4,62px); justify-content:center; border-radius:18px; background:var(--panel); }
+ html:not([data-iphone-app=true]) .bottom-workspace-nav:not(.has-calendar-header) button:nth-child(n) { grid-column:auto; }
+ html:not([data-iphone-app=true]) .workspace-more { top:68px; bottom:auto; left:calc(50% + 100px); width:190px; }
+ html:not([data-iphone-app=true]) .bottom-navigation-shade { display:none; }
 }
