@@ -4,10 +4,18 @@ const clamp=(n:number)=>Math.max(0,Math.min(1,n))
 const ease=(n:number)=>{const t=clamp(n);return t*t*(3-2*t)}
 export function waveState(time:number){
  const half=Math.floor(time/8),t=time-half*8,direction=half%2===0?1:-1
- if(t<1.6)return {direction,sea:0,crash:0,travel:40*Math.sin(t/3*Math.PI),still:false,phase:'wave',half}
- if(t<3){const p=(t-1.6)/1.4;return {direction,sea:ease(p),crash:Math.sin(p*Math.PI),travel:40*Math.sin(t/3*Math.PI),still:false,phase:'crash',half}}
- if(t<6.5)return {direction,sea:1,crash:0,travel:0,still:t>=3.5,phase:'ocean',half}
- return {direction:-direction,sea:1-ease((t-6.5)/1.5),crash:0,travel:0,still:false,phase:'rise',half}
+ const ripples=t>=3.5&&t<6.1?ease((t-3.5)/.7)*Math.exp(-Math.max(0,t-4.2)*2.2)*(1-ease((t-5.7)/.4)):0
+ if(t<1.2)return {direction,sea:0,crash:0,travel:10*Math.sin(t*Math.PI/4),ripples,still:false,phase:'wave',half}
+ if(t<4.9)return {direction,sea:ease((t-1.2)/3.7),crash:0,travel:10*Math.sin(t*Math.PI/4)*(1-ease((t-1.2)/3.7)),ripples,still:false,phase:'shrink',half}
+ if(t<6.5)return {direction,sea:1,crash:0,travel:0,ripples,still:t>=6.1,phase:'ocean',half}
+ return {direction:-direction,sea:1-ease((t-6.5)/1.5),crash:0,travel:0,ripples:0,still:false,phase:'rise',half}
+}
+export function strandMotion(time:number,phase:number){
+ const t=time%8,state=waveState(time)
+ // Each filament recedes on its own clock, without a synchronized impact.
+ const delay=.18+.18*Math.sin(phase),duration=3.05+.28*Math.cos(phase*1.7)
+ const sea=t<6.5?ease((t-1.2-delay)/duration):1-ease((t-6.5)/1.5)
+ return {sea,amplitude:(1-sea)**1.35,ripples:state.ripples}
 }
 export async function loadWave():Promise<WaveStrand[]>{
  const response=await fetch(fibreAsset)
@@ -45,11 +53,11 @@ export function drawWave(ctx:Context,strands:WaveStrand[],time:number,width:numb
   const ink=ctx.createLinearGradient(120,0,904,0)
   ink.addColorStop(0,'rgba(224,216,201,0)');ink.addColorStop(.18,'rgb(224,216,201)');ink.addColorStop(.82,'rgb(224,216,201)');ink.addColorStop(1,'rgba(224,216,201,0)')
   for(let lane=0;lane<64;lane++){
-   const phase=lane*2.3999632297,level=698+lane/63*24,settling=state.still?0:Math.max(0,1-state.sea)*4
-   ctx.globalAlpha=state.sea*(.055+.025*Math.sin(phase)**2)
+   const phase=lane*2.3999632297,level=698+lane/63*24,settling=state.ripples*10
+   ctx.globalAlpha=state.sea*(.08+.035*Math.sin(phase)**2)
    ctx.strokeStyle=ink;ctx.beginPath()
    for(let step=0;step<=40;step++){
-    const u=step/40,x=120+u*784,y=level+Math.sin(u*Math.PI)*Math.sin(u*9+phase)*(.5+settling)
+    const u=step/40,x=120+u*784,y=level+Math.sin(u*Math.PI)*(Math.sin(u*9+phase)*.5+settling*(Math.sin(u*17-time*(2.1+.25*Math.sin(phase))+phase)*.7+Math.sin(u*31+time*3.2+phase)*.3))
     if(step===0)ctx.moveTo(x,y);else ctx.lineTo(x,y)
    }
    ctx.stroke()
@@ -59,14 +67,16 @@ export function drawWave(ctx:Context,strands:WaveStrand[],time:number,width:numb
  const paths=Array.from({length:96},()=>new Path2D())
  for(const {points,flat,normals,tones,layer,phase} of strands){
   let previousX=0,previousY=0,previousBucket=-1
-  const sway=reduced?0:Math.sin(time*Math.PI/8+phase)*1.5
+  const motion=strandMotion(reduced?0:time,phase)
+  const sway=reduced?0:Math.sin(time*Math.PI/4+phase)*1.5+Math.sin(time*Math.PI/2+phase*1.3)*.6
   for(let i=0;i<tones.length;i++){
    const x=points[i*2],y=points[i*2+1],crest=clamp((600-y)/400)*clamp((650-x)/450)
-   const sea=clamp(state.sea+state.crash*crest*.12)
+   const sea=motion.sea,amplitude=motion.amplitude
    const sourceX=x-state.travel-crest*state.crash*100+normals[i*2]*sway,sourceY=y+crest*state.crash*130+normals[i*2+1]*sway
    const waveX=state.direction===1?sourceX:1024-sourceX
    const seaX=state.direction===1?flat[i*2]:1024-flat[i*2]
-   const px=waveX*(1-sea)+seaX*sea,py=sourceY*(1-sea)+flat[i*2+1]*sea
+   const flatten=ease((.16-amplitude)/.16),smallX=500+(waveX-500)*amplitude,smallY=710+(sourceY-710)*amplitude
+   const px=smallX*(1-flatten)+seaX*flatten,py=smallY*(1-flatten)+flat[i*2+1]*flatten+Math.sin(x*.018-time*2.4+phase)*8*Math.sin(sea*Math.PI)*(1-sea)
    if(i){
     const tone=(tones[i]+tones[i-1])*.49,bucket=layer*32+Math.max(0,Math.min(31,Math.round(tone/8)))
     if(bucket!==previousBucket)paths[bucket].moveTo(previousX,previousY)
@@ -78,16 +88,6 @@ export function drawWave(ctx:Context,strands:WaveStrand[],time:number,width:numb
  for(let layer=0;layer<3;layer++){
   ctx.lineWidth=layer?.9:3.2;ctx.globalAlpha=(layer===1?.75:1)*(1-state.sea)
   for(let tone=0;tone<32;tone++){ctx.strokeStyle=colors[tone];ctx.stroke(paths[layer*32+tone])}
- }
- // A few fine spray filaments follow the breaking crest into the ocean.
- if(state.crash>.05){
-  ctx.globalAlpha=state.crash*.35;ctx.strokeStyle='rgb(228,220,204)';ctx.lineWidth=1
-  for(let i=0;i<36;i++){
-   const seed=i*2.3999632297,p=state.sea,spread=Math.sin(seed)*150*p
-   const x=(220-state.travel-state.crash*30)*(1-p)+(330+spread)*p,y=430*(1-p)+710*p-Math.sin(p*Math.PI)*(40+Math.cos(seed)*30)
-   const sx=state.direction===1?x:1024-x
-   ctx.beginPath();ctx.moveTo(sx,y);ctx.lineTo(sx+Math.cos(seed)*5,y+5+Math.sin(seed)*5);ctx.stroke()
-  }
  }
  ctx.restore()
  return state
