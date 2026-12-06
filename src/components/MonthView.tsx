@@ -1,6 +1,6 @@
 import {calendarTagTokens} from '../lib/tagHighlight'
 import {durationHeight} from '../lib/calendarDisplay'
-import { freeTimeAppearance, withFreeTime, isFreeTimeRow } from '../lib/freeTime'
+import { freeTimeAppearance, withFreeTime, isActualFreeTime } from '../lib/freeTime'
 import { eventAppearance } from '../lib/eventAppearance'
 import {PlannerDate as Date} from '../lib/timezone'
 import { urgencyColor } from '../lib/urgencyColor'
@@ -160,7 +160,7 @@ export function MonthView({ onFreeTimeClick, showFreeTime=true, scaleToDuration=
               <div className="month-events">
                 {dayEvents.map((item,eventIndex) => {
                   const color = eventColor(item.event, tags)
-                  const filtered=(!showFreeTime&&isFreeTimeRow(item))||(!item.freeTime&&!visibleIds.has(item.event.id))
+                  const filtered=(!showFreeTime&&isActualFreeTime(item))||(!item.freeTime&&!visibleIds.has(item.event.id))
                   return (
                     <Fragment key={`${item.event.id}-${item.start.toISOString()}`}>
                     {today&&eventIndex===nextEvent&&timeLine}

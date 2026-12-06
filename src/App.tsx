@@ -620,7 +620,7 @@ function CalendarApp({ username, onLogout }: { username: string; onLogout: () =>
                 setCursor(date)
                 setView('day')
               }}
-              onEventClick={(event,start) => selectCalendarEvent(event,start)}
+              onEventClick={(event,start) => openEdit(event,start)}
             />
           ) : view==='week'?(
             <WeekCardsView listMode={!calendarDisplay.settings.dayTimeMarkers} onFreeTimeClick={openFreeTime} showFreeTime={!hiddenSet.has(FREE_TIME_TAG_ID)} visibleEventIds={visibleEventIds} cursor={cursor} occurrences={busyOccurrences} tags={tags} zoom={zoom} active={tab==='calendar'} onEventClick={(event,start)=>selectCalendarEvent(event,start)} onDayOpen={date=>{setCursor(date);setView('day')}} onNavigate={direction=>setCursor(current=>addDays(current,direction*7))}/>
