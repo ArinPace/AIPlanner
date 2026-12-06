@@ -80,8 +80,8 @@ export function Header({
           <MenuIcon />
         </button>
         <div className="brand">
-          <CalendarMark />
-          <span>Flow</span>
+          <CalendarMark /><span className="flow-chat-logo desktop-brand-mark" aria-hidden="true"/>
+          <span className="brand-name">Flow</span>
         </div>
         <button type="button" hidden={tab !== 'calendar'} className="create-btn mobile-only" aria-label="Create event" title="Create event" onClick={onCreate}>
           <PlusIcon />

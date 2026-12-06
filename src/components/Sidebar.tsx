@@ -69,7 +69,7 @@ export function Sidebar({
 
   return (
     <aside className={`sidebar ${open ? 'is-open' : ''}`}>
-      <button type="button" className="create-btn sidebar-create" aria-label="Create event" title="Create event" onClick={onCreate}>
+      <div className="sidebar-calendar-controls"><button type="button" className="create-btn sidebar-create" aria-label="Create event" title="Create event" onClick={onCreate}>
         <PlusIcon />
       </button>
 
@@ -80,7 +80,7 @@ export function Sidebar({
           </button>
         ))}
       </div>
-      <section className="event-type-filter" aria-label="Event visibility">
+      </div><section className="event-type-filter" aria-label="Event visibility">
         <h2>Show events</h2>
         <label><input type="checkbox" checked={!hiddenTypes.includes('fixed')} onChange={()=>onToggleType('fixed')}/>Fixed events</label>
         <label><input type="checkbox" checked={!hiddenTypes.includes('planned')} onChange={()=>onToggleType('planned')}/>Agent-planned events</label>
