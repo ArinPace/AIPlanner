@@ -571,6 +571,8 @@ function CalendarApp({ username, onLogout }: { username: string; onLogout: () =>
           hiddenTagIds={hiddenSet}
           hiddenTypes={hiddenTypes}
           onToggleType={toggleEventType}
+          onToggleAllTags={()=>setHiddenTagIds(current=>{const ids=[FREE_TIME_TAG_ID,...tags.map(tag=>tag.id)],all=ids.every(id=>!current.includes(id));return all?[...new Set([...current,...ids])]:current.filter(id=>!ids.includes(id))})}
+          onReorderTag={(from,to)=>setTags(current=>{const next=[...current],index=next.findIndex(tag=>tag.id===from),target=next.findIndex(tag=>tag.id===to);if(index<0||target<0)return current;const [tag]=next.splice(index,1);next.splice(target,0,tag);return next})}
           onToggleTag={toggleTag}
           onAddTag={addTag}
           onUpdateTag={tag=>setTags(current=>current.map(item=>item.id===tag.id?{...item,...tag}:item))}

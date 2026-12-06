@@ -1,3 +1,4 @@
+import {calendarTagTokens} from '../lib/tagHighlight'
 import {PlannerDate as Date} from '../lib/timezone'
 import {useEffect,useLayoutEffect,useMemo,useRef,useState,type CSSProperties} from 'react'
 import type {CalendarEvent,Occurrence,Tag} from '../types'
@@ -21,7 +22,7 @@ export function WeekColumnsView({cursor,occurrences,tags,zoom,timeScale=true,vis
  const select=(item:Occurrence)=>item.event.id.startsWith('free-time:')?onFreeTimeClick?.(item):onEventClick(item.event,item.start)
  const renderCard=(item:Occurrence,{folder,open,toggle,height}:TimelineCardOptions)=>{
   const done=occurrenceChecked(item.event,item.start),inline=height<44
-  return <div className={'day-clock-card'+(inline?' is-inline-time':'')+(height<30?' is-short':'')+(isFreeTimeRow(item)?' is-free-slot':'')+(done?' is-completed-free-time':'')} style={{...(isFreeTimeRow(item)?freeTimeAppearance:eventAppearance(eventColor(item.event,tags),item.event.reminder)),'--clock-small-font':Math.max(1,Math.min(10,height-2))+'px','--clock-small-line':Math.max(1,Math.min(12,height))+'px','--clock-title-lines':Math.max(1,Math.floor((height-(inline?10:26))/14))} as CSSProperties & Record<`--${string}`,string|number>}>
+  return <div data-calendar-tags={calendarTagTokens(item)} className={'day-clock-card'+(inline?' is-inline-time':'')+(height<30?' is-short':'')+(isFreeTimeRow(item)?' is-free-slot':'')+(done?' is-completed-free-time':'')} style={{...(isFreeTimeRow(item)?freeTimeAppearance:eventAppearance(eventColor(item.event,tags),item.event.reminder)),'--clock-small-font':Math.max(1,Math.min(10,height-2))+'px','--clock-small-line':Math.max(1,Math.min(12,height))+'px','--clock-title-lines':Math.max(1,Math.floor((height-(inline?10:26))/14))} as CSSProperties & Record<`--${string}`,string|number>}>
    {folder&&<button className="day-clock-disclosure" aria-label={(open?'Collapse folder ':'Expand folder ')+item.event.title} aria-expanded={open} onClick={toggle}><FolderChevron open={open}/></button>}
    <button className="day-clock-card-main" title={item.event.title+' · '+formatTimeCompact(item.start)+'–'+formatTimeCompact(item.end)} onClick={()=>folder?toggle?.():select(item)}><strong><span className="event-original-title">{item.event.title}</span></strong><small>{formatTimeCompact(item.start)}–{formatTimeCompact(item.end)}</small></button>
   </div>

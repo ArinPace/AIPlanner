@@ -3,7 +3,7 @@ import {ScreenTimeIcon} from './Icons'
 import {nativeRequest,supportsScreenTime} from '../lib/platform'
 import {replicaContext} from '../lib/localReplica'
 import { TagChart } from './TagChart'
-import { useState, type FormEvent } from 'react'
+import { useRef,useState, type FormEvent,type CSSProperties } from 'react'
 import type { CalendarEvent, CalendarView, Tag } from '../types'
 import { nextTagColor, TAG_COLORS } from '../lib/colors'
 import { PlusIcon, TrashIcon } from './Icons'
@@ -21,6 +21,8 @@ type SidebarProps = {
   hiddenTagIds: Set<string>
   hiddenTypes:ScheduleType[]
   onToggleType:(type:ScheduleType)=>void
+  onToggleAllTags: () => void
+  onReorderTag: (from:string,to:string)=>void
   onToggleTag: (id: string) => void
   onUpdateTag: (tag: Tag) => void
   onAddTag: (tag: Tag) => void
@@ -38,11 +40,17 @@ export function Sidebar({
   hiddenTagIds,
   hiddenTypes,
   onToggleType,
+  onToggleAllTags,
+  onReorderTag,
   onToggleTag,
   onAddTag,
   onUpdateTag,
   onDeleteTag,
 }: SidebarProps) {
+  const [hoveredTag,setHoveredTag]=useState<string|null>(null)
+  const dragging=useRef<string|null>(null)
+  const [dropTag,setDropTag]=useState<string|null>(null)
+  const allSelected=[FREE_TIME_TAG_ID,...tags.map(tag=>tag.id)].every(id=>!hiddenTagIds.has(id))
   const [chart, setChart] = useState(false)
   const [adding, setAdding] = useState(false)
   const [draftTagId,setDraftTagId]=useState(()=>crypto.randomUUID())
@@ -68,7 +76,7 @@ export function Sidebar({
   }
 
   return (
-    <aside className={`sidebar ${open ? 'is-open' : ''}`}>
+    <aside onMouseLeave={()=>setHoveredTag(null)} className={`sidebar ${open ? 'is-open' : ''}`}>
       <div className="sidebar-calendar-controls"><button type="button" className="create-btn sidebar-create" aria-label="Create event" title="Create event" onClick={onCreate}>
         <PlusIcon />
       </button>
@@ -89,7 +97,7 @@ export function Sidebar({
 
       <section className="tag-section">
         <div className="tag-section-head">
-          <h2>Tags</h2>
+          <h2>Tags <button type="button" className="tag-select-all icon-btn" aria-label={allSelected?'Unselect all tags':'Select all tags'} title={allSelected?'Unselect all tags':'Select all tags'} onClick={onToggleAllTags}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/>{allSelected?<path d="M8 12h8"/>:<path d="m7 12 3 3 7-7"/>}</svg></button></h2>
           <div className="tag-heading-actions"><button type="button" className="icon-btn" aria-label="Show tag statistics" title="Tag statistics" onClick={()=>setChart(true)}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M11 3a9 9 0 1 0 10 10H11V3Z" stroke="currentColor" strokeWidth="1.7"/><path d="M14 2v8h8a9 9 0 0 0-8-8Z" stroke="currentColor" strokeWidth="1.7"/></svg></button>
           <button type="button" className="icon-btn" aria-label="Add tag" onClick={() => {setEditing(null);setDraftTagId(crypto.randomUUID());setName('');setColor(nextTagColor(tags));setAdding(value=>!value)}}>
             <PlusIcon size={16} />
@@ -134,14 +142,15 @@ export function Sidebar({
 
         {screenTimeError&&<p role="alert" className="form-error">{screenTimeError}</p>}
         <ul className="tag-list">
-          <li><div className="tag-item"><label className="sidebar-check-target"><input aria-label="Show Free time events" type="checkbox" checked={!hiddenTagIds.has(FREE_TIME_TAG_ID)} onChange={()=>onToggleTag(FREE_TIME_TAG_ID)}/></label><span className="tag-edit"><span className="tag-swatch" style={{background:'var(--bg)',border:'1px solid var(--muted)'}}/><span className="tag-name">Free time</span></span></div>{supportsScreenTime()&&<button type="button" className="icon-btn" aria-label="Screen Time for Free time tag" onClick={()=>openTagScreenTime(FREE_TIME_TAG_ID,'Free time')}><ScreenTimeIcon/></button>}<span className="tag-delete-placeholder" aria-hidden="true"/></li>
+          <li onMouseEnter={()=>setHoveredTag(FREE_TIME_TAG_ID)} onMouseLeave={()=>setHoveredTag(null)}><div className="tag-item" style={{'--tag-color':'var(--muted)'} as CSSProperties}><label className="sidebar-check-target"><input aria-label="Show Free time events" type="checkbox" checked={!hiddenTagIds.has(FREE_TIME_TAG_ID)} onChange={()=>onToggleTag(FREE_TIME_TAG_ID)}/></label><span className="tag-edit"><span className="tag-name">Free time</span></span></div>{supportsScreenTime()&&<button type="button" className="icon-btn" aria-label="Screen Time for Free time tag" onClick={()=>openTagScreenTime(FREE_TIME_TAG_ID,'Free time')}><ScreenTimeIcon/></button>}<span className="tag-delete-placeholder" aria-hidden="true"/></li>
           {tags.map((tag) => {
             const visible = !hiddenTagIds.has(tag.id)
             return (
-              <li key={tag.id}>
-                <div className="tag-item">
+              <li key={tag.id} data-sidebar-tag={tag.id} className={dropTag===tag.id?'is-tag-drop-target':''} onMouseEnter={()=>setHoveredTag(tag.id)} onMouseLeave={()=>setHoveredTag(null)}>
+                <button type="button" className="tag-drag-handle" aria-label={'Reorder '+tag.name} title="Drag to reorder; arrow keys move up or down" onKeyDown={event=>{if(event.key!=='ArrowUp'&&event.key!=='ArrowDown')return;event.preventDefault();const index=tags.findIndex(item=>item.id===tag.id),target=tags[index+(event.key==='ArrowUp'?-1:1)];if(target)onReorderTag(tag.id,target.id)}} onPointerDown={event=>{if(event.button!==0)return;dragging.current=tag.id;event.currentTarget.setPointerCapture(event.pointerId)}} onPointerMove={event=>{if(!dragging.current)return;const target=document.elementFromPoint(event.clientX,event.clientY)?.closest<HTMLElement>('[data-sidebar-tag]')?.dataset.sidebarTag;setDropTag(target||null)}} onPointerUp={event=>{const target=document.elementFromPoint(event.clientX,event.clientY)?.closest<HTMLElement>('[data-sidebar-tag]')?.dataset.sidebarTag;if(dragging.current&&target&&target!==dragging.current)onReorderTag(dragging.current,target);dragging.current=null;setDropTag(null)}} onPointerCancel={()=>{dragging.current=null;setDropTag(null)}}><svg width="12" height="18" viewBox="0 0 12 18" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M2 5h8M2 9h8M2 13h8"/></svg></button>
+                <div className="tag-item" style={{'--tag-color':tag.color} as CSSProperties}>
                   <label className="sidebar-check-target"><input aria-label={`Show ${tag.name} events`} type="checkbox" checked={visible} onChange={() => onToggleTag(tag.id)} /></label>
-                  <button type="button" className="tag-edit" aria-label={`Edit ${tag.name} tag`} onClick={()=>{setEditing(tag.id);setName(tag.name);setColor(tag.color);setAdding(true)}}><span className="tag-swatch" style={{background:tag.color}}/><span className="tag-name">{tag.name}</span></button>
+                  <button type="button" className="tag-edit" aria-label={`Edit ${tag.name} tag`} onClick={()=>{setEditing(tag.id);setName(tag.name);setColor(tag.color);setAdding(true)}}><span className="tag-name">{tag.name}</span></button>
                 </div>
                 {supportsScreenTime()&&<button type="button" className="icon-btn" aria-label={'Screen Time for '+tag.name+' tag'} onClick={()=>openTagScreenTime(tag.id,tag.name)}><ScreenTimeIcon/></button>}
                 <button
@@ -157,6 +166,7 @@ export function Sidebar({
           })}
         </ul>
       </section>
+      {open&&hoveredTag&&<style>{`[data-calendar-tags]{filter:saturate(.35) opacity(.4) blur(1.2px)}[data-calendar-tags~="${CSS.escape(hoveredTag)}"]{filter:saturate(1.8) contrast(1.12) brightness(1.05)}`}</style>}
       {chart && <TagChart events={events} tags={tags} cursor={cursor} onClose={()=>setChart(false)} />}
     </aside>
   )

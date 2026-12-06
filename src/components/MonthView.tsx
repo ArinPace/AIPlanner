@@ -1,3 +1,4 @@
+import {calendarTagTokens} from '../lib/tagHighlight'
 import {durationHeight} from '../lib/calendarDisplay'
 import { freeTimeAppearance, withFreeTime, isFreeTimeRow } from '../lib/freeTime'
 import { eventAppearance } from '../lib/eventAppearance'
@@ -165,7 +166,7 @@ export function MonthView({ onFreeTimeClick, showFreeTime=true, scaleToDuration=
                     {today&&eventIndex===nextEvent&&timeLine}
                     <button
                       type="button"
-                      className={`event-chip ${item.event.reminder?'reminder-event':''}${filtered?' is-filtered':''}`} aria-hidden={filtered?true:undefined} disabled={filtered}
+                      data-calendar-tags={calendarTagTokens(item)} className={`event-chip ${item.event.reminder?'reminder-event':''}${filtered?' is-filtered':''}`} aria-hidden={filtered?true:undefined} disabled={filtered}
                       title={item.event.title}
                       style={{...(item.freeTime?freeTimeAppearance:eventAppearance(color,item.event.reminder)),...(scaleToDuration?{height:durationHeight(item,'month',zoom,startOfDay(day).getTime(),addDays(startOfDay(day),1).getTime())}:{})}}
                       onClick={(event) => {

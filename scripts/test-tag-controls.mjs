@@ -1,0 +1,35 @@
+import {chromium} from 'playwright-core'
+import fs from 'node:fs'
+import assert from 'node:assert/strict'
+const browser=await chromium.launch({executablePath:'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true})
+try {
+ const page=await browser.newPage({viewport:{width:1280,height:900}})
+ const start=new Date();start.setHours(9,0,0,0)
+ const tags=[{id:'school',name:'Classes',color:'#e9542a'},{id:'study',name:'Studying',color:'#8628a9'}]
+ const events=tags.map((tag,i)=>({id:'test-'+i,title:tag.name+' task',start:new Date(+start+i*3600000).toISOString(),end:new Date(+start+(i+1)*3600000).toISOString(),description:'',allDay:false,tagIds:[tag.id],recurrence:{frequency:'none',interval:1,until:null}}))
+ const fixture=fs.readFileSync('ios/AIPlanner/UITestFixture.js','utf8').replace("events:[],tags:[{id:'school',name:'Classes',color:'#1a73e8'}]",`events:${JSON.stringify(events)},tags:${JSON.stringify(tags)}`).replaceAll('{"week":false,"month":false}','{"week":false,"month":false,"dayTimeMarkers":true}')
+ await page.addInitScript({content:`globalThis.__name=fn=>fn;globalThis.__plannerFixtureSignedIn=true;${fixture}`})
+ await page.goto('http://127.0.0.1:5181');await page.locator('[data-sidebar-tag="study"]').waitFor()
+ const checks=page.locator('.tag-list input[type=checkbox]')
+ await page.getByRole('button',{name:'Unselect all tags',exact:true}).click()
+ assert.equal(await checks.evaluateAll(nodes=>nodes.filter(n=>n.checked).length),0)
+ await page.getByRole('button',{name:'Select all tags',exact:true}).click()
+ assert.equal(await checks.evaluateAll(nodes=>nodes.filter(n=>n.checked).length),3)
+ assert.equal(await page.locator('.tag-list .tag-swatch').count(),0)
+ assert.equal(await page.getByRole('checkbox',{name:'Show Classes events'}).evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(233, 84, 42)')
+ const row=page.locator('[data-sidebar-tag="school"]');await row.hover();await page.waitForTimeout(180)
+ assert.match(await page.locator('[data-calendar-tags="school"]').first().evaluate(el=>getComputedStyle(el).filter),/saturate\(1.8\)/)
+ assert.match(await page.locator('[data-calendar-tags="study"]').first().evaluate(el=>getComputedStyle(el).filter),/blur\(1.2px\)/)
+ await page.mouse.move(1200,30);await page.waitForFunction(()=>getComputedStyle(document.querySelector('[data-calendar-tags=study]')).filter==='none')
+ assert.equal(await page.locator('[data-calendar-tags="study"]').first().evaluate(el=>getComputedStyle(el).filter),'none')
+ const from=await page.getByRole('button',{name:'Reorder Classes',exact:true}).boundingBox(),to=await page.getByRole('button',{name:'Reorder Studying',exact:true}).boundingBox()
+ await page.mouse.move(from.x+6,from.y+10);await page.mouse.down();await page.mouse.move(to.x+6,to.y+10,{steps:8});await page.mouse.up()
+ assert.deepEqual(await page.locator('[data-sidebar-tag]').evaluateAll(nodes=>nodes.map(n=>n.dataset.sidebarTag)),['study','school'])
+ await page.getByRole('button',{name:'Reorder Studying',exact:true}).press('ArrowDown')
+ assert.deepEqual(await page.locator('[data-sidebar-tag]').evaluateAll(nodes=>nodes.map(n=>n.dataset.sidebarTag)),['school','study'])
+ const del=page.getByRole('button',{name:'Delete Classes',exact:true})
+ assert.equal(await del.evaluate(el=>getComputedStyle(el).opacity),'1')
+ page.once('dialog',dialog=>dialog.dismiss());await del.click();assert.equal(await page.locator('[data-sidebar-tag="school"]').count(),1)
+ page.once('dialog',dialog=>dialog.accept());await del.click();assert.equal(await page.locator('[data-sidebar-tag="school"]').count(),0)
+ console.log('Tag bulk visibility, colors, hover spotlight, pointer/keyboard ordering and confirmed deletion passed')
+} finally {await browser.close()}
