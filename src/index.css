@@ -3097,7 +3097,7 @@ html, body { touch-action: pan-x pan-y; }
 .day-clock-reminder.is-all-day { position:relative; margin:18px 0; }
 .day-clock-all-day { height:40px; margin:4px 0 4px 48px; }
 .day-clock-now { position:absolute; left:0; right:0; height:0; border-top:2px solid #ea4335; pointer-events:none; z-index:5; }
-.day-clock-now > span { position:absolute; left:0; top:-1px; transform:translateY(-50%); padding-right:5px; color:#ea4335; background:var(--bg); font-size:11px; }
+.day-clock-now > span { position:absolute; right:0; top:-1px; transform:translateY(-50%); padding-left:5px; color:#ea4335; background:var(--bg); font-size:11px; }
 .day-clock-reminder:focus-visible > span { outline:2px solid var(--blue); outline-offset:2px; }
 
 .checklist-sheet-actions > .icon-btn { width: 30px; min-width: 30px; height: 32px; padding: 0; }
