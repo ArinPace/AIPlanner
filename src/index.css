@@ -3458,3 +3458,6 @@ html, body { touch-action: pan-x pan-y; }
 .tag-list.is-reordering .tag-edit { cursor:grabbing; }
 .tag-list > li:focus-visible { outline:2px solid var(--blue); outline-offset:2px; }
 @media(prefers-reduced-motion:reduce) { .tag-list.is-reordering > li { transition:none; } }
+
+/* Vertical panning stays native; horizontal day drags lock their own axis. */
+.week-columns-view { touch-action:pan-y pinch-zoom; }

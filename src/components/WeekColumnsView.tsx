@@ -1,3 +1,4 @@
+import {useScrollAxisLock} from '../lib/useScrollAxisLock'
 import {calendarTagTokens} from '../lib/tagHighlight'
 import {PlannerDate as Date} from '../lib/timezone'
 import {useEffect,useLayoutEffect,useMemo,useRef,useState,type CSSProperties} from 'react'
@@ -13,6 +14,7 @@ import {occurrenceChecked} from '../lib/eventChecklist'
 export function WeekColumnsView({cursor,occurrences,tags,zoom,timeScale=true,visibleEventIds,showFreeTime,active,onEventClick,onFreeTimeClick,onDayOpen}:{cursor:Date;occurrences:Occurrence[];tags:Tag[];zoom:number;timeScale?:boolean;visibleEventIds?:ReadonlySet<string>;showFreeTime:boolean;active:boolean;onEventClick:(event:CalendarEvent,start:Date)=>void;onFreeTimeClick?:(item:Occurrence)=>void;onDayOpen:(date:Date)=>void}){
  const [opened,setOpened]=useState<Set<string>>(()=>new Set())
  const ref=useRef<HTMLDivElement>(null),scale=useRef(zoom);scale.current=zoom
+ useScrollAxisLock(ref)
  const [now,setNow]=useState(()=>new Date())
  useEffect(()=>{if(!active)return;const timer=setInterval(()=>setNow(new Date()),30000);return()=>clearInterval(timer)},[active])
  const days=useMemo(()=>Array.from({length:7},(_,i)=>{const day=addDays(startOfDay(cursor),i),end=addDays(day,1);const rows=occurrences.filter(item=>item.start<end&&item.end>day);return {day,groups:occurrenceFolderGroups(rows)}}),[cursor,occurrences])
