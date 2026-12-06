@@ -1,3 +1,4 @@
+import {isIPhoneApp} from './lib/platform'
 import {mergeCalendarCompletion} from './lib/mergeCalendarCompletion'
 import {FlowLoading} from './components/FlowLoading'
 import {useIntensityCalibration} from './lib/intensityCalibration'
@@ -185,6 +186,7 @@ function CalendarApp({ username, onLogout }: { username: string; onLogout: () =>
   const [filesSidebar,setFilesSidebar]=useState(()=>window.innerWidth>600)
   const [agentSidebar,setAgentSidebar]=useState(()=>window.innerWidth>700)
   const [sidebarOpen, setSidebarOpen] = useState(() => window.matchMedia('(min-width: 861px)').matches)
+  useEffect(()=>{const media=matchMedia('(min-width:700px) and (any-hover:hover) and (any-pointer:fine)'),show=()=>{if(media.matches&&!isIPhoneApp())setSidebarOpen(true)};show();media.addEventListener('change',show);return()=>media.removeEventListener('change',show)},[])
   const [events, setEvents] = useState<CalendarEvent[]>([])
   const [tags, setTags] = useState<Tag[]>([])
   const [hiddenTagIds, setHiddenTagIds] = useState<string[]>([])
@@ -526,6 +528,8 @@ function CalendarApp({ username, onLogout }: { username: string; onLogout: () =>
       <WidgetTaskFeedback username={username} onApply={applyWidgetTime}/>
       <DeviceControlSync username={username}/>
       <Header hideAgent={hideAgent}
+        calendarActive={tab==='calendar'}
+        onCalendar={()=>{if(Object.values(fileDirty.current).some(Boolean)&&tab!=='calendar'&&!window.confirm('Discard unsaved changes and return to the calendar?'))return;setTab('calendar')}}
         onHome={()=>{if(fileDirty.current.files&&tab!=='calendar'&&!window.confirm('Discard unsaved changes and return to today?'))return;setTab('calendar');setAgendaWindow(null);setCursor(new Date())}}
         tab={tab==='combined'||tab==='todo'||tab==='work'?'calendar':tab}
         onTabChange={next=>{if(next==='chat'){setMainChatOpen(true);return}if(next==='todo'||next==='work')setTodoRequest(n=>n+1);setTab(next)}}
@@ -562,7 +566,7 @@ function CalendarApp({ username, onLogout }: { username: string; onLogout: () =>
       <div className="app-body" hidden={tab !== 'calendar'&&tab!=='combined'&&tab!=='todo'&&tab!=='work'}>
         <Sidebar
           view={view}
-          onViewChange={next => { setView(next); if (window.innerWidth <= 860) setSidebarOpen(false) }}
+          onViewChange={next => { setView(next); if (window.innerWidth <= 860&&(isIPhoneApp()||!matchMedia('(min-width:700px) and (any-hover:hover) and (any-pointer:fine)').matches)) setSidebarOpen(false) }}
           events={events}
           open={sidebarOpen}
           cursor={cursor}

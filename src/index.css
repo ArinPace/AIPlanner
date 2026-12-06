@@ -3394,8 +3394,6 @@ html, body { touch-action: pan-x pan-y; }
  html:not([data-iphone-app=true]) .bottom-workspace-nav button:nth-child(3) { grid-column:4; }
  html:not([data-iphone-app=true]) .bottom-workspace-nav button:nth-child(4) { grid-column:3; }
  html:not([data-iphone-app=true]) .bottom-workspace-nav button:hover { background:color-mix(in srgb,var(--text) 6%,transparent); }
- html:not([data-iphone-app=true]) .bottom-workspace-nav:not(.has-calendar-header) { width:160px; grid-template-columns:repeat(2,62px); justify-content:center; border-radius:18px; background:var(--panel); }
- html:not([data-iphone-app=true]) .bottom-workspace-nav:not(.has-calendar-header) button:nth-child(n) { grid-column:auto; }
  html:not([data-iphone-app=true]) .workspace-more { top:68px; bottom:auto; left:calc(50% + 100px); width:190px; }
  html:not([data-iphone-app=true]) .bottom-navigation-shade { display:none; }
 }
@@ -3404,7 +3402,7 @@ html, body { touch-action: pan-x pan-y; }
  html:not([data-iphone-app=true]) .app-header .brand-name { display:none; }
  html:not([data-iphone-app=true]) .app-header .calendar-navigation .today-btn { width:88px; min-width:88px; max-width:88px; }
  html:not([data-iphone-app=true]) .app-header .calendar-navigation .icon-btn { width:30px; }
- html:not([data-iphone-app=true]) .bottom-workspace-nav.has-calendar-header { width:300px; grid-template-columns:52px 164px 52px; gap:4px; }
+ html:not([data-iphone-app=true]) .bottom-workspace-nav { width:300px; grid-template-columns:52px 164px 52px; gap:4px; }
  html:not([data-iphone-app=true]) .bottom-workspace-nav button { font-size:9px; }
  html:not([data-iphone-app=true]) .header-right { gap:2px; }
  html:not([data-iphone-app=true]) .header-agent-button { padding:8px 4px; font-size:12px; }
@@ -3469,3 +3467,22 @@ html, body { touch-action: pan-x pan-y; }
 .week-column { position:relative; isolation:isolate; overflow:clip; }
 .week-columns-view .day-clock { content-visibility:visible; }
 .week-columns-view { isolation:isolate; scroll-snap-type:none; }
+
+.desktop-calendar-return { display:none; }
+@media (min-width:700px) and (any-hover:hover) and (any-pointer:fine) {
+ html:not([data-iphone-app=true]) .app-header .desktop-home,
+ html:not([data-iphone-app=true]) .app-header .header-left > .menu-btn { display:none; }
+ html:not([data-iphone-app=true]) .app-header.has-calendar-return .calendar-date-navigation,
+ html:not([data-iphone-app=true]) .app-header.has-calendar-return .header-center { display:none; }
+ html:not([data-iphone-app=true]) .app-header.has-calendar-return { grid-template-rows:56px; min-height:70px; row-gap:0; }
+ html:not([data-iphone-app=true]) .app-header .desktop-calendar-return { display:flex; align-items:center; justify-content:center; }
+}
+
+@media (min-width:700px) and (any-hover:hover) and (any-pointer:fine) {
+ html:not([data-iphone-app=true]) .checklist-sheet { z-index:40; max-height:calc(100dvh - 86px); }
+}
+
+.desktop-checklist-backdrop { display:none; }
+@media (min-width:700px) and (any-hover:hover) and (any-pointer:fine) {
+ html:not([data-iphone-app=true]) .desktop-checklist-backdrop { display:block; position:fixed; inset:70px 0 0; z-index:39; background:#0004; backdrop-filter:blur(2px); }
+}

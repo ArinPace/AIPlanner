@@ -12,6 +12,8 @@ import { SettingsPanel } from './SettingsPanel'
 import { CalendarMark, ChevronIcon, MenuIcon, PlusIcon, SettingsIcon } from './Icons'
 
 type HeaderProps = {
+  calendarActive:boolean
+  onCalendar:()=>void
   hideAgent?:boolean
   calendarDisplay:ReturnType<typeof useCalendarDisplay>
   tab: 'calendar' | 'files' | 'todo' | 'work' | 'agent' | 'screentime' | 'chat'
@@ -32,6 +34,8 @@ type HeaderProps = {
 
 export function Header({
   hideAgent=false,
+  calendarActive,
+  onCalendar,
   tab,
   onTabChange,
   cursor,
@@ -76,7 +80,7 @@ export function Header({
   }, [settingsOpen])
 
   return (
-    <header className={'app-header'+(tab === 'calendar' ? ' is-calendar' : ' is-workspace-header')}>
+    <header className={'app-header'+(tab === 'calendar' ? ' is-calendar' : ' is-workspace-header')+(!calendarActive?' has-calendar-return':'')}>
       <div className="header-left">
         <button type="button" className="desktop-home" aria-label="Flow home" onClick={onHome}><span className="flow-chat-logo desktop-brand-mark" aria-hidden="true"/></button>
         <button type="button" hidden={tab==='todo'||tab==='work'||tab==='screentime'} className="icon-btn menu-btn" title="Show or hide sidebar" aria-label="Toggle sidebar" onClick={onToggleSidebar}>
@@ -89,13 +93,14 @@ export function Header({
         <button type="button" hidden={tab !== 'calendar'} className="create-btn mobile-only" aria-label="Create event" title="Create event" onClick={onCreate}>
           <PlusIcon />
         </button>
-        {tab === 'calendar' && <div className="calendar-navigation">
+        {tab === 'calendar' && <div className="calendar-navigation calendar-date-navigation">
         <button type="button" className="icon-btn" aria-label="Previous" onClick={() => onNavigate(-1)}><ChevronIcon /></button>
         <button ref={dateButton} type="button" className="today-btn" aria-label={'Choose date: '+cursor.toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'})} aria-haspopup="dialog" onClick={openDatePicker}>{periodLabel}</button>
         <button type="button" className="icon-btn" aria-label="Next" onClick={() => onNavigate(1)}><ChevronIcon className="flip" /></button>
         </div>}
       </div>
 
+      {!calendarActive&&<div className="calendar-navigation desktop-calendar-return"><button type="button" className="today-btn" aria-label="Back to Calendar" onClick={onCalendar}>Calendar</button></div>}
       <div className={'header-center'+(view==='week'?' is-week':'')} hidden={view === 'day'}>
 
         {tab === 'calendar' && <>
