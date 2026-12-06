@@ -1,20 +1,20 @@
+import {loadReferenceSequence,drawReferenceSequence,referenceClock,hasReferenceSequence,referenceRendererKind} from './flowReferenceRenderer'
 import fibreAsset from '../assets/flow-wave.bin?url'
+export function referenceLoaded(key:object){return hasReferenceSequence(key)}
+export function referenceBackend(ctx:object,key:object){return referenceRendererKind(ctx,key)}
+export function waveReferenceClock(time:number){return referenceClock(time)}
 export type WaveStrand={points:Float32Array;flat:Float32Array;normals:Float32Array;tones:Uint8Array;layer:number;phase:number}
 const clamp=(n:number)=>Math.max(0,Math.min(1,n))
 const ease=(n:number)=>{const t=clamp(n);return t*t*(3-2*t)}
 export function waveState(time:number){
- const half=Math.floor(time/10.4),t=time-half*10.4,direction=half%2===0?1:-1
- const ripples=t>=3.5&&t<6.1?ease((t-3.5)/.7)*Math.exp(-Math.max(0,t-4.2)*2.2)*(1-ease((t-5.7)/.4)):0
- if(t<1.2)return {direction,sea:0,crash:0,travel:10*Math.sin(t*Math.PI/4),ripples,still:false,phase:'wave',half}
- if(t<4.9)return {direction,sea:ease((t-1.2)/3.7),crash:0,travel:10*Math.sin(t*Math.PI/4)*(1-ease((t-1.2)/3.7)),ripples,still:false,phase:'shrink',half}
- if(t<6.5)return {direction,sea:1,crash:0,travel:0,ripples,still:t>=6.1,phase:'ocean',half}
- return {direction:-direction,sea:1-ease((t-6.5)/3.9),crash:0,travel:0,ripples:.65*Math.sin(Math.PI*ease((t-6.5)/1.4)),still:false,phase:'rise',half}
+ const clock=referenceClock(time),direction=clock.mirror?-1:1
+ return {direction,sea:clock.stage/4,crash:0,travel:0,ripples:clock.ripple,still:clock.still,phase:clock.t<1?'wave':clock.t<5?'break':clock.t<7?'ocean':'rise',half:clock.half}
 }
 export function strandMotion(time:number,phase:number){
- const t=time%10.4,state=waveState(time)
+ const t=time%12,state=waveState(time)
  // Reverse the same independent strand clocks as the next curl grows.
  const delay=.06+.06*Math.sin(phase),duration=3.4+.12*Math.cos(phase*1.7)
- const local=t<6.5?t:1.2+(10.4-t)/3.9*3.7
+ const local=t<7?t:1.2+(12-t)/5*3.7
  const sea=ease((local-1.2-delay)/duration)
  return {sea,amplitude:(1-sea)**1.35,ripples:state.ripples}
 }
@@ -64,12 +64,14 @@ export async function loadWave():Promise<WaveStrand[]>{
   }
   strands.push({points,flat,normals,tones,layer,phase})
  }
+ try{await loadReferenceSequence(strands)}catch{/* The original lightweight geometry remains a fallback. */}
  return strands
 }
 type Context=CanvasRenderingContext2D|OffscreenCanvasRenderingContext2D
 const colors=Array.from({length:32},(_,i)=>{const l=i*8;return `rgb(${Math.min(255,Math.round(l*1.035))},${l},${Math.round(l*.925)})`})
 export function drawWave(ctx:Context,strands:WaveStrand[],time:number,width:number,height:number,reduced=false){
  const state=waveState(reduced?0:time)
+ if(drawReferenceSequence(ctx,strands,time,width,height,reduced))return state
  ctx.clearRect(0,0,width,height);ctx.save();ctx.scale(width/1024,height/1024);ctx.lineCap='round';ctx.lineJoin='round'
  // A quiet bed of independent water filaments remains after the crest breaks.
  // Its geometry is symmetric, so changing the next wave's direction is seamless.
