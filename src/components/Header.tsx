@@ -22,6 +22,7 @@ type HeaderProps = {
   username: string
   onNavigate: (direction: -1 | 1) => void
   onDateChange: (date:Date)=>void
+  onHome: () => void
   onToday: () => void
   onToggleSidebar: () => void
   onCreate: () => void
@@ -39,6 +40,7 @@ export function Header({
   username,
   onNavigate,
   onToday,
+  onHome,
   onDateChange,
   onToggleSidebar,
   onCreate,
@@ -74,13 +76,14 @@ export function Header({
   }, [settingsOpen])
 
   return (
-    <header hidden={tab !== 'calendar'} className={'app-header'+(tab === 'calendar' ? ' is-calendar' : '')}>
+    <header className={'app-header'+(tab === 'calendar' ? ' is-calendar' : ' is-workspace-header')}>
       <div className="header-left">
+        <button type="button" className="desktop-home" aria-label="Flow home" title="Go to today’s calendar" onClick={onHome}><span className="flow-chat-logo desktop-brand-mark" aria-hidden="true"/></button>
         <button type="button" hidden={tab==='todo'||tab==='work'||tab==='screentime'} className="icon-btn menu-btn" title="Show or hide sidebar" aria-label="Toggle sidebar" onClick={onToggleSidebar}>
           <MenuIcon />
         </button>
         <div className="brand">
-          <CalendarMark /><span className="flow-chat-logo desktop-brand-mark" aria-hidden="true"/>
+          <CalendarMark />
           <span className="brand-name">Flow</span>
         </div>
         <button type="button" hidden={tab !== 'calendar'} className="create-btn mobile-only" aria-label="Create event" title="Create event" onClick={onCreate}>
@@ -103,7 +106,7 @@ export function Header({
 
       <div className="header-right">
         {!hideAgent&&<button type="button" className={'header-agent-button'+(tab==='agent'?' is-active':'')} aria-current={tab==='agent'?'page':undefined} onClick={()=>onTabChange('agent')}>Agent</button>}
-        <button type="button" className="icon-btn header-calendar-history" aria-label="Calendar history" title="Calendar history" aria-haspopup="dialog" onClick={()=>setHistoryOpen(true)}><NoteIcon name="history" size={20}/></button>
+        <button type="button" hidden={tab!=='calendar'} className="icon-btn header-calendar-history" aria-label="Calendar history" title="Calendar history" aria-haspopup="dialog" onClick={()=>setHistoryOpen(true)}><NoteIcon name="history" size={20}/></button>
         <div className="settings-wrap" ref={settingsRef}>
           <button
             type="button"

@@ -526,6 +526,7 @@ function CalendarApp({ username, onLogout }: { username: string; onLogout: () =>
       <WidgetTaskFeedback username={username} onApply={applyWidgetTime}/>
       <DeviceControlSync username={username}/>
       <Header hideAgent={hideAgent}
+        onHome={()=>{if(fileDirty.current.files&&tab!=='calendar'&&!window.confirm('Discard unsaved changes and return to today?'))return;setTab('calendar');setAgendaWindow(null);setCursor(new Date())}}
         tab={tab==='combined'||tab==='todo'||tab==='work'?'calendar':tab}
         onTabChange={next=>{if(next==='chat'){setMainChatOpen(true);return}if(next==='todo'||next==='work')setTodoRequest(n=>n+1);setTab(next)}}
         cursor={view==='day'||view==='year'?visibleDate:cursor}
