@@ -2599,7 +2599,7 @@ html, body { touch-action: pan-x pan-y; }
 @media(pointer:coarse) { .folder-edit-button,.calendar-task-with-actions .task-screen-time-button,.calendar-done-button { width: 44px; height: 44px; min-height: 44px; } }
 
 /* Content zoom leaves toolbars and app navigation at a usable fixed size. */
-.standalone-todo-editor .apple-note-document { zoom: var(--visual-zoom,1); }
+.standalone-todo-editor .apple-note-document { zoom:1; }
 .mobile-week .mobile-week-event { font-size: calc(10px * var(--visual-zoom,1)); min-height: calc(36px * var(--visual-zoom,1)); }
 .mobile-week .folder-event-count { font-size: calc(10px * var(--visual-zoom,1)); }
 .note-settings-host .settings-panel { position: fixed; top: 64px; right: 12px; z-index: 110; max-height: calc(100dvh - 166px - env(safe-area-inset-bottom)); bottom: calc(90px + env(safe-area-inset-bottom)); }
@@ -3299,7 +3299,7 @@ html, body { touch-action: pan-x pan-y; }
 .checklist-pages-track { will-change:auto; }
 .checklist-sheet.is-paging .checklist-pages-track { will-change:transform; }
 .checklist-sheet .apple-note-scroll { overscroll-behavior:contain; }
-.combined-checklist { box-sizing:border-box; min-height:0; font-size:15px; line-height:1.5; padding:8px 20px 32px; zoom:var(--visual-zoom,1); }
+.combined-checklist { box-sizing:border-box; min-height:0; font-size:15px; line-height:1.5; padding:8px 20px 32px; zoom:1; }
 .combined-checklist-row { gap:9px; margin-bottom:8px; content-visibility:auto; contain-intrinsic-size:auto 54px; }
 .combined-checklist-row .chat-markdown { font-size:inherit; line-height:inherit; }
 .combined-checklist-row input { appearance:none; -webkit-appearance:none; width:17px; height:17px; border:1px solid var(--muted); border-radius:50%; background:transparent; cursor:pointer; }
