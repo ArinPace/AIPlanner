@@ -96,7 +96,7 @@ export function Header({
         </div>}
       </div>
 
-      <div className="header-center" hidden={view === 'day'}>
+      <div className={'header-center'+(view==='week'?' is-week':'')} hidden={view === 'day'}>
 
         {tab === 'calendar' && <>
 

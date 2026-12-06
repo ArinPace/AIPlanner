@@ -11,11 +11,11 @@ try{for(const [width,native] of [[700,false],[820,false],[900,false],[1024,false
   assert(state.logo.visible);assert(state.plus.visible&&state.selector.visible);assert(!state.user.visible);assert(state.nav.y<20)
   assert.deepEqual(state.buttons.map(b=>b.label),['To-do','More'])
   const tools=await page.locator('.header-right').boundingBox(),home=await page.getByRole('button',{name:'Flow home',exact:true}).boundingBox(),menu=await page.getByRole('button',{name:'Toggle sidebar',exact:true}).boundingBox()
-  assert(home.x<=8&&home.x+home.width<=menu.x,'Flow home precedes menu at the left edge')
+  assert(home.x<=14&&home.x+home.width<=menu.x,'Flow home precedes menu at the left edge');assert(Math.abs(home.x+home.width/2-state.plus.x-state.plus.width/2)<2,'Flow logo aligns vertically above Create')
   assert(state.buttons[0].left>=menu.x+menu.width,'Navigation clears home controls');assert(state.buttons[1].right<=tools.x,'Navigation clears settings')
   assert(Math.abs(state.plus.y+state.plus.height/2-state.selector.y-state.selector.height/2)<2)
   assert(state.buttons[0].right<=state.today.x,'To-do clears Today');assert(state.buttons[1].left>=state.today.x+state.today.width,'More clears Today')
-  await page.screenshot({path:'/tmp/flow-desktop-'+width+'.png'})
+  await page.getByRole('button',{name:'Week',exact:true}).click();assert(!(await page.locator('.header-center').isVisible()),'Week date range is hidden');assert((await page.locator('.app-header').boundingBox()).height<80,'Week header has one row');await page.screenshot({path:'/tmp/flow-desktop-'+width+'.png'})
  }
  else {assert.equal(state.buttons.length,4);assert(!state.logo.visible);assert(state.nav.y>700,'Phone dock remains at the bottom')}
  await page.getByRole('button',{name:'More',exact:true}).click();const files=page.getByRole('button',{name:'Files',exact:true});await files.waitFor();assert((await files.boundingBox()).y<(mobile||native?state.nav.y:150));await files.click();await page.locator('.files-tab-panel:not([data-checklist-page]):not([hidden])').waitFor();if(!mobile&&!native)await page.getByRole('button',{name:'Flow home',exact:true}).click();else await page.getByRole('button',{name:'Calendar',exact:true}).click();await page.locator('.calendar-navigation').waitFor();console.log(width,native?'native':'web','navigation, logo, selector, More → Files passed');await page.close()

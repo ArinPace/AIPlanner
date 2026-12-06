@@ -3432,3 +3432,9 @@ html, body { touch-action: pan-x pan-y; }
 @media (min-width:700px) and (any-hover:hover) and (any-pointer:fine) {
  html:not([data-iphone-app=true]) .app-header .header-center { padding-left:12px; }
 }
+
+@media (min-width:700px) and (any-hover:hover) and (any-pointer:fine) {
+ html:not([data-iphone-app=true]) .app-header { padding-left:14px; }
+ html:not([data-iphone-app=true]) .app-header .header-center.is-week { display:none; }
+ html:not([data-iphone-app=true]) .app-header.is-calendar:has(.header-center.is-week) { grid-template-rows:56px; min-height:70px; row-gap:0; }
+}
