@@ -78,7 +78,7 @@ export function Header({
   return (
     <header className={'app-header'+(tab === 'calendar' ? ' is-calendar' : ' is-workspace-header')}>
       <div className="header-left">
-        <button type="button" className="desktop-home" aria-label="Flow home" title="Go to today’s calendar" onClick={onHome}><span className="flow-chat-logo desktop-brand-mark" aria-hidden="true"/></button>
+        <button type="button" className="desktop-home" aria-label="Flow home" onClick={onHome}><span className="flow-chat-logo desktop-brand-mark" aria-hidden="true"/></button>
         <button type="button" hidden={tab==='todo'||tab==='work'||tab==='screentime'} className="icon-btn menu-btn" title="Show or hide sidebar" aria-label="Toggle sidebar" onClick={onToggleSidebar}>
           <MenuIcon />
         </button>

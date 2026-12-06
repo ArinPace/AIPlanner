@@ -3415,3 +3415,20 @@ html, body { touch-action: pan-x pan-y; }
 .day-clock-reminder > span { min-width:0; max-width:calc(100% - 24px); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .day-clock-reminder.is-start-edge > span { transform:translateY(50%); }
 .day-clock-reminder.is-end-edge > span { transform:translateY(-50%); }
+
+/* Size week columns against the calendar space left after the sidebar. */
+.week-columns-view { --week-gutter:36px; scroll-padding-left:36px; }
+.week-columns-view.is-list { --week-gutter:0px; }
+.week-columns-view .week-columns-grid {
+ --week-visible-days:2;
+ width:calc(var(--week-gutter) + 7 * ((100cqw - var(--week-gutter)) / var(--week-visible-days)));
+}
+@container (min-width:486px) { .week-columns-view .week-columns-grid { --week-visible-days:3; } }
+@container (min-width:636px) { .week-columns-view .week-columns-grid { --week-visible-days:4; } }
+@container (min-width:786px) { .week-columns-view .week-columns-grid { --week-visible-days:5; } }
+@container (min-width:936px) { .week-columns-view .week-columns-grid { --week-visible-days:6; } }
+@container (min-width:1086px) { .week-columns-view .week-columns-grid { --week-visible-days:7; } }
+.week-shared-ruler-header { z-index:2; isolation:isolate; }
+@media (min-width:700px) and (any-hover:hover) and (any-pointer:fine) {
+ html:not([data-iphone-app=true]) .app-header .header-center { padding-left:12px; }
+}
