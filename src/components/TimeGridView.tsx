@@ -155,13 +155,14 @@ export function TimeGridView({ intensityCalibration,visibleEventIds, onFreeTimeC
   const extensionRef=useRef(onAgendaExtend);extensionRef.current=onAgendaExtend
   const pendingExtension=useRef<{height:number;prepend:boolean;anchor:number;first:HTMLElement|null;offset:number}|null>(null)
   const agendaScrollIntent=useRef(false)
-  const agendaLastScroll=useRef(0)
+  const agendaMotion=useRef({top:0,time:0,speed:0})
   useEffect(()=>{agendaScrollIntent.current=false},[cursor,view])
   const rangeKey=days[0]?.toISOString()+'/'+days[days.length-1]?.toISOString()
   useLayoutEffect(()=>{
     const node=weekScrollRef.current,pending=pendingExtension.current
     if(!node||!pending)return
     if(pending.anchor===cursor.getTime()&&pending.prepend)node.scrollTop+=pending.first?.isConnected?pending.first.offsetTop-pending.offset:node.scrollHeight-pending.height
+    agendaMotion.current={top:node.scrollTop,time:performance.now(),speed:0}
     pendingExtension.current=null
   },[rangeKey,cursor])
   const visibleDateCallback=useRef(onVisibleDateChange)
@@ -169,7 +170,8 @@ export function TimeGridView({ intensityCalibration,visibleEventIds, onFreeTimeC
   useEffect(()=>{
     const node=weekScrollRef.current
     if(!active||!mobileWeek||!node)return
-    let frame=0,idle:ReturnType<typeof setTimeout>|undefined,last=''
+    let frame=0,last=''
+    agendaMotion.current={top:node.scrollTop,time:performance.now(),speed:0}
     const sections=Array.from(node.querySelectorAll<HTMLElement>('[data-calendar-day]'))
     const report=()=>{
       frame=0
@@ -179,13 +181,13 @@ export function TimeGridView({ intensityCalibration,visibleEventIds, onFreeTimeC
       const section=sections[left]
       const key=section?.dataset.calendarDay
       if(key&&key!==last){last=key;visibleDateCallback.current?.(new Date(key+'T12:00:00'))}
-      if(extensionRef.current&&agendaScrollIntent.current&&!pendingExtension.current){const buffer=Math.max(800,node.clientHeight*2),prepend=node.scrollTop<buffer;if(prepend||node.scrollHeight-node.clientHeight-node.scrollTop<buffer){if(prepend&&performance.now()-agendaLastScroll.current<200)return;const first=node.querySelector<HTMLElement>('[data-calendar-day]');pendingExtension.current={height:node.scrollHeight,prepend,anchor:cursor.getTime(),first,offset:first?.offsetTop||0};extensionRef.current(prepend?-1:1)}}
+      if(extensionRef.current&&agendaScrollIntent.current&&!pendingExtension.current){const dayHeight=sections[Math.min(left,sections.length-1)]?.offsetHeight||node.clientHeight,buffer=Math.max(node.clientHeight*6,dayHeight*3,Math.min(dayHeight*7,agendaMotion.current.speed*1800)),prepend=node.scrollTop<buffer;if(prepend||node.scrollHeight-node.clientHeight-node.scrollTop<buffer){const first=node.querySelector<HTMLElement>('[data-calendar-day]');pendingExtension.current={height:node.scrollHeight,prepend,anchor:cursor.getTime(),first,offset:first?.offsetTop||0};extensionRef.current(prepend?-1:1)}}
     }
-    const scroll=()=>{agendaLastScroll.current=performance.now();if(!frame)frame=requestAnimationFrame(report);clearTimeout(idle);idle=setTimeout(report,220)}
+    const scroll=()=>{const now=performance.now(),motion=agendaMotion.current,elapsed=now-motion.time;if(elapsed>0)motion.speed=Math.abs(node.scrollTop-motion.top)/elapsed;motion.top=node.scrollTop;motion.time=now;if(!frame)frame=requestAnimationFrame(report)}
     const touch=(event:TouchEvent)=>{agendaScrollIntent.current=event.touches.length===1}
     const wheel=(event:WheelEvent)=>{if(!event.ctrlKey&&!event.metaKey&&Math.abs(event.deltaY)>Math.abs(event.deltaX)){agendaScrollIntent.current=true}}
     node.addEventListener('touchstart',touch,{passive:true});node.addEventListener('wheel',wheel,{passive:true});node.addEventListener('scroll',scroll,{passive:true});frame=requestAnimationFrame(report)
-    return()=>{node.removeEventListener('touchstart',touch);node.removeEventListener('wheel',wheel);node.removeEventListener('scroll',scroll);cancelAnimationFrame(frame);clearTimeout(idle)}
+    return()=>{node.removeEventListener('touchstart',touch);node.removeEventListener('wheel',wheel);node.removeEventListener('scroll',scroll);cancelAnimationFrame(frame)}
   },[active,mobileWeek,dayKey,rangeKey,cursor])
 
   const nowTop = ((now.getHours() * 60 + now.getMinutes()) / 60) * hourHeight
