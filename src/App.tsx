@@ -527,7 +527,7 @@ function CalendarApp({ username, onLogout }: { username: string; onLogout: () =>
       <TaskNotificationSync username={username} calendar={{events,tags,hiddenTagIds,zoom}}/>
       <WidgetTaskFeedback username={username} onApply={applyWidgetTime}/>
       <DeviceControlSync username={username}/>
-      <Header hideAgent={hideAgent}
+      <Header blocked={tab==='todo'||tab==='work'||tab==='combined'} hideAgent={hideAgent}
         calendarActive={tab==='calendar'||tab==='todo'||tab==='work'||tab==='combined'}
         onCalendar={()=>{if(Object.values(fileDirty.current).some(Boolean)&&tab!=='calendar'&&!window.confirm('Discard unsaved changes and return to the calendar?'))return;setTab('calendar')}}
         onHome={()=>{if(fileDirty.current.files&&tab!=='calendar'&&!window.confirm('Discard unsaved changes and return to today?'))return;setTab('calendar');setAgendaWindow(null);setCursor(new Date())}}
@@ -562,7 +562,7 @@ function CalendarApp({ username, onLogout }: { username: string; onLogout: () =>
       {tab==='screentime' && <ScreenTimePanel/>}
       {!hideAgent&&<div className="agent-tab-panel" hidden={tab !== 'agent'}><AgentView username={username} sidebar={agentSidebar} setSidebar={setAgentSidebar} active={tab === 'agent'} /></div>}
       {!draft&&<BottomWorkspaceNav tab={tab} onChange={next=>{if((fileDirty.current.files||draft)&&next!==tab&&!window.confirm('Discard unsaved changes and switch tabs?'))return;if(next==='todo'||next==='work')setTodoRequest(n=>n+1);setTab(next)}}/>}
-      {!draft&&<MainChatBubble key={username} username={username} open={mainChatOpen} onOpenChange={setMainChatOpen}/>}
+      {!draft&&<MainChatBubble blocked={tab==='todo'||tab==='work'||tab==='combined'} key={username} username={username} open={mainChatOpen} onOpenChange={setMainChatOpen}/>}
       <div className="app-body" hidden={tab !== 'calendar'&&tab!=='combined'&&tab!=='todo'&&tab!=='work'}>
         <Sidebar
           view={view}

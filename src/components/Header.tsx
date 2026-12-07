@@ -12,6 +12,7 @@ import { SettingsPanel } from './SettingsPanel'
 import { CalendarMark, ChevronIcon, MenuIcon, PlusIcon, SettingsIcon } from './Icons'
 
 type HeaderProps = {
+  blocked?:boolean
   calendarActive:boolean
   onCalendar:()=>void
   hideAgent?:boolean
@@ -34,6 +35,7 @@ type HeaderProps = {
 
 export function Header({
   hideAgent=false,
+  blocked=false,
   calendarActive,
   onCalendar,
   tab,
@@ -80,7 +82,7 @@ export function Header({
   }, [settingsOpen])
 
   return (
-    <header className={'app-header'+(tab === 'calendar' ? ' is-calendar' : ' is-workspace-header')+(!calendarActive?' has-calendar-return':'')}>
+    <header inert={blocked} className={'app-header'+(tab === 'calendar' ? ' is-calendar' : ' is-workspace-header')+(!calendarActive?' has-calendar-return':'')}>
       <div className="header-left">
         <button type="button" className="desktop-home" aria-label="Flow home" onClick={onHome}><span className="flow-chat-logo desktop-brand-mark" aria-hidden="true"/></button>
         <button type="button" hidden={tab==='todo'||tab==='work'||tab==='screentime'} className="icon-btn menu-btn" title="Show or hide sidebar" aria-label="Toggle sidebar" onClick={onToggleSidebar}>

@@ -3504,3 +3504,14 @@ html:not([data-iphone-app=true]) .app-header .calendar-date-navigation .today-bt
 .month-view .event-chip.free-time-block { height:auto; }
 .week-scale-free.free-time-block > span { position:static; overflow:visible; }
 .week-column-list-item > .free-time-block { min-height:32px; }
+
+@media (min-width:700px) and (any-hover:hover) and (any-pointer:fine) {
+ html:not([data-iphone-app=true]) .app-header .header-right { margin-right:48px; }
+ html:not([data-iphone-app=true]) .main-ai-bubble { top:14px; right:12px; bottom:auto; width:40px; height:40px; border-radius:12px; border:0; box-shadow:none; background:transparent; z-index:30; }
+ html:not([data-iphone-app=true]) .main-ai-bubble > .flow-chat-logo { width:32px!important; height:32px!important; }
+ html:not([data-iphone-app=true]) .main-ai-sheet { inset:70px 0 0 auto; width:min(420px,45vw); height:calc(100dvh - 70px); max-height:none; padding:0; border:0; border-left:1px solid var(--line); border-radius:0; box-shadow:-6px 0 20px #0001; z-index:30; transform:none; }
+ html:not([data-iphone-app=true]) .main-ai-sheet .main-ai-handle { display:none; }
+ html:not([data-iphone-app=true]) .main-ai-sheet-top { padding-top:18px; }
+ html:not([data-iphone-app=true]) .app-shell:has(> .main-ai-sheet[open]) > :is(.app-body,.files-tab-panel,.agent-tab-panel) { margin-right:min(420px,45vw); }
+ html:not([data-iphone-app=true]) .app-shell:has(.checklist-sheet[open]) > .bottom-workspace-nav { z-index:0; pointer-events:none; }
+}
