@@ -3532,3 +3532,11 @@ html:not([data-iphone-app=true]) .app-header .calendar-date-navigation .today-bt
  html:not([data-iphone-app=true]) .sidebar-calendar-controls { margin:16px 16px 12px; }
  html:not([data-iphone-app=true]) .sidebar-calendar-controls .sidebar-view-switch { width:100%; flex:1; }
 }
+
+.app-header.is-calendar .calendar-date-navigation .today-btn { font-size:15px; }
+.app-header.is-calendar .calendar-date-navigation .icon-btn { width:34px; height:34px; flex:0 0 34px; border-radius:50%; background:color-mix(in srgb,var(--text) 7%,var(--panel)); }
+@media (min-width:700px) and (any-hover:hover) and (any-pointer:fine) {
+ html:not([data-iphone-app=true]) .app-header .desktop-header-action { flex-direction:column; height:48px; gap:3px; min-width:44px; padding:0 6px; }
+ html:not([data-iphone-app=true]) .app-header .desktop-header-action span { font-size:11px; line-height:14px; }
+ html:not([data-iphone-app=true]) .app-header .calendar-date-navigation .icon-btn { width:34px; height:34px; flex:0 0 34px; border-radius:50%; background:color-mix(in srgb,var(--text) 7%,var(--panel)); }
+}
