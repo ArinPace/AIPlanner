@@ -53,10 +53,10 @@ export function Header({
   calendarDisplay,
 }: HeaderProps) {
   const now=new Date()
-  const currentPeriod=view==='day'?isToday(cursor):view==='week'?isToday(cursor):view==='month'?isSameMonth(cursor,now):isSameYear(cursor,now)
   const weekStart=cursor,weekEnd=addDays(cursor,6)
+  const currentPeriod=view==='day'?isToday(cursor):view==='week'?(now>=new Date(cursor.getFullYear(),cursor.getMonth(),cursor.getDate())&&now<new Date(weekEnd.getFullYear(),weekEnd.getMonth(),weekEnd.getDate()+1)):view==='month'?isSameMonth(cursor,now):isSameYear(cursor,now)
   const weekLabel=weekStart.toLocaleDateString('en-US',{month:'short',day:'numeric'})+'–'+weekEnd.toLocaleDateString('en-US',isSameMonth(weekStart,weekEnd)?{day:'numeric'}:{month:'short',day:'numeric'})
-  const periodLabel=currentPeriod?({day:'Today',week:'This week',month:'This month',year:'This year'}[view]):view==='day'?cursor.toLocaleDateString('en-US',{month:'short',day:'numeric'}):view==='month'?cursor.toLocaleDateString('en-US',{month:'short',year:'numeric'}):view==='year'?String(cursor.getFullYear()):weekLabel
+  const periodLabel=view==='day'?cursor.toLocaleDateString('en-US',{month:'short',day:'numeric'}):view==='month'?cursor.toLocaleDateString('en-US',{month:'short',year:'numeric'}):view==='year'?String(cursor.getFullYear()):weekLabel
   const [historyOpen,setHistoryOpen]=useState(false)
   const pickerRef=useRef<HTMLDialogElement>(null)
   const dateButton=useRef<HTMLButtonElement>(null)
@@ -95,7 +95,7 @@ export function Header({
         </button>
         {tab === 'calendar' && <div className="calendar-navigation calendar-date-navigation">
         <button type="button" className="icon-btn" aria-label="Previous" onClick={() => onNavigate(-1)}><ChevronIcon /></button>
-        <button ref={dateButton} type="button" className="today-btn" aria-label={'Choose date: '+cursor.toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'})} aria-haspopup="dialog" onClick={openDatePicker}>{periodLabel}</button>
+        <button ref={dateButton} type="button" className={"today-btn"+(currentPeriod?" is-current-period":"")} aria-label={'Choose date: '+cursor.toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'})} aria-haspopup="dialog" onClick={openDatePicker}>{periodLabel}</button>
         <button type="button" className="icon-btn" aria-label="Next" onClick={() => onNavigate(1)}><ChevronIcon className="flip" /></button>
         </div>}
       </div>
