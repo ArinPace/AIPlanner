@@ -1,3 +1,4 @@
+import {ReminderLabel} from './ReminderLabel'
 import {calendarTagTokens} from '../lib/tagHighlight'
 import {useStickyCalendarTitles} from '../lib/stickyCalendarTitles'
 import {useState,useRef,useLayoutEffect,type CSSProperties,type ReactNode,type Ref} from 'react'
@@ -73,7 +74,7 @@ export function DayTimeline({folderAxis='side',compactHistory=false,day,now,zoom
  })
  const pixelsPerMinute=96*zoom/60
  const toggle=(key:string)=>setExpanded(current=>{const next=new Set(current);if(next.has(key))next.delete(key);else next.add(key);return next})
- const line=(item:ScheduleRow,top?:number,col=0,cols=1)=><button key={item.event.id+item.start.toISOString()} type="button" data-calendar-tags={calendarTagTokens(item)} className={'day-clock-reminder'+(top===undefined?' is-all-day':top<9?' is-start-edge':top>1440*pixelsPerMinute-9?' is-end-edge':'')} style={{...reminderStyle(item),...(top===undefined?{}:{top,left:`${col/cols*100}%`,right:'auto',width:`${100/cols}%`}),background:undefined,border:undefined}} onClick={()=>onSelect(item)} title={item.event.title}><span>{item.event.allDay?'Reminder':formatTimeCompact(item.start)} · {item.event.title||'(No title)'}</span></button>
+ const line=(item:ScheduleRow,top?:number,col=0,cols=1)=><button key={item.event.id+item.start.toISOString()} type="button" data-calendar-tags={calendarTagTokens(item)} className={'day-clock-reminder'+(top===undefined?' is-all-day':top<9?' is-start-edge':top>1440*pixelsPerMinute-9?' is-end-edge':'')} style={{...reminderStyle(item),...(top===undefined?{}:{top,left:`${col/cols*100}%`,right:'auto',width:`${100/cols}%`}),background:undefined,border:undefined}} onClick={()=>onSelect(item)} title={item.event.title}><ReminderLabel time={item.event.allDay?'Reminder':formatTimeCompact(item.start)} title={item.event.title}/></button>
  function childCards(items:ScheduleRow[],rowHeight=64):ReactNode{
   return <div className="day-clock-child-list">{items.filter(item=>!item.event.allDay&&!hidden(item)).map(item=>{
    const folder=item.event.eventKind==='folder',key=folderOccurrenceKey(item),open=folder&&expanded.has(key)

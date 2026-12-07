@@ -1,3 +1,4 @@
+import {ReminderLabel} from './ReminderLabel'
 import {FreeTimeContents} from './FreeTimeBlock'
 import type {CSSProperties,ReactNode} from 'react'
 import type {Occurrence} from '../types'
@@ -26,7 +27,7 @@ export function WeekTimeScaleDay({day,items,zoom,showFreeTime,hidden,open,childr
      {renderCard(item)}
      {item.event.eventKind==='folder'&&open(item)&&<div className="week-scale-folder-contents" data-ignore-week-swipe role="region" aria-label={item.event.title+' contents'} tabIndex={0}>{contentRows(item).filter(child=>!hidden(child)).map(child=><div key={child.event.id}>{renderCard(child,true)}</div>)}</div>}
     </div>)}
-    {reminders.map(item=><button key={item.event.id} className={'week-scale-reminder'+(timelineBounds(item,day).start>1260?' is-late':'')} style={{left:timelineBounds(item,day).start*pixels,'--week-reminder-width':reminderWidth+'px'} as CSSProperties} onClick={()=>onSelect(item)} title={item.event.title}><span>{formatTimeCompact(item.start)} · {item.event.title}</span></button>)}
+    {reminders.map(item=><button key={item.event.id} className={'week-scale-reminder'+(timelineBounds(item,day).start>1260?' is-late':'')} style={{left:timelineBounds(item,day).start*pixels,'--week-reminder-width':reminderWidth+'px'} as CSSProperties} onClick={()=>onSelect(item)} title={item.event.title}><ReminderLabel time={formatTimeCompact(item.start)} title={item.event.title}/></button>)}
 
    </div>
   </div>

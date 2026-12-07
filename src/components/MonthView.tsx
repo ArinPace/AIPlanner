@@ -1,3 +1,4 @@
+import {ReminderLabel} from './ReminderLabel'
 import {FreeTimeContents} from './FreeTimeBlock'
 import {calendarTagTokens} from '../lib/tagHighlight'
 import {durationHeight} from '../lib/calendarDisplay'
@@ -176,7 +177,7 @@ export function MonthView({ onFreeTimeClick, showFreeTime=true, scaleToDuration=
                         else onEventClick(item.event, item.start)
                       }}
                     >
-                      {item.freeTime?<FreeTimeContents item={item}/>:<>{!item.event.allDay && <span className="event-time">{formatTimeCompact(item.start)}</span>}
+                      {item.freeTime?<FreeTimeContents item={item}/>:item.event.reminder?<ReminderLabel time={item.event.allDay?'Reminder':formatTimeCompact(item.start)} title={item.event.title}/>:<>{!item.event.allDay && <span className="event-time">{formatTimeCompact(item.start)}</span>}
                       <span className="event-title">{item.event.urgency!=null && <span className="event-urgency-badge" style={urgencyColor(item.event.urgency)} aria-label={'Urgency '+item.event.urgency}>{item.event.urgency}</span>}{item.event.title || '(No title)'}</span></>}
                     </button>
                     </Fragment>
