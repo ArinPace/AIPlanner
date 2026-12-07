@@ -3483,5 +3483,5 @@ html, body { touch-action: pan-x pan-y; }
 
 .desktop-checklist-backdrop { display:none; }
 @media (min-width:700px) and (any-hover:hover) and (any-pointer:fine) {
- html:not([data-iphone-app=true]) .desktop-checklist-backdrop { display:block; position:fixed; inset:70px 0 0; z-index:39; background:#0004; backdrop-filter:blur(2px); }
+ html:not([data-iphone-app=true]) .desktop-checklist-backdrop { display:block; position:fixed; inset:0; z-index:39; background:#0004; backdrop-filter:blur(2px); }
 }
