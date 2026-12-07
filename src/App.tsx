@@ -418,7 +418,7 @@ function CalendarApp({ username, onLogout }: { username: string; onLogout: () =>
   const calendarHiddenSet = useDeferredValue(hiddenSet)
   const visibleEvents = useMemo(() => events.filter(event => (!calendarHiddenSet.has(FREE_TIME_TAG_ID)||event.title.trim().toLowerCase()!=='free time')&&isEventVisible(event, calendarHiddenSet)&&!hiddenTypes.includes(eventType(event,tags))), [events, calendarHiddenSet,hiddenTypes,tags])
   const visibleEventIds=useMemo(()=>new Set(visibleEvents.map(event=>event.id)),[visibleEvents])
-  const range = useMemo(() => view==='day'&&agendaWindow?.anchor===cursor.toISOString()?{start:agendaWindow.start,end:agendaWindow.end}:view==='week'?{start:visibleRange(cursor,'day').start,end:visibleRange(addDays(cursor,6),'day').end}:visibleRange(cursor, view), [cursor, view,agendaWindow])
+  const range = useMemo(() => view==='day'&&agendaWindow?.anchor===cursor.toISOString()?{start:agendaWindow.start,end:agendaWindow.end}:view==='day'?{start:visibleRange(addDays(cursor,-1),'day').start,end:visibleRange(addDays(cursor,1),'day').end}:view==='week'?{start:visibleRange(cursor,'day').start,end:visibleRange(addDays(cursor,6),'day').end}:visibleRange(cursor, view), [cursor, view,agendaWindow])
   const occurrences = useMemo(() => {
     if (view === 'month' || view === 'year') return []
     return expandEvents(events, range.start, range.end).filter(({event})=>visibleEventIds.has(event.id))
@@ -635,7 +635,7 @@ function CalendarApp({ username, onLogout }: { username: string; onLogout: () =>
               showFreeTime={!hiddenSet.has(FREE_TIME_TAG_ID)}
               onVisibleDateChange={reportVisibleDate}
               agendaRange={view==='day'?range:undefined}
-              onAgendaExtend={direction=>setAgendaWindow(current=>{const base=current?.anchor===cursor.toISOString()?current:visibleRange(cursor,'day');return {anchor:cursor.toISOString(),start:direction<0?addDays(base.start,-1):base.start,end:direction>0?addDays(base.end,1):base.end}})}
+              onAgendaExtend={direction=>setAgendaWindow(current=>{const base=current?.anchor===cursor.toISOString()?current:{start:visibleRange(addDays(cursor,-1),'day').start,end:visibleRange(addDays(cursor,1),'day').end};return {anchor:cursor.toISOString(),start:direction<0?addDays(base.start,-1):base.start,end:direction>0?addDays(base.end,1):base.end}})}
               onMultiDayDate={setCursor}
               weekLayout="list"
               showTimeMarkers={calendarDisplay.settings.dayTimeMarkers}

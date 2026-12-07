@@ -1,4 +1,3 @@
-import {useDayScrollLimit} from '../lib/useDayScrollLimit'
 import {calendarTagTokens} from '../lib/tagHighlight'
 import {DayTimeline,type TimelineCardOptions} from './DayTimeline'
 import {useMultiDayCount} from '../lib/useMultiDayCount'
@@ -88,7 +87,6 @@ export function TimeGridView({ intensityCalibration,visibleEventIds, onFreeTimeC
   const dayIntensity=(day:Date)=>intensityByDay.get(toDateInput(day))!
   const scrollRef = useRef<HTMLDivElement>(null)
   const weekScrollRef=useRef<HTMLDivElement>(null)
-  useDayScrollLimit(weekScrollRef,active&&continuousDay)
   useWeekSwipe(weekScrollRef, active && view === 'week' && !agendaRange && Boolean(onWeekNavigate), onWeekNavigate)
   const mobileNowRef=useRef<HTMLDivElement>(null)
   const [,setClockTick]=useState(0)
@@ -178,7 +176,7 @@ export function TimeGridView({ intensityCalibration,visibleEventIds, onFreeTimeC
       const section=sections[left]
       const key=section?.dataset.calendarDay
       if(key&&key!==last){last=key;visibleDateCallback.current?.(new Date(key+'T12:00:00'))}
-      if(extensionRef.current&&userScrolled&&!pendingExtension.current){const prepend=node.scrollTop<240;if(prepend||node.scrollHeight-node.clientHeight-node.scrollTop<400){userScrolled=false;const first=node.querySelector<HTMLElement>('[data-calendar-day]');pendingExtension.current={height:node.scrollHeight,prepend,anchor:cursor.getTime(),first,offset:first?.offsetTop||0};extensionRef.current(prepend?-1:1)}}
+      if(extensionRef.current&&userScrolled&&!pendingExtension.current){const buffer=Math.max(800,node.clientHeight*2),prepend=node.scrollTop<buffer;if(prepend||node.scrollHeight-node.clientHeight-node.scrollTop<buffer){userScrolled=false;const first=node.querySelector<HTMLElement>('[data-calendar-day]');pendingExtension.current={height:node.scrollHeight,prepend,anchor:cursor.getTime(),first,offset:first?.offsetTop||0};extensionRef.current(prepend?-1:1)}}
     }
     const scroll=()=>{if(!frame)frame=requestAnimationFrame(report)}
     const touch=(event:TouchEvent)=>{userScrolled=event.touches.length===1;if(userScrolled)scroll()}
