@@ -31,10 +31,10 @@ export function DayTimeline({folderAxis='side',compactHistory=false,day,now,zoom
   let frame=0
   const clearHeadings=()=>{frame=0;for(const slot of slots){
    const heading=slot.querySelector<HTMLElement>('.day-clock-card-main');if(!heading)continue
-   const headingHeight=Math.max(heading.offsetHeight,heading.scrollHeight)
+   const headingHeight=heading.offsetHeight
    const offsets=JSON.parse(slot.dataset.headingReminders||'[]') as number[]
    let inset=0
-   for(const offset of offsets.sort((a,b)=>a-b))if(inset+headingHeight>offset-12&&inset<offset+12)inset=offset+12
+   for(const offset of offsets.sort((a,b)=>a-b))if(inset+headingHeight>offset-12&&inset<offset+12){const next=offset+12;if(next+headingHeight>slot.clientHeight)break;inset=next}
    const value=Math.max(0,Math.min(slot.clientHeight-1,inset))+'px'
    if(slot.style.getPropertyValue('--clock-heading-inset')!==value)slot.style.setProperty('--clock-heading-inset',value)
   }}

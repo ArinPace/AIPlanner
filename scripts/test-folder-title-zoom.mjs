@@ -1,0 +1,24 @@
+import {chromium} from 'playwright-core'
+import fs from 'node:fs'
+import assert from 'node:assert/strict'
+const name=`folder-zoom-${process.pid}.html`,file=new URL('../'+name,import.meta.url)
+fs.writeFileSync(file,`<div id="root"></div><script type="module">
+import React from 'react';import {createRoot} from 'react-dom/client';import {DayTimeline} from '/src/components/DayTimeline.tsx';import {setStickyCalendarTitles} from '/src/lib/stickyCalendarTitles.ts';import '/src/index.css';
+const root=createRoot(document.getElementById('root')),day=new Date(2026,11,7),row=(id,h,m,end)=>({event:{id,title:id,tagIds:[],recurrence:{frequency:'none'},eventKind:id==='folder'?'folder':'event',reminder:id!=='folder'},start:new Date(2026,11,7,h,m),end:new Date(2026,11,7,end,m)});
+window.render=(zoom,sticky)=>{setStickyCalendarTitles(sticky);root.render(React.createElement('div',{className:'time-view-scroll',style:{height:600,width:220,overflow:'auto',display:'block'}},React.createElement(DayTimeline,{day,now:day,zoom,rows:[row('folder',16,20,18),row('reminder',17,0,17),row('later',18,0,18)],childrenFor:()=>[],hidden:()=>false,renderCard:(item)=>React.createElement('div',{className:'day-clock-card'},React.createElement('button',{className:'day-clock-disclosure'},'>'),React.createElement('button',{className:'day-clock-card-main'},React.createElement('strong',null,'C&C Unit 3 essay — prompt, evidence, outline and revision'),React.createElement('small',null,'4:20pm–6:20pm'))),reminderStyle:()=>({}),onSelect:()=>{},onSlot:()=>{}})))};window.render(1,false);
+</script>`)
+const browser=await chromium.launch({executablePath:'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true})
+try{
+ const page=await browser.newPage({viewport:{width:900,height:800}})
+ await page.goto(`${process.env.PLANNER_TEST_URL||'http://127.0.0.1:5181'}/${name}`)
+ await page.locator('[data-timeline-event=folder]').waitFor({state:'attached'})
+ for(const sticky of [false,true])for(const zoom of [1,.6,.4,2,.4,1]){
+ await page.evaluate(({zoom,sticky})=>window.render(zoom,sticky),{zoom,sticky});await page.waitForTimeout(80)
+ await page.locator('.time-view-scroll').evaluate(el=>{const card=el.querySelector('[data-timeline-event=folder]');el.scrollTop+=card.getBoundingClientRect().top-el.getBoundingClientRect().top-100})
+ await page.waitForTimeout(80)
+ const bounds=await page.locator('[data-timeline-event=folder]').evaluate(el=>{const slot=el.querySelector('.day-clock-card-slot').getBoundingClientRect(),title=el.querySelector('.day-clock-card-main').getBoundingClientRect();return {inset:title.top-slot.top,bottom:title.bottom-slot.top,height:slot.height}})
+ assert(bounds.inset<=40*96*zoom/60+13,`Title stays at the start of the folder (zoom ${zoom}, sticky ${sticky}): ${JSON.stringify(bounds)}`)
+ assert(bounds.bottom<=bounds.height+1,'Title must fit within the folder')
+ }
+ console.log('PASS: folder titles stay inside cards at 40–200% zoom with static/sticky titles and reminder lines')
+}finally{await browser.close();fs.unlinkSync(file)}

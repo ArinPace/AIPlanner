@@ -3084,7 +3084,7 @@ html, body { touch-action: pan-x pan-y; }
 .day-clock-item.is-folder.is-open > .day-clock-card-slot { right:50%; padding-right:3px; }
 .day-clock-folder-contents { position:absolute; left:50%; right:0; top:0; height:100%; border-left:1px solid var(--muted); pointer-events:none; }
 .day-clock-card { display:flex; align-items:flex-start; height:100%; box-sizing:border-box; border-radius:5px; overflow:hidden; min-width:0; border-left:3px solid var(--event-accent,var(--muted)); }
-.day-clock-card-main { display:flex; flex-direction:column; align-items:flex-start; gap:4px; min-width:0; flex:1; height:100%; overflow:hidden; text-align:left; border:0; background:transparent; color:inherit; padding:5px; font:inherit; cursor:pointer; }
+.day-clock-card-main { display:flex; flex-direction:column; align-items:flex-start; gap:4px; min-width:0; flex:1; height:auto; max-height:100%; overflow:hidden; text-align:left; border:0; background:transparent; color:inherit; padding:5px; font:inherit; cursor:pointer; }
 .day-clock-card-main strong { font-size:12px; line-height:1.2; font-weight:500; overflow-wrap:anywhere; }
 .day-clock-card-main small { font-size:10px; line-height:1.2; }
 .day-clock-card.is-short .day-clock-card-main { padding:0 4px; }
