@@ -19,6 +19,9 @@ try{
  const bounds=await page.locator('[data-timeline-event=folder]').evaluate(el=>{const slot=el.querySelector('.day-clock-card-slot').getBoundingClientRect(),title=el.querySelector('.day-clock-card-main').getBoundingClientRect();return {inset:title.top-slot.top,bottom:title.bottom-slot.top,height:slot.height}})
  assert(bounds.inset<=40*96*zoom/60+13,`Title stays at the start of the folder (zoom ${zoom}, sticky ${sticky}): ${JSON.stringify(bounds)}`)
  assert(bounds.bottom<=bounds.height+1,'Title must fit within the folder')
+ const above=await page.locator('[data-timeline-event=folder]').first().evaluate(el=>{const card=el.querySelector('.day-clock-card');if(card.dataset.reminderTitleFit!=='true')return true;const title=card.querySelector('strong').getBoundingClientRect(),slot=el.querySelector('.day-clock-card-slot'),first=Math.min(...JSON.parse(slot.dataset.headingReminders).map(marker=>marker.offset));return title.bottom-el.getBoundingClientRect().top<=first-10})
+ assert(above,'A shortened title stays above the first reminder instead of moving below it')
+
  }
  for(const minutes of [10,30,60])for(const zoom of [.4,.6,1,2]){
  await page.evaluate(({zoom,minutes})=>{window.shortFolder=true;window.folderMinutes=minutes;window.render(zoom,false)},{zoom,minutes});await page.waitForTimeout(80)
@@ -30,6 +33,7 @@ try{
  const neighbor=page.locator('[data-timeline-event=neighbor]').first();assert((await neighbor.boundingBox()).width>150,'A nearby reminder must not narrow the preceding event')
  const widthBefore=card.width
  await folder.locator('.day-clock-disclosure').click();await page.waitForTimeout(100);assert(Math.abs((await folder.boundingBox()).width-widthBefore)<1,'Opening a folder does not change its split');assert((await neighbor.boundingBox()).width>150,'Opening a folder does not narrow its neighbor');assert((await folder.getAttribute('class')).includes('is-open'),'Folder is still accessible')
+ const arrow=await folder.locator('.day-clock-disclosure').boundingBox();assert(arrow&&arrow.height>=12&&arrow.y>=card.y-1&&arrow.y<card.y+card.height,'Folder arrow stays visible and anchored at the card top while expanded')
  await folder.locator('.day-clock-disclosure').click()
  }
  for(const [zoom,minutes,split] of [[.4,10,true],[2,60,false]]){

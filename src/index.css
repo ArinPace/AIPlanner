@@ -3540,3 +3540,11 @@ html:not([data-iphone-app=true]) .app-header .calendar-date-navigation .today-bt
  html:not([data-iphone-app=true]) .app-header .desktop-header-action span { font-size:11px; line-height:14px; }
  html:not([data-iphone-app=true]) .app-header .calendar-date-navigation .icon-btn { width:34px; height:34px; flex:0 0 34px; border-radius:50%; background:color-mix(in srgb,var(--text) 7%,var(--panel)); }
 }
+
+/* Prefer an abbreviated heading above a marker to pushing it below the marker. */
+.day-clock-card[data-reminder-title-fit=true] > .day-clock-card-main:not([data-heading-probe]) strong { -webkit-line-clamp:var(--clock-reminder-title-lines,1); }
+.day-clock-card[data-reminder-hide-time=true] > .day-clock-card-main:not([data-heading-probe]) small { display:none; }
+/* The folder control has its own anchor, independent of wrapped/clipped text. */
+.day-clock-layout .day-clock-item.is-folder > .day-clock-card-slot > .day-clock-card > .day-clock-disclosure { position:absolute; top:0; left:2px; width:18px; min-width:12px; height:clamp(12px,100%,22px); max-height:none; padding:0; display:flex; align-items:center; justify-content:center; z-index:2; }
+.day-clock-layout .day-clock-item.is-folder > .day-clock-card-slot > .day-clock-card > .day-clock-disclosure svg { width:16px; height:16px; max-height:100%; }
+.day-clock-item.is-folder > .day-clock-card-slot > .day-clock-card > .day-clock-card-main { padding-left:22px; }

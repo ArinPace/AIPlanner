@@ -28,6 +28,7 @@ export function DayTimeline({folderAxis='side',compactHistory=false,day,now,zoom
  const root=useRef<HTMLDivElement>(null)
  useLayoutEffect(()=>{
   const slots=Array.from(root.current?.querySelectorAll<HTMLElement>('[data-heading-reminders]')||[])
+  for(const card of root.current?.querySelectorAll<HTMLElement>('[data-reminder-title-fit]')||[]){if(!card.closest<HTMLElement>('[data-heading-reminders]')){delete card.dataset.reminderTitleFit;delete card.dataset.reminderHideTime;card.style.removeProperty('--clock-reminder-title-lines')}}
   if(!slots.length)return
   let frame=0
   const clearHeadings=()=>{frame=0;const needed=new Set<string>();for(const slot of slots){
@@ -36,13 +37,25 @@ export function DayTimeline({folderAxis='side',compactHistory=false,day,now,zoom
    // Measure at the width the event would have without reminder columns, so
    // narrowing a split card cannot make the split decision oscillate.
    const card=heading.parentElement!,canvas=slot.closest('.day-clock-events') as HTMLElement|null
-   const siblings=Array.from(card.children).filter(child=>child!==heading) as HTMLElement[]
+   const siblings=Array.from(card.children).filter(child=>child!==heading&&getComputedStyle(child).position!=='absolute') as HTMLElement[]
    const width=(canvas?.clientWidth||slot.clientWidth)/Number(slot.dataset.baseColumns||1)-9-siblings.reduce((sum,child)=>sum+child.getBoundingClientRect().width,0)
    const probe=heading.cloneNode(true) as HTMLElement
    Object.assign(probe.style,{position:'fixed',visibility:'hidden',pointerEvents:'none',width:Math.max(1,width)+'px',height:'auto',maxHeight:'none',top:'0',left:'0'})
-   probe.removeAttribute('id');probe.setAttribute('aria-hidden','true');card.append(probe)
+   probe.dataset.headingProbe='true';probe.removeAttribute('id');probe.setAttribute('aria-hidden','true');card.append(probe)
    const headingHeight=probe.getBoundingClientRect().height;probe.remove()
    const eventKey=slot.dataset.headingKey||'',cardHeight=Number(slot.dataset.headingHeight)||slot.clientHeight
+   const firstMarker=Math.min(...markers.map(marker=>marker.offset)),headingStyle=getComputedStyle(heading),titleStyle=getComputedStyle(heading.querySelector('strong')!),lineHeight=parseFloat(titleStyle.lineHeight)||14
+   const padding=parseFloat(headingStyle.paddingTop)+parseFloat(headingStyle.paddingBottom),room=Math.min(cardHeight,firstMarker-12),inline=card.classList.contains('is-inline-time')
+   const time=heading.querySelector('small'),timeHeight=time?parseFloat(getComputedStyle(time).lineHeight)||12:0,gap=parseFloat(headingStyle.rowGap)||0
+   const fitsAbove=room>=lineHeight+padding
+   if(fitsAbove){
+    const showTime=inline||room>=lineHeight+padding+timeHeight+gap
+    card.dataset.reminderTitleFit='true';card.dataset.reminderHideTime=String(!showTime)
+    card.style.setProperty('--clock-reminder-title-lines',String(Math.max(1,Math.floor((room-padding-(inline||!showTime?0:timeHeight+gap))/lineHeight))))
+    if(slot.style.getPropertyValue('--clock-heading-inset')!=='0px')slot.style.setProperty('--clock-heading-inset','0px')
+    continue
+   }
+   delete card.dataset.reminderTitleFit;delete card.dataset.reminderHideTime;card.style.removeProperty('--clock-reminder-title-lines')
    let inset=0
    for(const {id,offset} of markers.sort((a,b)=>a.offset-b.offset))if(inset+headingHeight>offset-12&&inset<offset+12){const next=offset+12;if(next+headingHeight>cardHeight){needed.add(eventKey+'|'+id);continue}inset=next}
    // Shared markers no longer need vertical clearance.
