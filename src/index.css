@@ -3515,3 +3515,20 @@ html:not([data-iphone-app=true]) .app-header .calendar-date-navigation .today-bt
  html:not([data-iphone-app=true]) .app-shell:has(> .main-ai-sheet[open]) > :is(.app-body,.files-tab-panel,.agent-tab-panel) { margin-right:min(420px,45vw); }
  html:not([data-iphone-app=true]) .app-shell:has(.checklist-sheet[open]) > .bottom-workspace-nav { z-index:0; pointer-events:none; }
 }
+
+.desktop-header-action { display:none; }
+@media (min-width:700px) and (any-hover:hover) and (any-pointer:fine) {
+ html:not([data-iphone-app=true]) .app-header { grid-template-columns:minmax(0,1fr) auto; }
+ html:not([data-iphone-app=true]) .app-header .header-left { gap:12px; min-width:0; }
+ html:not([data-iphone-app=true]) .app-header .create-btn.mobile-only { display:flex; flex:0 0 40px; width:40px; height:40px; margin:0; }
+ html:not([data-iphone-app=true]) .app-header .desktop-header-action { display:flex; flex:none; align-items:center; justify-content:center; gap:4px; height:40px; min-width:40px; padding:0 6px; border:0; border-radius:10px; background:transparent; color:var(--muted); cursor:pointer; }
+ html:not([data-iphone-app=true]) .app-header .desktop-header-action span { font-size:12px; }
+ html:not([data-iphone-app=true]) .app-header .desktop-header-action:is(:hover,[aria-current=page]) { background:color-mix(in srgb,var(--text) 6%,transparent); color:var(--text); }
+ html:not([data-iphone-app=true]) .app-header .calendar-navigation { position:static; transform:none; background:transparent; border-radius:0; padding:0; gap:4px; }
+ html:not([data-iphone-app=true]) .app-header .calendar-date-navigation .today-btn { order:-1; background:transparent; border-radius:8px; padding-inline:6px; }
+ html:not([data-iphone-app=true]) .app-header .calendar-date-navigation .icon-btn { background:transparent; }
+ html:not([data-iphone-app=true]) .bottom-workspace-nav { display:none; }
+ html:not([data-iphone-app=true]) .sidebar-calendar-controls .sidebar-create { display:none; }
+ html:not([data-iphone-app=true]) .sidebar-calendar-controls { margin:16px 16px 12px; }
+ html:not([data-iphone-app=true]) .sidebar-calendar-controls .sidebar-view-switch { width:100%; flex:1; }
+}

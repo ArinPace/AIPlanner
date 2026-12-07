@@ -95,14 +95,15 @@ export function Header({
         <button type="button" hidden={tab !== 'calendar'} className="create-btn mobile-only" aria-label="Create event" title="Create event" onClick={onCreate}>
           <PlusIcon />
         </button>
+        <button type="button" className="desktop-header-action" aria-label="To-do" onClick={()=>onTabChange('todo')}><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="m7 12 3 3 7-7"/></svg><span>To-do</span></button>
+        <button type="button" className="desktop-header-action desktop-files" aria-label="Files" title="Files" aria-current={tab==='files'?'page':undefined} onClick={()=>onTabChange('files')}><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></svg></button>
         {tab === 'calendar' && <div className="calendar-navigation calendar-date-navigation">
         <button type="button" className="icon-btn" aria-label="Previous" onClick={() => onNavigate(-1)}><ChevronIcon /></button>
         <button ref={dateButton} type="button" className={"today-btn"+(currentPeriod?" is-current-period":"")} aria-label={'Choose date: '+cursor.toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'})} aria-haspopup="dialog" onClick={openDatePicker}>{periodLabel}</button>
         <button type="button" className="icon-btn" aria-label="Next" onClick={() => onNavigate(1)}><ChevronIcon className="flip" /></button>
         </div>}
+        {!calendarActive&&<div className="calendar-navigation desktop-calendar-return"><button type="button" className="today-btn" aria-label="Back to Calendar" onClick={onCalendar}>Calendar</button></div>}
       </div>
-
-      {!calendarActive&&<div className="calendar-navigation desktop-calendar-return"><button type="button" className="today-btn" aria-label="Back to Calendar" onClick={onCalendar}>Calendar</button></div>}
       <div className={'header-center'+(view==='week'?' is-week':'')} hidden={view === 'day'}>
 
         {tab === 'calendar' && <>

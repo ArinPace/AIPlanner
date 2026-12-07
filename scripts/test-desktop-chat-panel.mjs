@@ -8,6 +8,13 @@ try{
  await page.goto(process.env.PLANNER_TEST_URL||'http://127.0.0.1:5181')
  const chat=page.getByRole('button',{name:'Open Main Chat',exact:true});await chat.waitFor()
  const launcher=await chat.boundingBox();assert(launcher.y<70&&launcher.x>1150,'Desktop chat is in the top right')
+ const controls=['.menu-btn','.create-btn','.desktop-header-action:not(.desktop-files)','.desktop-files','.calendar-date-navigation .today-btn','.calendar-date-navigation [aria-label=Previous]','.calendar-date-navigation [aria-label=Next]']
+ let previous=-1
+ for(const selector of controls){const bounds=await page.locator('.app-header '+selector).boundingBox();assert(bounds&&bounds.x>previous,'Header follows menu, create, To-do, Files, date, previous, next');previous=bounds.x}
+ assert(previous<650,'Navigation is aligned to the left')
+ assert.equal(await page.locator('.sidebar-create').isVisible(),false,'Sidebar no longer duplicates the create button')
+ const switcher=await page.locator('.sidebar-view-switch').boundingBox(),sidebar=await page.locator('.sidebar').boundingBox();assert(switcher.width>=sidebar.width-34,'View selector fills the sidebar control row')
+ await page.getByRole('button',{name:'Files',exact:true}).click();await page.getByRole('button',{name:'Back to Calendar',exact:true}).click()
  await chat.click();const panel=page.getByRole('dialog',{name:'Main Chat',exact:true});await panel.waitFor()
  assert.equal(await panel.evaluate(el=>el.matches(':modal')),false,'Desktop chat is a nonmodal panel')
  const rect=await panel.boundingBox(),calendar=await page.locator('.app-body').boundingBox()
@@ -18,7 +25,7 @@ try{
  assert(await page.locator('.bottom-workspace-nav').evaluate(el=>el.inert),'To-do and More cannot be clicked or focused')
  assert(await page.locator('.app-header').evaluate(el=>el.inert),'Header controls are inactive behind To-do')
  assert(await chat.isDisabled(),'Chat launcher is inactive behind To-do')
- const point=await page.locator('[data-workspace=more]').boundingBox()
+ const point=await page.locator('.desktop-files').boundingBox()
  assert(await page.evaluate(({x,y,width,height})=>document.elementFromPoint(x+width/2,y+height/2)?.classList.contains('desktop-checklist-backdrop'),point),'Backdrop covers the navigation icons')
  await page.keyboard.press('Escape');await page.locator('.checklist-sheet[open]').waitFor({state:'hidden'})
  assert.equal(await page.locator('.bottom-workspace-nav').evaluate(el=>el.inert),false)
