@@ -24,20 +24,34 @@ type Props={
 export function DayTimeline({folderAxis='side',compactHistory=false,day,now,zoom,rows,childrenFor,hidden,available=isFreeTimeRow,renderCard,reminderStyle,onSelect,onSlot,nowRef}:Props){
  const stickyTitles=useStickyCalendarTitles()
  const [expanded,setExpanded]=useState<Set<string>>(()=>new Set())
+ const [splitReminders,setSplitReminders]=useState<Set<string>>(()=>new Set())
  const root=useRef<HTMLDivElement>(null)
  useLayoutEffect(()=>{
   const slots=Array.from(root.current?.querySelectorAll<HTMLElement>('[data-heading-reminders]')||[])
   if(!slots.length)return
   let frame=0
-  const clearHeadings=()=>{frame=0;for(const slot of slots){
+  const clearHeadings=()=>{frame=0;const needed=new Set<string>();for(const slot of slots){
    const heading=slot.querySelector<HTMLElement>('.day-clock-card-main');if(!heading)continue
-   const headingHeight=heading.offsetHeight
-   const offsets=JSON.parse(slot.dataset.headingReminders||'[]') as number[]
+   const markers=JSON.parse(slot.dataset.headingReminders||'[]') as {id:string;offset:number}[]
+   // Measure at the width the event would have without reminder columns, so
+   // narrowing a split card cannot make the split decision oscillate.
+   const card=heading.parentElement!,canvas=slot.closest('.day-clock-events') as HTMLElement|null
+   const siblings=Array.from(card.children).filter(child=>child!==heading) as HTMLElement[]
+   const width=(canvas?.clientWidth||slot.clientWidth)/Number(slot.dataset.baseColumns||1)-9-siblings.reduce((sum,child)=>sum+child.getBoundingClientRect().width,0)
+   const probe=heading.cloneNode(true) as HTMLElement
+   Object.assign(probe.style,{position:'fixed',visibility:'hidden',pointerEvents:'none',width:Math.max(1,width)+'px',height:'auto',maxHeight:'none',top:'0',left:'0'})
+   probe.removeAttribute('id');probe.setAttribute('aria-hidden','true');card.append(probe)
+   const headingHeight=probe.getBoundingClientRect().height;probe.remove()
    let inset=0
-   for(const offset of offsets.sort((a,b)=>a-b))if(inset+headingHeight>offset-12&&inset<offset+12){const next=offset+12;if(next+headingHeight>slot.clientHeight)break;inset=next}
+   for(const {id,offset} of markers.sort((a,b)=>a.offset-b.offset))if(inset+headingHeight>offset-12&&inset<offset+12){const next=offset+12;if(next+headingHeight>slot.clientHeight){needed.add(id);continue}inset=next}
+   // Shared markers no longer need vertical clearance.
+   inset=0
+   for(const {id,offset} of markers)if(!splitReminders.has(id)&&inset+headingHeight>offset-12&&inset<offset+12){const next=offset+12;if(next+headingHeight<=slot.clientHeight)inset=next}
    const value=Math.max(0,Math.min(slot.clientHeight-1,inset))+'px'
    if(slot.style.getPropertyValue('--clock-heading-inset')!==value)slot.style.setProperty('--clock-heading-inset',value)
-  }}
+  }
+  setSplitReminders(current=>current.size===needed.size&&[...needed].every(id=>current.has(id))?current:needed)
+  }
   clearHeadings()
   const observer=new ResizeObserver(()=>{if(!frame)frame=requestAnimationFrame(clearHeadings)})
   for(const slot of slots){observer.observe(slot);const heading=slot.querySelector('.day-clock-card-main');if(heading)observer.observe(heading)}
@@ -73,18 +87,17 @@ export function DayTimeline({folderAxis='side',compactHistory=false,day,now,zoom
   // Available labels never paint beneath occupied intervals. Completed work
   // lives in its own collapsible history, retaining its restore controls.
   const free=timed.filter(row=>available(row.item)&&!busy.some(other=>row.top<other.bottom&&row.bottom>other.top))
-  // Give reminders overlapping a folder their own column at every zoom level.
-  // A pixel-height cutoff can miss folders whose headings are still covered.
-  const sharedReminders=reminders.filter(reminder=>busy.some(row=>row.item.event.eventKind==='folder'&&reminder.top<row.bottom&&reminder.bottom>row.top))
+  const baseColumns=new Map(layoutTimeCards(busy).map(row=>[folderOccurrenceKey(row.item),row.cols]))
+  const sharedReminders=reminders.filter(reminder=>splitReminders.has(reminder.item.event.id))
   const sharedIds=new Set(sharedReminders.map(row=>row.item.event.id))
   const combined=layoutTimeCards([...busy,...sharedReminders.map(row=>({...row,bounds:timelineBounds(row.item,day)}))])
   const placed=[...free.map(row=>({...row,col:0,cols:1})),...combined.filter(row=>!row.item.event.reminder)]
   const placedReminders=[...layoutTimeCards(reminders.filter(row=>!sharedIds.has(row.item.event.id))),...combined.filter(row=>row.item.event.reminder).map(row=>({...row,markerTop:(timelineBounds(row.item,day).start-origin)*pixelsPerMinute}))]
   return <div className="day-clock-canvas">{placed.map(({item,top,bottom,col,cols,bounds})=>{
-   const folder=item.event.eventKind==='folder',key=folderOccurrenceKey(item),open=folder&&expanded.has(key),inset=Math.min(Math.max(0,bottom-top-1),Math.max(0,...shown.filter(reminder=>reminder.event.reminder&&!sharedIds.has(reminder.event.id)).map(reminder=>(timelineBounds(reminder,day).start-bounds.start)*pixelsPerMinute).filter(offset=>offset>=-12&&offset<=32).map(offset=>offset+12))),height=Math.max(1,bottom-top)
-   const reminderOffsets=shown.filter(reminder=>reminder.event.reminder&&!sharedIds.has(reminder.event.id)).map(reminder=>(timelineBounds(reminder,day).start-bounds.start)*pixelsPerMinute).filter(offset=>offset>=-12&&offset<=height+12)
+   const folder=item.event.eventKind==='folder',key=folderOccurrenceKey(item),open=folder&&expanded.has(key),height=Math.max(1,bottom-top)
+   const reminderOffsets=shown.filter(reminder=>reminder.event.reminder).map(reminder=>({id:reminder.event.id,offset:(timelineBounds(reminder,day).start-bounds.start)*pixelsPerMinute})).filter(marker=>marker.offset>=-12&&marker.offset<=height+12)
    return <div key={key} data-timeline-event={item.event.id} data-minute-start={bounds.start} data-minute-end={bounds.end} className={'day-clock-item'+(available(item)?' is-available':'')+(folder?' is-folder':'')+(open?' is-open':'')+(folder&&open&&folderAxis==='below'?' is-below-folder':'')} style={{top,height,zIndex:open?7:available(item)?0:1,left:`calc(${col/cols*100}% + 3px)`,width:`calc(${100/cols}% - 6px)`}}>
-    <div className="day-clock-card-slot" data-heading-reminders={reminderOffsets.length?JSON.stringify(reminderOffsets):undefined} style={{'--clock-heading-inset':inset+'px'} as CSSProperties}>{renderCard(item,{folder,open,toggle:folder?()=>toggle(key):undefined,height:Math.max(1,(folder&&open&&folderAxis==='below'?(height-4)/2:height)-inset)})}</div>
+    <div className="day-clock-card-slot" data-base-columns={baseColumns.get(key)||1} data-heading-reminders={reminderOffsets.length?JSON.stringify(reminderOffsets):undefined} style={{'--clock-heading-inset':'0px'} as CSSProperties}>{renderCard(item,{folder,open,toggle:folder?()=>toggle(key):undefined,height:Math.max(1,(folder&&open&&folderAxis==='below'?(height-4)/2:height))})}</div>
     {open&&<div className="day-clock-folder-contents" data-ignore-week-swipe role="region" aria-label={item.event.title+' contents'} tabIndex={0}>{childCards(childrenFor(item),Math.min(64,Math.max(1,(folderAxis==='below'?(height-4)/2:height)-10)))}</div>}
    </div>
   })}{placedReminders.map(({item,markerTop,col,cols})=>line(item,markerTop,col,cols))}</div>
