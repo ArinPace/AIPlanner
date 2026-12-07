@@ -30,5 +30,12 @@ try{
  await dialog.waitFor();assert.equal(await dialog.getByLabel('Start time',{exact:true}).inputValue(),'09:00');assert.equal(await dialog.getByLabel('End time',{exact:true}).inputValue(),'12:30')
  await dialog.getByRole('button',{name:'Close',exact:true}).click()
  }
+ const labels=await page.evaluate(async()=>{
+ const {default:React}=await import('/node_modules/.vite/deps/react.js'),ReactDOM=await import('/node_modules/.vite/deps/react-dom_client.js'),{FreeTimeBlock}=await import('/src/components/FreeTimeBlock.tsx')
+ const host=document.createElement('div');document.body.append(host);const root=(ReactDOM.createRoot||ReactDOM.default.createRoot)(host),start=new Date()
+ root.render(React.createElement('div',null,[29,30,210].map(minutes=>React.createElement(FreeTimeBlock,{key:minutes,item:{start,end:new Date(+start+minutes*60000)},onClick:()=>{}}))))
+ await new Promise(resolve=>setTimeout(resolve,50));const values=[...host.querySelectorAll('.free-time-block')].map(el=>el.querySelector('.free-gap-duration')?.textContent||'');root.unmount();host.remove();return values
+ })
+ assert.deepEqual(labels,['','30m','3h30m'],'Only gaps of at least 30 minutes show a number')
  console.log('PASS: free-time tag hidden, centered duration, hover outline/plus, click opens event with gap start/end')
 }finally{await browser.close()}

@@ -73,9 +73,9 @@ export function DayTimeline({folderAxis='side',compactHistory=false,day,now,zoom
   // Available labels never paint beneath occupied intervals. Completed work
   // lives in its own collapsible history, retaining its restore controls.
   const free=timed.filter(row=>available(row.item)&&!busy.some(other=>row.top<other.bottom&&row.bottom>other.top))
-  // Short folders cannot move their heading below a reminder. Give the marker
-  // its own column instead of covering the folder's disclosure/title controls.
-  const sharedReminders=reminders.filter(reminder=>busy.some(row=>row.item.event.eventKind==='folder'&&row.bottom-row.top<44&&reminder.top<row.bottom&&reminder.bottom>row.top))
+  // Give reminders overlapping a folder their own column at every zoom level.
+  // A pixel-height cutoff can miss folders whose headings are still covered.
+  const sharedReminders=reminders.filter(reminder=>busy.some(row=>row.item.event.eventKind==='folder'&&reminder.top<row.bottom&&reminder.bottom>row.top))
   const sharedIds=new Set(sharedReminders.map(row=>row.item.event.id))
   const combined=layoutTimeCards([...busy,...sharedReminders.map(row=>({...row,bounds:timelineBounds(row.item,day)}))])
   const placed=[...free.map(row=>({...row,col:0,cols:1})),...combined.filter(row=>!row.item.event.reminder)]
