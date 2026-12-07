@@ -575,7 +575,7 @@ function CalendarApp({ username, onLogout }: { username: string; onLogout: () =>
           hiddenTagIds={hiddenSet}
           hiddenTypes={hiddenTypes}
           onToggleType={toggleEventType}
-          onToggleAllTags={()=>setHiddenTagIds(current=>{const ids=[FREE_TIME_TAG_ID,...tags.map(tag=>tag.id)],all=ids.every(id=>!current.includes(id));return all?[...new Set([...current,...ids])]:current.filter(id=>!ids.includes(id))})}
+          onToggleAllTags={()=>setHiddenTagIds(current=>{const ids=tags.map(tag=>tag.id),all=ids.every(id=>!current.includes(id));return all?[...new Set([...current,...ids])]:current.filter(id=>!ids.includes(id))})}
           onReorderTag={(from,to)=>setTags(current=>{const next=[...current],index=next.findIndex(tag=>tag.id===from),target=next.findIndex(tag=>tag.id===to);if(index<0||target<0)return current;const [tag]=next.splice(index,1);next.splice(target,0,tag);return next})}
           onToggleTag={toggleTag}
           onAddTag={addTag}
@@ -611,7 +611,7 @@ function CalendarApp({ username, onLogout }: { username: string; onLogout: () =>
           ) : view === 'month' ? (
             <MonthView
               onFreeTimeClick={openFreeTime}
-              showFreeTime={!hiddenSet.has(FREE_TIME_TAG_ID)}
+              showFreeTime={true}
               scaleToDuration={calendarDisplay.settings.month}
               cursor={cursor}
               zoom={zoom}
@@ -627,12 +627,12 @@ function CalendarApp({ username, onLogout }: { username: string; onLogout: () =>
               onEventClick={(event,start) => openEdit(event,start)}
             />
           ) : view==='week'?(
-            <WeekCardsView listMode={!calendarDisplay.settings.dayTimeMarkers} onFreeTimeClick={openFreeTime} showFreeTime={!hiddenSet.has(FREE_TIME_TAG_ID)} visibleEventIds={visibleEventIds} cursor={cursor} occurrences={busyOccurrences} tags={tags} zoom={zoom} active={tab==='calendar'} onEventClick={(event,start)=>selectCalendarEvent(event,start)} onDayOpen={date=>{setCursor(date);setView('day')}} onNavigate={direction=>setCursor(current=>addDays(current,direction*7))}/>
+            <WeekCardsView listMode={!calendarDisplay.settings.dayTimeMarkers} onFreeTimeClick={openFreeTime} showFreeTime={true} visibleEventIds={visibleEventIds} cursor={cursor} occurrences={busyOccurrences} tags={tags} zoom={zoom} active={tab==='calendar'} onEventClick={(event,start)=>selectCalendarEvent(event,start)} onDayOpen={date=>{setCursor(date);setView('day')}} onNavigate={direction=>setCursor(current=>addDays(current,direction*7))}/>
           ) : (
             <TimeGridView intensityCalibration={intensityCalibration}
               visibleEventIds={visibleEventIds}
               onFreeTimeClick={openFreeTime}
-              showFreeTime={!hiddenSet.has(FREE_TIME_TAG_ID)}
+              showFreeTime={true}
               onVisibleDateChange={reportVisibleDate}
               agendaRange={view==='day'?range:undefined}
               onAgendaExtend={direction=>setAgendaWindow(current=>{const base=current?.anchor===cursor.toISOString()?current:{start:visibleRange(addDays(cursor,-7),'day').start,end:visibleRange(addDays(cursor,7),'day').end};return {anchor:cursor.toISOString(),start:direction<0?addDays(base.start,-7):base.start,end:direction>0?addDays(base.end,7):base.end}})}

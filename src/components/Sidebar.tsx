@@ -1,4 +1,3 @@
-import {FREE_TIME_TAG_ID} from '../lib/freeTime'
 import {ScreenTimeIcon} from './Icons'
 import {nativeRequest,supportsScreenTime} from '../lib/platform'
 import {replicaContext} from '../lib/localReplica'
@@ -71,7 +70,7 @@ export function Sidebar({
    if(held?.row.hasPointerCapture(held.pointer))held.row.releasePointerCapture(held.pointer)
    pending.current=null;dragRef.current=null;setDrag(null);setTimeout(()=>{suppressClick.current=false},0)
   }
-  const allSelected=[FREE_TIME_TAG_ID,...tags.map(tag=>tag.id)].every(id=>!hiddenTagIds.has(id))
+  const allSelected=tags.map(tag=>tag.id).every(id=>!hiddenTagIds.has(id))
   const [chart, setChart] = useState(false)
   const [adding, setAdding] = useState(false)
   const [draftTagId,setDraftTagId]=useState(()=>crypto.randomUUID())
@@ -163,7 +162,6 @@ export function Sidebar({
 
         {screenTimeError&&<p role="alert" className="form-error">{screenTimeError}</p>}
         <ul ref={listRef} className={'tag-list'+(drag?' is-reordering':'')}>
-          <li><div className="tag-item" style={{'--tag-color':'var(--muted)'} as CSSProperties}><label className="sidebar-check-target" onMouseEnter={()=>setHoveredTag(FREE_TIME_TAG_ID)} onMouseLeave={()=>setHoveredTag(null)}><input aria-label="Show Free time events" type="checkbox" checked={!hiddenTagIds.has(FREE_TIME_TAG_ID)} onChange={()=>onToggleTag(FREE_TIME_TAG_ID)}/></label><span className="tag-edit"><span className="tag-name">Free time</span></span></div>{supportsScreenTime()&&<button type="button" className="icon-btn" aria-label="Screen Time for Free time tag" onClick={()=>openTagScreenTime(FREE_TIME_TAG_ID,'Free time')}><ScreenTimeIcon/></button>}<span className="tag-delete-placeholder" aria-hidden="true"/></li>
           {tags.map((tag) => {
             const visible = !hiddenTagIds.has(tag.id)
             return (

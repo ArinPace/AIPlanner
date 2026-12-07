@@ -1,6 +1,7 @@
+import {FreeTimeContents} from './FreeTimeBlock'
 import {calendarTagTokens} from '../lib/tagHighlight'
 import {durationHeight} from '../lib/calendarDisplay'
-import { freeTimeAppearance, withFreeTime, isActualFreeTime } from '../lib/freeTime'
+import { withFreeTime, isActualFreeTime } from '../lib/freeTime'
 import { eventAppearance } from '../lib/eventAppearance'
 import {PlannerDate as Date} from '../lib/timezone'
 import { urgencyColor } from '../lib/urgencyColor'
@@ -166,17 +167,17 @@ export function MonthView({ onFreeTimeClick, showFreeTime=true, scaleToDuration=
                     {today&&eventIndex===nextEvent&&timeLine}
                     <button
                       type="button"
-                      data-calendar-tags={calendarTagTokens(item)} className={`event-chip ${item.event.reminder?'reminder-event':''}${filtered?' is-filtered':''}`} aria-hidden={filtered?true:undefined} disabled={filtered}
-                      title={item.event.title}
-                      style={{...(item.freeTime?freeTimeAppearance:eventAppearance(color,item.event.reminder)),...(scaleToDuration?{height:durationHeight(item,'month',zoom,startOfDay(day).getTime(),addDays(startOfDay(day),1).getTime())}:{})}}
+                      data-calendar-tags={calendarTagTokens(item)} className={`event-chip ${item.freeTime?'free-time-block':''} ${item.event.reminder?'reminder-event':''}${filtered?' is-filtered':''}`} aria-hidden={filtered?true:undefined} disabled={filtered}
+                      aria-label={item.freeTime?'Create event in free block':undefined} title={item.freeTime?undefined:item.event.title}
+                      style={{...(item.freeTime?{}:eventAppearance(color,item.event.reminder)),...(scaleToDuration?{height:durationHeight(item,'month',zoom,startOfDay(day).getTime(),addDays(startOfDay(day),1).getTime())}:{})}}
                       onClick={(event) => {
                         event.stopPropagation()
                         if(item.freeTime){if(onFreeTimeClick)onFreeTimeClick(item);else onDayClick(item.start)}
                         else onEventClick(item.event, item.start)
                       }}
                     >
-                      {!item.event.allDay && <span className="event-time">{formatTimeCompact(item.start)}</span>}
-                      <span className="event-title">{item.event.urgency!=null && <span className="event-urgency-badge" style={urgencyColor(item.event.urgency)} aria-label={'Urgency '+item.event.urgency}>{item.event.urgency}</span>}{item.event.title || '(No title)'}</span>
+                      {item.freeTime?<FreeTimeContents item={item}/>:<>{!item.event.allDay && <span className="event-time">{formatTimeCompact(item.start)}</span>}
+                      <span className="event-title">{item.event.urgency!=null && <span className="event-urgency-badge" style={urgencyColor(item.event.urgency)} aria-label={'Urgency '+item.event.urgency}>{item.event.urgency}</span>}{item.event.title || '(No title)'}</span></>}
                     </button>
                     </Fragment>
                   )

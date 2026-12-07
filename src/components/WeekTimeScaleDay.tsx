@@ -1,3 +1,4 @@
+import {FreeTimeContents} from './FreeTimeBlock'
 import type {CSSProperties,ReactNode} from 'react'
 import type {Occurrence} from '../types'
 import {addDays,formatHour,formatTimeCompact} from '../lib/dates'
@@ -20,7 +21,7 @@ export function WeekTimeScaleDay({day,items,zoom,showFreeTime,hidden,open,childr
   <div className="week-scale-scroll" data-ignore-week-swipe tabIndex={0} aria-label="Hourly week timeline">
    <div className="week-scale-track" style={{width:1440*pixels,height} as CSSProperties}>
     {Array.from({length:24},(_,hour)=>{const labelLeft=hour*60*pixels+4,covered=reminders.some(item=>{const minute=timelineBounds(item,day).start,x=minute*pixels,left=minute>1260?x-3-reminderWidth:x+3;return left<labelLeft+38&&left+reminderWidth>labelLeft});return <div key={hour} className="week-scale-hour" style={{left:hour*60*pixels}}><span style={{visibility:covered?'hidden':undefined}}>{formatHour(hour)}</span></div>})}
-    {gaps.map(item=>{const bounds=timelineBounds(item,day);return <button key={item.event.id} className={'week-scale-free'+((bounds.end-bounds.start)*pixels<=54?' is-narrow':'')} style={{left:bounds.start*pixels,width:(bounds.end-bounds.start)*pixels,top:header,height:cardHeight}} title={'Free time · '+formatTimeCompact(item.start)+'–'+formatTimeCompact(item.end)} onClick={()=>onSelect(item)}><span>Free time</span></button>})}
+    {gaps.map(item=>{const bounds=timelineBounds(item,day);return <button key={item.event.id} className={'week-scale-free free-time-block'+((bounds.end-bounds.start)*pixels<=54?' is-narrow':'')} style={{left:bounds.start*pixels,width:(bounds.end-bounds.start)*pixels,top:header,height:cardHeight}} title={'Free time · '+formatTimeCompact(item.start)+'–'+formatTimeCompact(item.end)} onClick={()=>onSelect(item)}><FreeTimeContents item={item}/></button>})}
     {placed.filter(row=>!hidden(row.item)).map(({item,top,bottom,col})=><div className={'week-scale-event'+(item.event.eventKind==='folder'&&open(item)?' is-folder-open':'')} data-week-scale-event={item.event.id} key={item.event.id+item.start.toISOString()} style={{left:top*pixels+2,width:Math.max(1,(bottom-top)*pixels-4),top:laneTop(col),height:item.event.eventKind==='folder'&&open(item)?(cardHeight-4)/2:cardHeight}}>
      {renderCard(item)}
      {item.event.eventKind==='folder'&&open(item)&&<div className="week-scale-folder-contents" data-ignore-week-swipe role="region" aria-label={item.event.title+' contents'} tabIndex={0}>{contentRows(item).filter(child=>!hidden(child)).map(child=><div key={child.event.id}>{renderCard(child,true)}</div>)}</div>}

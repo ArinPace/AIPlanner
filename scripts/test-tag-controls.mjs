@@ -14,7 +14,7 @@ try {
  await page.getByRole('button',{name:'Unselect all tags',exact:true}).click()
  assert.equal(await checks.evaluateAll(nodes=>nodes.filter(n=>n.checked).length),0)
  await page.getByRole('button',{name:'Select all tags',exact:true}).click()
- assert.equal(await checks.evaluateAll(nodes=>nodes.filter(n=>n.checked).length),3)
+ assert.equal(await checks.evaluateAll(nodes=>nodes.filter(n=>n.checked).length),2)
  assert.equal(await page.locator('.tag-list .tag-swatch').count(),0)
  assert.equal(await page.getByRole('checkbox',{name:'Show Classes events'}).evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(233, 84, 42)')
  const row=page.locator('[data-sidebar-tag=school]');await row.locator('.tag-edit').hover();assert.equal(await page.locator('[data-calendar-tags=study]').first().evaluate(el=>getComputedStyle(el).filter),'none');await row.locator('.sidebar-check-target').hover();await page.waitForTimeout(180)
