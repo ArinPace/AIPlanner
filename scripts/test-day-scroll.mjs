@@ -12,7 +12,9 @@ try{
  const scroller=page.locator('.time-view-scroll');await scroller.waitFor();assert.equal(await scroller.getAttribute('data-calendar-mode'),'day');assert.equal(await page.locator('.time-view').count(),0,'Hidden duplicate grid is not rendered')
  const initial=await scroller.evaluate(el=>el.scrollTop);await scroller.dispatchEvent('wheel',{deltaX:-150,deltaY:2});await page.waitForTimeout(60);assert.equal(await page.evaluate(()=>window.weeks||0),0);assert(Math.abs(await scroller.evaluate(el=>el.scrollTop)-initial)<1)
  // Simulate momentum arriving while an older-days request is pending.
- await scroller.evaluate(el=>el.scrollTop=300);await scroller.evaluate(el=>el.dispatchEvent(new TouchEvent('touchstart',{touches:[new Touch({identifier:1,target:el,clientX:150,clientY:300})],bubbles:true})));await scroller.evaluate(el=>el.scrollTop=100);await page.waitForFunction(()=>window.extensions===1)
+ await scroller.evaluate(el=>el.scrollTop=300);await scroller.evaluate(el=>el.dispatchEvent(new TouchEvent('touchstart',{touches:[new Touch({identifier:1,target:el,clientX:150,clientY:300})],bubbles:true})));await scroller.evaluate(el=>el.scrollTop=100)
+ for(const y of [110,120,130]){await page.waitForTimeout(70);await scroller.evaluate((el,y)=>el.scrollTop=y,y);assert.equal(await page.evaluate(()=>window.extensions||0),0,'Earlier days must not interrupt active momentum')}
+ await page.waitForFunction(()=>window.extensions===1)
  const first=await page.locator('[data-calendar-day]').first().getAttribute('data-calendar-day')
  await scroller.evaluate(el=>el.scrollTop=160)
  const before=await page.locator('[data-calendar-day="'+first+'"]').evaluate(el=>el.getBoundingClientRect().top)
@@ -27,6 +29,12 @@ try{
  const target=boundary+delta;await scroller.evaluate((el,y)=>el.scrollTop=y,target);await page.waitForTimeout(60)
  assert(Math.abs(await scroller.evaluate(el=>el.scrollTop)-target)<2,'Crossing midnight keeps continuous scroll position without snapping or clamping')
  }
+ // Loading must continue during the same gesture after React adds a day.
+ const countBefore=await page.locator('[data-calendar-day]').count()
+ await scroller.evaluate(el=>el.scrollTop=el.scrollHeight-el.clientHeight-100)
+ await page.waitForFunction(count=>document.querySelectorAll('[data-calendar-day]').length>count,countBefore)
+ await scroller.evaluate(el=>el.scrollTop=el.scrollHeight-el.clientHeight-100)
+ await page.waitForFunction(count=>document.querySelectorAll('[data-calendar-day]').length>count+1,countBefore)
  const clock=page.locator('.day-clock').first();assert.equal(await clock.evaluate(el=>getComputedStyle(el).contentVisibility),'auto','Offscreen clocks skip layout/paint with fixed heights')
  await page.close()
  }
