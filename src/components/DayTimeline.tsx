@@ -73,15 +73,21 @@ export function DayTimeline({folderAxis='side',compactHistory=false,day,now,zoom
   // Available labels never paint beneath occupied intervals. Completed work
   // lives in its own collapsible history, retaining its restore controls.
   const free=timed.filter(row=>available(row.item)&&!busy.some(other=>row.top<other.bottom&&row.bottom>other.top))
-  const placed=[...free.map(row=>({...row,col:0,cols:1})),...layoutTimeCards(busy)]
+  // Short folders cannot move their heading below a reminder. Give the marker
+  // its own column instead of covering the folder's disclosure/title controls.
+  const sharedReminders=reminders.filter(reminder=>busy.some(row=>row.item.event.eventKind==='folder'&&row.bottom-row.top<44&&reminder.top<row.bottom&&reminder.bottom>row.top))
+  const sharedIds=new Set(sharedReminders.map(row=>row.item.event.id))
+  const combined=layoutTimeCards([...busy,...sharedReminders.map(row=>({...row,bounds:timelineBounds(row.item,day)}))])
+  const placed=[...free.map(row=>({...row,col:0,cols:1})),...combined.filter(row=>!row.item.event.reminder)]
+  const placedReminders=[...layoutTimeCards(reminders.filter(row=>!sharedIds.has(row.item.event.id))),...combined.filter(row=>row.item.event.reminder).map(row=>({...row,markerTop:(timelineBounds(row.item,day).start-origin)*pixelsPerMinute}))]
   return <div className="day-clock-canvas">{placed.map(({item,top,bottom,col,cols,bounds})=>{
-   const folder=item.event.eventKind==='folder',key=folderOccurrenceKey(item),open=folder&&expanded.has(key),inset=Math.min(Math.max(0,bottom-top-1),Math.max(0,...shown.filter(reminder=>reminder.event.reminder).map(reminder=>(timelineBounds(reminder,day).start-bounds.start)*pixelsPerMinute).filter(offset=>offset>=-12&&offset<=32).map(offset=>offset+12))),height=Math.max(1,bottom-top)
-   const reminderOffsets=shown.filter(reminder=>reminder.event.reminder).map(reminder=>(timelineBounds(reminder,day).start-bounds.start)*pixelsPerMinute).filter(offset=>offset>=-12&&offset<=height+12)
+   const folder=item.event.eventKind==='folder',key=folderOccurrenceKey(item),open=folder&&expanded.has(key),inset=Math.min(Math.max(0,bottom-top-1),Math.max(0,...shown.filter(reminder=>reminder.event.reminder&&!sharedIds.has(reminder.event.id)).map(reminder=>(timelineBounds(reminder,day).start-bounds.start)*pixelsPerMinute).filter(offset=>offset>=-12&&offset<=32).map(offset=>offset+12))),height=Math.max(1,bottom-top)
+   const reminderOffsets=shown.filter(reminder=>reminder.event.reminder&&!sharedIds.has(reminder.event.id)).map(reminder=>(timelineBounds(reminder,day).start-bounds.start)*pixelsPerMinute).filter(offset=>offset>=-12&&offset<=height+12)
    return <div key={key} data-timeline-event={item.event.id} data-minute-start={bounds.start} data-minute-end={bounds.end} className={'day-clock-item'+(available(item)?' is-available':'')+(folder?' is-folder':'')+(open?' is-open':'')+(folder&&open&&folderAxis==='below'?' is-below-folder':'')} style={{top,height,zIndex:open?7:available(item)?0:1,left:`calc(${col/cols*100}% + 3px)`,width:`calc(${100/cols}% - 6px)`}}>
     <div className="day-clock-card-slot" data-heading-reminders={reminderOffsets.length?JSON.stringify(reminderOffsets):undefined} style={{'--clock-heading-inset':inset+'px'} as CSSProperties}>{renderCard(item,{folder,open,toggle:folder?()=>toggle(key):undefined,height:Math.max(1,(folder&&open&&folderAxis==='below'?(height-4)/2:height)-inset)})}</div>
     {open&&<div className="day-clock-folder-contents" data-ignore-week-swipe role="region" aria-label={item.event.title+' contents'} tabIndex={0}>{childCards(childrenFor(item),Math.min(64,Math.max(1,(folderAxis==='below'?(height-4)/2:height)-10)))}</div>}
    </div>
-  })}{layoutTimeCards(reminders).map(({item,markerTop,col,cols})=>line(item,markerTop,col,cols))}</div>
+  })}{placedReminders.map(({item,markerTop,col,cols})=>line(item,markerTop,col,cols))}</div>
  }
  const nowMinute=now.getHours()*60+now.getMinutes()+now.getSeconds()/60
  const history=completedRows.length>0?<details className="day-clock-history"><summary>Completed ({completedRows.length})</summary>{childCards(completedRows)}</details>:null
