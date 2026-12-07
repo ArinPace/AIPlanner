@@ -21,6 +21,8 @@ try{
  assert(Math.abs(rect.x+rect.width-1280)<1&&rect.y===70&&rect.y+rect.height===900,'Panel docks to the full right edge below the header')
  assert(calendar.x+calendar.width<=rect.x+1,'Calendar resizes beside the panel')
  await page.getByRole('button',{name:'Close Main Chat',exact:true}).click();await panel.waitFor({state:'hidden'})
+ for(const view of ['Month','Year']){await page.getByRole('button',{name:view,exact:true}).click();assert.equal(await page.locator('.header-center').isVisible(),false,'No duplicate period/timezone heading in '+view)}
+ await page.getByRole('button',{name:'Week',exact:true}).click()
  await page.getByRole('button',{name:'To-do',exact:true}).click();await page.locator('.checklist-sheet[open]').waitFor()
  assert(await page.locator('.bottom-workspace-nav').evaluate(el=>el.inert),'To-do and More cannot be clicked or focused')
  assert(await page.locator('.app-header').evaluate(el=>el.inert),'Header controls are inactive behind To-do')

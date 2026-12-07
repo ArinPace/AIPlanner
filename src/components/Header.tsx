@@ -104,7 +104,7 @@ export function Header({
         </div>}
         {!calendarActive&&<div className="calendar-navigation desktop-calendar-return"><button type="button" className="today-btn" aria-label="Back to Calendar" onClick={onCalendar}>Calendar</button></div>}
       </div>
-      <div className={'header-center'+(view==='week'?' is-week':'')} hidden={view === 'day'}>
+      <div className={'header-center'+(view==='week'?' is-week':'')} hidden={true}>
 
         {tab === 'calendar' && <>
 

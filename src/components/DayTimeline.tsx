@@ -42,11 +42,12 @@ export function DayTimeline({folderAxis='side',compactHistory=false,day,now,zoom
    Object.assign(probe.style,{position:'fixed',visibility:'hidden',pointerEvents:'none',width:Math.max(1,width)+'px',height:'auto',maxHeight:'none',top:'0',left:'0'})
    probe.removeAttribute('id');probe.setAttribute('aria-hidden','true');card.append(probe)
    const headingHeight=probe.getBoundingClientRect().height;probe.remove()
+   const eventKey=slot.dataset.headingKey||'',cardHeight=Number(slot.dataset.headingHeight)||slot.clientHeight
    let inset=0
-   for(const {id,offset} of markers.sort((a,b)=>a.offset-b.offset))if(inset+headingHeight>offset-12&&inset<offset+12){const next=offset+12;if(next+headingHeight>slot.clientHeight){needed.add(id);continue}inset=next}
+   for(const {id,offset} of markers.sort((a,b)=>a.offset-b.offset))if(inset+headingHeight>offset-12&&inset<offset+12){const next=offset+12;if(next+headingHeight>cardHeight){needed.add(eventKey+'|'+id);continue}inset=next}
    // Shared markers no longer need vertical clearance.
    inset=0
-   for(const {id,offset} of markers)if(!splitReminders.has(id)&&inset+headingHeight>offset-12&&inset<offset+12){const next=offset+12;if(next+headingHeight<=slot.clientHeight)inset=next}
+   for(const {id,offset} of markers)if(!splitReminders.has(eventKey+'|'+id)&&inset+headingHeight>offset-12&&inset<offset+12){const next=offset+12;if(next+headingHeight<=cardHeight)inset=next}
    const value=Math.max(0,Math.min(slot.clientHeight-1,inset))+'px'
    if(slot.style.getPropertyValue('--clock-heading-inset')!==value)slot.style.setProperty('--clock-heading-inset',value)
   }
@@ -87,17 +88,27 @@ export function DayTimeline({folderAxis='side',compactHistory=false,day,now,zoom
   // Available labels never paint beneath occupied intervals. Completed work
   // lives in its own collapsible history, retaining its restore controls.
   const free=timed.filter(row=>available(row.item)&&!busy.some(other=>row.top<other.bottom&&row.bottom>other.top))
-  const baseColumns=new Map(layoutTimeCards(busy).map(row=>[folderOccurrenceKey(row.item),row.cols]))
-  const sharedReminders=reminders.filter(reminder=>splitReminders.has(reminder.item.event.id))
-  const sharedIds=new Set(sharedReminders.map(row=>row.item.event.id))
-  const combined=layoutTimeCards([...busy,...sharedReminders.map(row=>({...row,bounds:timelineBounds(row.item,day)}))])
-  const placed=[...free.map(row=>({...row,col:0,cols:1})),...combined.filter(row=>!row.item.event.reminder)]
-  const placedReminders=[...layoutTimeCards(reminders.filter(row=>!sharedIds.has(row.item.event.id))),...combined.filter(row=>row.item.event.reminder).map(row=>({...row,markerTop:(timelineBounds(row.item,day).start-origin)*pixelsPerMinute}))]
+  const base=layoutTimeCards(busy)
+  const baseColumns=new Map(base.map(row=>[folderOccurrenceKey(row.item),row.cols]))
+  const markersFor=(row:typeof base[number])=>reminders.filter(marker=>splitReminders.has(folderOccurrenceKey(row.item)+'|'+marker.item.event.id))
+  // Reminder columns belong only to the affected card, not its whole connected
+  // overlap group. A marker near a folder boundary must not narrow its neighbor.
+  const placed=[...free.map(row=>({...row,col:0,cols:1})),...base.map(row=>markersFor(row).length?{...row,col:row.col*2,cols:row.cols*2}:row)]
+  const sharedIds=new Set<string>()
+  const sharedMarkers:ReturnType<typeof layoutTimeCards<typeof reminders[number]>>=[]
+  for(const row of base){
+   const markers=layoutTimeCards(markersFor(row))
+   for(const marker of markers){if(sharedIds.has(marker.item.event.id))continue;sharedIds.add(marker.item.event.id)
+    const width=.5/row.cols/marker.cols,left=(row.col+.5+.5*marker.col/marker.cols)/row.cols
+    sharedMarkers.push({...marker,col:left/width,cols:1/width})
+   }
+  }
+  const placedReminders=[...layoutTimeCards(reminders.filter(row=>!sharedIds.has(row.item.event.id))),...sharedMarkers]
   return <div className="day-clock-canvas">{placed.map(({item,top,bottom,col,cols,bounds})=>{
    const folder=item.event.eventKind==='folder',key=folderOccurrenceKey(item),open=folder&&expanded.has(key),height=Math.max(1,bottom-top)
    const reminderOffsets=shown.filter(reminder=>reminder.event.reminder).map(reminder=>({id:reminder.event.id,offset:(timelineBounds(reminder,day).start-bounds.start)*pixelsPerMinute})).filter(marker=>marker.offset>=-12&&marker.offset<=height+12)
    return <div key={key} data-timeline-event={item.event.id} data-minute-start={bounds.start} data-minute-end={bounds.end} className={'day-clock-item'+(available(item)?' is-available':'')+(folder?' is-folder':'')+(open?' is-open':'')+(folder&&open&&folderAxis==='below'?' is-below-folder':'')} style={{top,height,zIndex:open?7:available(item)?0:1,left:`calc(${col/cols*100}% + 3px)`,width:`calc(${100/cols}% - 6px)`}}>
-    <div className="day-clock-card-slot" data-base-columns={baseColumns.get(key)||1} data-heading-reminders={reminderOffsets.length?JSON.stringify(reminderOffsets):undefined} style={{'--clock-heading-inset':'0px'} as CSSProperties}>{renderCard(item,{folder,open,toggle:folder?()=>toggle(key):undefined,height:Math.max(1,(folder&&open&&folderAxis==='below'?(height-4)/2:height))})}</div>
+    <div className="day-clock-card-slot" data-heading-key={key} data-heading-height={height} data-base-columns={baseColumns.get(key)||1} data-heading-reminders={reminderOffsets.length?JSON.stringify(reminderOffsets):undefined} style={{'--clock-heading-inset':'0px'} as CSSProperties}>{renderCard(item,{folder,open,toggle:folder?()=>toggle(key):undefined,height})}</div>
     {open&&<div className="day-clock-folder-contents" data-ignore-week-swipe role="region" aria-label={item.event.title+' contents'} tabIndex={0}>{childCards(childrenFor(item),Math.min(64,Math.max(1,(folderAxis==='below'?(height-4)/2:height)-10)))}</div>}
    </div>
   })}{placedReminders.map(({item,markerTop,col,cols})=>line(item,markerTop,col,cols))}</div>
