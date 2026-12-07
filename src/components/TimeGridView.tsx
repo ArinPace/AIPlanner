@@ -1,3 +1,4 @@
+import {CompactEventTime} from './CompactEventTime'
 import {FreeTimeBlock} from './FreeTimeBlock'
 import {calendarTagTokens} from '../lib/tagHighlight'
 import {DayTimeline,type TimelineCardOptions} from './DayTimeline'
@@ -261,7 +262,7 @@ export function TimeGridView({ intensityCalibration,visibleEventIds, onFreeTimeC
     return <div data-calendar-tags={calendarTagTokens(item)} className={'day-clock-card'+(completed(item)||isFreeTimeRow(item)?' is-free-slot':'')+completionClass(item)+(height<30?' is-short':'')+(height<44?' is-inline-time':'')} style={{...appearance(item),'--clock-small-font':Math.max(1,Math.min(10,height-2))+'px','--clock-small-line':Math.max(1,Math.min(12,height))+'px','--clock-title-lines':Math.max(1,Math.floor((height-(height>=44?26:height<30?0:10))/(height<30?12:14))) } as CSSProperties}>
       {folder&&<button type="button" className="day-clock-disclosure" aria-label={(open?'Collapse folder ':'Expand folder ')+item.event.title} aria-expanded={open} onClick={toggle}><FolderChevron open={open}/></button>}
       <button type="button" className="day-clock-card-main" title={item.event.title+' · '+formatTimeCompact(item.start)+'–'+formatTimeCompact(item.end)} onClick={()=>folder?toggle?.():selectEvent(item)}>
-        <strong title={item.event.title}>{item.event.urgency!=null&&<span className="event-urgency-badge" style={urgencyColor(item.event.urgency)}>{item.event.urgency}</span>}{titleContent(item)}</strong><small>{item.event.allDay?'All day':<>{formatTimeCompact(item.start)}–{formatTimeCompact(item.end)}</>}</small>
+        <strong title={item.event.title}>{item.event.urgency!=null&&<span className="event-urgency-badge" style={urgencyColor(item.event.urgency)}>{item.event.urgency}</span>}{titleContent(item)}</strong>{item.event.allDay?<small>All day</small>:<CompactEventTime start={item.start} end={item.end} title={item.event.title}/>}
       </button>
       {folder&&height>=24?<button type="button" className="day-clock-edit" aria-label={'Edit folder '+item.event.title} onClick={()=>onEventClick(item.event,item.start)}><EditIcon size={16}/></button>:!item.freeTime&&!item.event.reminder&&height>=36?doneButton(item):null}
     </div>
