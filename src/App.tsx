@@ -172,7 +172,7 @@ function CalendarApp({ username, onLogout }: { username: string; onLogout: () =>
   const [mainChatOpen,setMainChatOpen]=useState(false)
   const [hideAgent,setHideAgent]=useState(false)
   useEffect(()=>{let live=true;void subscriptionChatRequest<{agentHidden:boolean}>(undefined,{action:'schedule_read'}).then(value=>{if(live&&value)setHideAgent(value.agentHidden===true)}).catch(()=>{});return()=>{live=false}},[username])
-  useVmActivity(username,!hideAgent&&!mainChatOpen&&tab!=='chat')
+  useVmActivity(username,!hideAgent)
   const [todoRequest,setTodoRequest]=useState(0)
   const [filesUnsaved, setFilesUnsaved] = useState(false)
   const fileDirty=useRef({files:false,todo:false,work:false})

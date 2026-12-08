@@ -15,7 +15,7 @@ export async function queuePersonalVm(username: string) {
 }
 export async function touchVmActivity(username: string) {
   if(await vmHidden(username))return null
-  const wakeUntil = new Date(Date.now() + 30 * 60000).toISOString()
+  const wakeUntil = new Date(Date.now() + 10 * 60000).toISOString()
   checked(await db().from('planner_vm_provisioning').upsert({ username, wake_until: wakeUntil }, { onConflict: 'username' }))
   return wakeUntil
 }

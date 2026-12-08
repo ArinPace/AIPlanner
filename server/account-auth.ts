@@ -5,7 +5,7 @@ import {ApiError,body,db,json,sessionToken} from './cloud.js'
 import {hashPassword,verifyPassword,normalizeUsername,createToken,tokenHash} from './auth.js'
 import {sealVmCredential,openVmCredential} from './vm-vault.js'
 import {DEFAULT_CALENDAR,EMPTY_FILES} from './defaults.js'
-import {queuePersonalVm,touchVmActivity} from './vm-host.js'
+import {queuePersonalVm} from './vm-host.js'
 const ORIGIN=process.env.APP_ORIGIN||'https://aiplanner-ten.vercel.app'
 const CALLBACK='/api/agent/oauth/callback/google'
 const STATE_COOKIE='planner-account-oauth',TICKET_COOKIE='planner-account-ticket'
@@ -34,7 +34,7 @@ export async function verifyGoogleIdentity(token:string,nonce:string,key:JWTVeri
 }
 async function pending(request:Request){const token=cookie(request,TICKET_COOKIE);if(!/^[0-9a-f]{64}$/.test(token))throw new ApiError(401,'Google sign-in expired. Please start again.');const ticket=check(await db().from('planner_login_tickets').select('token_hash,google_sub,email').eq('token_hash',tokenHash(token)).gt('expires_at',new Date().toISOString()).maybeSingle());if(!ticket)throw new ApiError(401,'Google sign-in expired. Please start again.');return ticket}
 async function consume(ticket:{token_hash:string}){const claimed=check(await db().from('planner_login_tickets').delete().eq('token_hash',ticket.token_hash).gt('expires_at',new Date().toISOString()).select('token_hash').maybeSingle());if(!claimed)throw new ApiError(409,'This sign-in was already completed. Please start again.')}
-async function signedIn(username:string){await touchVmActivity(username).catch(()=>console.error('VM wake will retry after sign-in.'));return setCookie(json({username,token:await sessionToken(username)}),TICKET_COOKIE,'',0)}
+async function signedIn(username:string){return setCookie(json({username,token:await sessionToken(username)}),TICKET_COOKIE,'',0)}
 async function complete(request:Request,action:string){
  sameOrigin(request);const ticket=await pending(request)
  const linked=check(await db().from('planner_google_logins').select('username').eq('google_sub',ticket.google_sub).maybeSingle())

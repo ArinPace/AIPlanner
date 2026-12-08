@@ -288,7 +288,7 @@ export async function handleVmRequest(request: Request, path: string, username: 
   }
   if(path==='/api/agent/vm/google/source') {if(!uuid(input.id)||typeof input.enabled!=='boolean')throw new ApiError(400,'Choose a Google account and read setting.');await setGoogleReadEnabled(username,input.id,input.enabled);return json({ok:true})}
   if(path==='/api/agent/vm/google/select') {if(!uuid(input.id))throw new ApiError(400,'Choose a Google account.');await selectGoogleAccount(username,input.id);return json({ok:true})}
-  if (path === '/api/agent/vm/activity') return json({ wakeUntil: await touchVmActivity(username) })
+  if (path === '/api/agent/vm/activity') return json({ wakeUntil: input.scope==='site' ? await touchVmActivity(username) : null })
   if (path === '/api/agent/vm/provider') {
     if (!['chatgpt', 'claude_code'].includes(String(input.provider))) throw new ApiError(400, 'Choose a connected AI.')
     if (input.provider === 'chatgpt' && !personalChatGptAllowed(username)) throw new ApiError(403, 'Personal ChatGPT is not available for this account.')

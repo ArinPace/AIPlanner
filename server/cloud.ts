@@ -17,7 +17,7 @@ import {calendarHistory,restoreCalendarEvent} from './calendar-history.js'
 import {fixedSyncStatus,requestFixedSync} from './google-fixed-sync.js'
 import {normalizeEventFolders,validateEventFolders} from '../src/lib/eventFolders.js'
 import {z} from 'zod'
-import { handleVmPool, registerVmHost, touchVmActivity } from './vm-host.js'
+import { handleVmPool, registerVmHost } from './vm-host.js'
 import { handleFilesBin, preserveRemovedFiles } from './files-bin.js'
 
 const BUCKET = 'planner-pdfs'
@@ -141,7 +141,6 @@ export async function handleCloudRequest(request: Request): Promise<Response> {
       }
       const account=await passwordAccount(identifier,password)
       if(!account)throw new ApiError(401,'Wrong email/username or password.')
-      await touchVmActivity(account.username).catch(()=>console.error('VM wake request will retry from the signed-in app.'))
       return json({username:account.username,token:await sessionToken(account.username)})
     }
 
