@@ -3550,3 +3550,12 @@ html:not([data-iphone-app=true]) .app-header .calendar-date-navigation .today-bt
 .day-clock-item.is-folder > .day-clock-card-slot > .day-clock-card > .day-clock-card-main { padding-left:22px; }
 
 .event-chip > [data-reminder-time] { min-width:0; max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+
+.flow-recovery .flow-loading-art img { animation:none; filter:contrast(1.12); }
+:root[data-theme="light"] .flow-recovery .flow-loading-art img { filter:contrast(1.12) invert(1); }
+.flow-recovery-button { border:1px solid #ffffff40; border-radius:999px; padding:13px 25px; background:#ffffff16; color:#eee; font:inherit; font-weight:600; cursor:pointer; }
+.flow-recovery-button:hover { background:#ffffff28; }
+.flow-recovery-button:focus-visible { outline:2px solid #3975ee; outline-offset:4px; }
+:root[data-theme="light"] .flow-recovery-button { color:#333; border-color:#0002; background:#00000006; }
+:root[data-theme="light"] .flow-recovery-button:hover { background:#0000000d; }
+.flow-recovery p { max-width:80vw; font-size:12px; }
