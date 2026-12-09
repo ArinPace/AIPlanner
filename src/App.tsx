@@ -1,3 +1,4 @@
+import {useLatestCallback} from './lib/useLatestCallback'
 import {isIPhoneApp} from './lib/platform'
 import {mergeCalendarCompletion} from './lib/mergeCalendarCompletion'
 import {FlowLoading} from './components/FlowLoading'
@@ -418,16 +419,12 @@ function CalendarApp({ username, onLogout }: { username: string; onLogout: () =>
   const calendarHiddenSet = useDeferredValue(hiddenSet)
   const visibleEvents = useMemo(() => events.filter(event => (!calendarHiddenSet.has(FREE_TIME_TAG_ID)||event.title.trim().toLowerCase()!=='free time')&&isEventVisible(event, calendarHiddenSet)&&!hiddenTypes.includes(eventType(event,tags))), [events, calendarHiddenSet,hiddenTypes,tags])
   const visibleEventIds=useMemo(()=>new Set(visibleEvents.map(event=>event.id)),[visibleEvents])
-  const range = useMemo(() => view==='day'&&agendaWindow?.anchor===cursor.toISOString()?{start:agendaWindow.start,end:agendaWindow.end}:view==='day'?{start:visibleRange(addDays(cursor,-7),'day').start,end:visibleRange(addDays(cursor,7),'day').end}:view==='week'?{start:visibleRange(cursor,'day').start,end:visibleRange(addDays(cursor,6),'day').end}:visibleRange(cursor, view), [cursor, view,agendaWindow])
-  const occurrences = useMemo(() => {
-    if (view === 'month' || view === 'year') return []
-    return expandEvents(events, range.start, range.end).filter(({event})=>visibleEventIds.has(event.id))
-  }, [events,visibleEventIds, view, range.end, range.start])
-
+  const range = useMemo(() => view==='day'&&agendaWindow?.anchor===cursor.toISOString()?{start:agendaWindow.start,end:agendaWindow.end}:view==='day'?{start:visibleRange(addDays(cursor,-21),'day').start,end:visibleRange(addDays(cursor,21),'day').end}:view==='week'?{start:visibleRange(cursor,'day').start,end:visibleRange(addDays(cursor,6),'day').end}:visibleRange(cursor, view), [cursor, view,agendaWindow])
   const busyOccurrences = useMemo(() => {
     if (view === 'month' || view === 'year') return []
     return expandEvents(events, range.start, range.end)
   }, [events, view, range.end, range.start])
+  const occurrences=useMemo(()=>busyOccurrences.filter(({event})=>visibleEventIds.has(event.id)),[busyOccurrences,visibleEventIds])
 
   function navigate(direction: -1 | 1) {
     const current=view==='day'||view==='year'?visibleDate:cursor
@@ -509,6 +506,12 @@ function CalendarApp({ username, onLogout }: { username: string; onLogout: () =>
   function toggleTag(id: string) {
     setHiddenTagIds((current) => (current.includes(id) ? current.filter((tagId) => tagId !== id) : [...current, id]))
   }
+
+  const gridFreeTime=useLatestCallback(openFreeTime)
+  const gridEventClick=useLatestCallback(selectCalendarEvent)
+  const gridEventDone=useLatestCallback(markCalendarDone)
+  const gridSlotClick=useLatestCallback((date:Date,allDay?:boolean)=>openCreate(date,{timed:!allDay,allDay}))
+  const gridExtend=useCallback((direction:-1|1)=>setAgendaWindow(current=>{const base=current?.anchor===cursor.toISOString()?current:{start:visibleRange(addDays(cursor,-21),'day').start,end:visibleRange(addDays(cursor,21),'day').end};return {anchor:cursor.toISOString(),start:direction<0?addDays(base.start,-14):base.start,end:direction>0?addDays(base.end,14):base.end}}),[cursor])
 
   if (!loaded) {
     return (
@@ -631,16 +634,16 @@ function CalendarApp({ username, onLogout }: { username: string; onLogout: () =>
           ) : (
             <TimeGridView intensityCalibration={intensityCalibration}
               visibleEventIds={visibleEventIds}
-              onFreeTimeClick={openFreeTime}
+              onFreeTimeClick={gridFreeTime}
               showFreeTime={true}
               onVisibleDateChange={reportVisibleDate}
               agendaRange={view==='day'?range:undefined}
-              onAgendaExtend={direction=>setAgendaWindow(current=>{const base=current?.anchor===cursor.toISOString()?current:{start:visibleRange(addDays(cursor,-7),'day').start,end:visibleRange(addDays(cursor,7),'day').end};return {anchor:cursor.toISOString(),start:direction<0?addDays(base.start,-7):base.start,end:direction>0?addDays(base.end,7):base.end}})}
+              onAgendaExtend={gridExtend}
               onMultiDayDate={setCursor}
               weekLayout="list"
               showTimeMarkers={calendarDisplay.settings.dayTimeMarkers}
               scaleToDuration={calendarDisplay.settings.week}
-              onEventDone={markCalendarDone}
+              onEventDone={gridEventDone}
               active={tab==='calendar'}
               cursor={cursor}
               view={view}
@@ -648,8 +651,8 @@ function CalendarApp({ username, onLogout }: { username: string; onLogout: () =>
               occurrences={occurrences}
               busyOccurrences={busyOccurrences}
               tags={tags}
-              onSlotClick={(date, allDay) => openCreate(date, { timed: !allDay, allDay })}
-              onEventClick={(event,start) => selectCalendarEvent(event,start)}
+              onSlotClick={gridSlotClick}
+              onEventClick={gridEventClick}
             />
           )}
         </main>

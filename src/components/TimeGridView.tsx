@@ -1,3 +1,4 @@
+import {BufferedDay} from './BufferedDay'
 import {DayScrollAnchor} from './DayScrollAnchor'
 import {CompactEventTime} from './CompactEventTime'
 import {FreeTimeBlock} from './FreeTimeBlock'
@@ -19,7 +20,7 @@ import { freeTimeAppearance, withFreeTime, isFreeTimeRow, type ScheduleRow } fro
 import { eventAppearance } from '../lib/eventAppearance'
 import { PlannerDate as Date } from '../lib/timezone.js'
 import { urgencyColor } from '../lib/urgencyColor'
-import { Fragment,useEffect,useLayoutEffect, useRef,useState,useMemo,type ReactNode,type CSSProperties } from 'react'
+import { memo,Fragment,useEffect,useLayoutEffect, useRef,useState,useMemo,type ReactNode,type CSSProperties } from 'react'
 import {occurrenceFolderGroups,folderExpanded,folderOccurrenceKey} from '../lib/eventFolders'
 import type { CalendarEvent, CalendarView, Occurrence, Tag } from '../types'
 import { eventColor } from '../lib/colors'
@@ -75,7 +76,7 @@ function clipToDay(item: Occurrence, day: Date): { start: Date; end: Date } | nu
   }
 }
 
-export function TimeGridView({ intensityCalibration,visibleEventIds, onFreeTimeClick, showFreeTime=true, onVisibleDateChange, agendaRange, onAgendaExtend, onMultiDayDate, onWeekNavigate, weekLayout = 'list', showTimeMarkers=false, scaleToDuration=false, active=true,cursor, view, zoom, occurrences, busyOccurrences, tags, onSlotClick, onEventClick, onEventDone }: TimeGridViewProps) {
+function TimeGridViewImplementation({ intensityCalibration,visibleEventIds, onFreeTimeClick, showFreeTime=true, onVisibleDateChange, agendaRange, onAgendaExtend, onMultiDayDate, onWeekNavigate, weekLayout = 'list', showTimeMarkers=false, scaleToDuration=false, active=true,cursor, view, zoom, occurrences, busyOccurrences, tags, onSlotClick, onEventClick, onEventDone }: TimeGridViewProps) {
   const multiDayCount=useMultiDayCount()
   const showItemCounts=useFolderItemCounts()
   const rowControls=useCalendarRowControls()
@@ -280,7 +281,7 @@ export function TimeGridView({ intensityCalibration,visibleEventIds, onFreeTimeC
               <button type="button" className="text-btn" aria-label={'Add event on ' + day.toDateString()} onClick={() => onSlotClick(startOfDay(day), true)}>+</button>
             </div>
             {items.length === 0 && <p className="mobile-week-empty">No events</p>}
-            {showTimeMarkers?<DayTimeline day={day} now={now} zoom={zoom} rows={items} hidden={hiddenRow} available={item=>completed(item)||isFreeTimeRow(item)} childrenFor={item=>folderChildren(item,day)} renderCard={clockCard} reminderStyle={appearance} onSelect={selectEvent} onSlot={minute=>onSlotClick(new Date(day.getFullYear(),day.getMonth(),day.getDate(),Math.floor(minute/60),minute%60))} nowRef={mobileNowRef}/>:agendaRows(items,day,isToday(day))}
+            {showTimeMarkers?<BufferedDay height={24*96*zoom+40+items.filter(item=>item.event.allDay&&!item.event.reminder&&!hiddenRow(item)).length*48} initiallyVisible={Math.abs(day.getTime()-cursor.getTime())<3*86400000}>{()=> <DayTimeline day={day} now={now} zoom={zoom} rows={items} hidden={hiddenRow} available={item=>completed(item)||isFreeTimeRow(item)} childrenFor={item=>folderChildren(item,day)} renderCard={clockCard} reminderStyle={appearance} onSelect={selectEvent} onSlot={minute=>onSlotClick(new Date(day.getFullYear(),day.getMonth(),day.getDate(),Math.floor(minute/60),minute%60))} nowRef={mobileNowRef}/>}</BufferedDay>:agendaRows(items,day,isToday(day))}
           </section>
         })}
       </DayScrollAnchor>}
@@ -407,3 +408,5 @@ export function TimeGridView({ intensityCalibration,visibleEventIds, onFreeTimeC
     </div>}</div>
   )
 }
+
+export const TimeGridView=memo(TimeGridViewImplementation)

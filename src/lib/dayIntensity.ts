@@ -6,6 +6,7 @@ export function calendarIntensity(items:Occurrence[],tags:Tag[],start:number,end
  const config={...DEFAULT_INTENSITY_CALIBRATION,...calibration}
  const minutes=Math.round((end-start)/60000), load=new Float64Array(minutes),sleep=new Uint8Array(minutes),ignored=new Uint8Array(minutes)
  for(const item of items){
+  if(item.end.getTime()<=start||item.start.getTime()>=end)continue
   const e=item.event
   if(e.eventKind==='folder'||e.allDay||e.reminder)continue
   const names=tags.filter(t=>e.tagIds?.includes(t.id)).map(t=>t.name).join(' ')

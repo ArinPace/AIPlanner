@@ -3559,3 +3559,6 @@ html:not([data-iphone-app=true]) .app-header .calendar-date-navigation .today-bt
 :root[data-theme="light"] .flow-recovery-button { color:#333; border-color:#0002; background:#00000006; }
 :root[data-theme="light"] .flow-recovery-button:hover { background:#0000000d; }
 .flow-recovery p { max-width:80vw; font-size:12px; }
+
+/* Include clock margins in the offscreen placeholder's measured height. */
+.buffered-day { display:flow-root; }
