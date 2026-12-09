@@ -3443,7 +3443,8 @@ html, body { touch-action: pan-x pan-y; }
 .tag-select-all.icon-btn { width:24px; height:28px; padding:2px; }
 .tag-list .tag-delete { opacity:1; }
 .tag-list .tag-item input[type=checkbox] { border-color:var(--tag-color,var(--muted)); }
-.tag-list .tag-item input[type=checkbox]:checked { background:var(--tag-color,var(--blue)); border-color:var(--tag-color,var(--blue)); }
+.tag-list .tag-item input[type=checkbox]:checked { background:var(--tag-fill,var(--tag-color,var(--blue))); border-color:var(--tag-color,var(--blue)); }
+.tag-list .tag-item input[type=checkbox]:checked::after { border-color:var(--tag-ink,white); }
 .tag-list > li:first-child { padding-left:16px; }
 .tag-item .sidebar-check-target { width:38px; flex-basis:38px; }
 @media(prefers-reduced-motion:no-preference) { [data-calendar-tags] { transition:filter 140ms ease; } }
@@ -3593,3 +3594,7 @@ html:not([data-iphone-app=true]) .app-header .calendar-date-navigation .today-bt
 
 .tag-color-palette .color-row { display:grid; grid-template-columns:repeat(9,minmax(0,1fr)); gap:5px; }
 .tag-color-palette .color-dot { width:100%; max-width:18px; height:auto; aspect-ratio:1; }
+
+/* Give tag hover and drag bubbles room around the visibility checkmark. */
+.tag-list > li { margin-inline:-8px; padding-inline:8px; }
+.tag-list > li:first-child { padding-left:8px; }

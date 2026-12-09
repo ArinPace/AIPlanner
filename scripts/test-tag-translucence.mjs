@@ -25,6 +25,11 @@ try{
  for(const theme of ['light','dark']){
   await page.locator('html').evaluate((e,t)=>e.dataset.theme=t,theme)
   assert.notEqual(await card('solid').first().evaluate(e=>getComputedStyle(e).backgroundColor),await card('soft').first().evaluate(e=>getComputedStyle(e).backgroundColor),'Tags control fill independently in '+theme)
+  for(const id of ['solid','soft']){
+   const check=page.getByRole('checkbox',{name:'Show '+(id==='solid'?'Solid':'Soft')+' events',exact:true})
+   assert.equal(await check.evaluate(e=>getComputedStyle(e).backgroundColor),await card(id).first().evaluate(e=>getComputedStyle(e).backgroundColor),'Tag checkmark mirrors its events')
+  }
+
  }
  await page.getByRole('button',{name:'Edit Solid tag',exact:true}).click()
  const toggle=page.getByRole('checkbox',{name:'Translucent events',exact:true})

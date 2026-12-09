@@ -5,7 +5,7 @@ const browser=await chromium.launch({executablePath:'/Applications/Google Chrome
 try {
  const page=await browser.newPage({viewport:{width:1280,height:900}})
  const start=new Date();start.setHours(9,0,0,0)
- const tags=[{id:'school',name:'Classes',color:'#e9542a'},{id:'study',name:'Studying',color:'#8628a9'}]
+ const tags=[{id:'school',name:'Classes',color:'#e9542a',translucent:false},{id:'study',name:'Studying',color:'#8628a9'}]
  const events=tags.map((tag,i)=>({id:'test-'+i,title:tag.name+' task',start:new Date(+start+i*3600000).toISOString(),end:new Date(+start+(i+1)*3600000).toISOString(),description:'',allDay:false,tagIds:[tag.id],recurrence:{frequency:'none',interval:1,until:null}}))
  const fixture=fs.readFileSync('ios/AIPlanner/UITestFixture.js','utf8').replace("events:[],tags:[{id:'school',name:'Classes',color:'#1a73e8'}]",`events:${JSON.stringify(events)},tags:${JSON.stringify(tags)}`).replaceAll('{"week":false,"month":false}','{"week":false,"month":false,"dayTimeMarkers":true}')
  await page.addInitScript({content:`globalThis.__name=fn=>fn;globalThis.__plannerFixtureSignedIn=true;${fixture}`})
@@ -16,7 +16,7 @@ try {
  await page.getByRole('button',{name:'Select all tags',exact:true}).click()
  assert.equal(await checks.evaluateAll(nodes=>nodes.filter(n=>n.checked).length),2)
  assert.equal(await page.locator('.tag-list .tag-swatch').count(),0)
- assert.equal(await page.getByRole('checkbox',{name:'Show Classes events'}).evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(233, 84, 42)')
+ assert.match(await page.getByRole('checkbox',{name:'Show Classes events'}).evaluate(el=>getComputedStyle(el).backgroundColor),/^(?:rgb\(233, 84, 42\)|color\(srgb 0.913725 0.329412 0.164706\))$/)
  const row=page.locator('[data-sidebar-tag=school]');await row.locator('.tag-edit').hover();assert.equal(await page.locator('[data-calendar-tags=study]').first().evaluate(el=>getComputedStyle(el).filter),'none');await row.locator('.sidebar-check-target').hover();await page.waitForTimeout(180)
  assert.match(await page.locator('[data-calendar-tags="school"]').first().evaluate(el=>getComputedStyle(el).filter),/saturate\(1.8\)/)
  assert.match(await page.locator('[data-calendar-tags="study"]').first().evaluate(el=>getComputedStyle(el).filter),/blur\(1.2px\)/)
@@ -24,7 +24,7 @@ try {
  assert.equal(await page.locator('[data-calendar-tags="study"]').first().evaluate(el=>getComputedStyle(el).filter),'none')
  await page.getByRole('button',{name:'Edit Classes tag',exact:true}).click();await page.getByRole('textbox',{name:'Tag name',exact:true}).waitFor();await page.getByRole('button',{name:'Cancel',exact:true}).click()
  const from=await page.getByRole('button',{name:'Edit Classes tag',exact:true}).boundingBox(),to=await page.getByRole('button',{name:'Edit Studying tag',exact:true}).boundingBox()
- await page.mouse.move(from.x+6,from.y+10);await page.mouse.down();await page.mouse.move(from.x+6,from.y+14);assert.equal(await page.locator('.is-tag-lifted').count(),1);await page.mouse.move(to.x+6,to.y+10,{steps:8});await page.mouse.up()
+ await page.mouse.move(from.x+6,from.y+10);await page.mouse.down();await page.mouse.move(from.x+6,from.y+14);assert.equal(await page.locator('.is-tag-lifted').count(),1);const bubble=await row.boundingBox(),check=await row.locator('input[type=checkbox]').boundingBox();assert(check.x-bubble.x>=8,'Lifted tag bubble leaves room around its checkmark');await page.mouse.move(to.x+6,to.y+10,{steps:8});await page.mouse.up()
  assert.deepEqual(await page.locator('[data-sidebar-tag]').evaluateAll(nodes=>nodes.map(n=>n.dataset.sidebarTag)),['study','school'])
  await page.locator('[data-sidebar-tag=study]').press('ArrowDown')
  assert.deepEqual(await page.locator('[data-sidebar-tag]').evaluateAll(nodes=>nodes.map(n=>n.dataset.sidebarTag)),['school','study'])

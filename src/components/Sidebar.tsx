@@ -1,3 +1,4 @@
+import {eventAppearance} from '../lib/eventAppearance'
 import {ScreenTimeIcon} from './Icons'
 import {nativeRequest,supportsScreenTime} from '../lib/platform'
 import {replicaContext} from '../lib/localReplica'
@@ -169,6 +170,7 @@ export function Sidebar({
         <ul ref={listRef} className={'tag-list'+(drag?' is-reordering':'')}>
           {tags.map((tag) => {
             const visible = !hiddenTagIds.has(tag.id)
+            const appearance=eventAppearance(tag.color,false,tag.translucent!==false)
             return (
               <li key={tag.id} data-sidebar-tag={tag.id} tabIndex={0} aria-label={'Reorder '+tag.name} className={drag?.id===tag.id?'is-tag-lifted':drag?'is-tag-shifting':''} style={drag?{transform:drag.id===tag.id?'translateY(var(--tag-drag-y,0px)) scale(1.025)':(()=>{const from=tags.findIndex(item=>item.id===drag.id),to=tags.findIndex(item=>item.id===drag.target),index=tags.findIndex(item=>item.id===tag.id);const shift=from<to&&index>from&&index<=to?-drag.height:from>to&&index>=to&&index<from?drag.height:0;return `translateY(${shift}px) rotate(${shift?(index%2?-.6:.6):0}deg)`})()}:undefined}
                 onKeyDown={event=>{if(event.target!==event.currentTarget||!['ArrowUp','ArrowDown'].includes(event.key))return;event.preventDefault();const index=tags.findIndex(item=>item.id===tag.id),target=tags[index+(event.key==='ArrowUp'?-1:1)];if(target)onReorderTag(tag.id,target.id)}}
@@ -177,7 +179,7 @@ export function Sidebar({
                 onPointerDown={event=>{if(event.button!==0||(event.target as Element).closest('input,.tag-delete,.sidebar-check-target')||!(event.target as Element).closest('.tag-edit'))return;const row=event.currentTarget;suppressClick.current=false;row.style.setProperty('--tag-drag-y','0px');pending.current={id:tag.id,x:event.clientX,y:event.clientY,row,pointer:event.pointerId,height:row.offsetHeight,origin:row.offsetTop,positions:[...listRef.current!.querySelectorAll<HTMLElement>('[data-sidebar-tag]')].map(item=>({id:item.dataset.sidebarTag!,center:item.offsetTop+item.offsetHeight/2}))}}}
                 onPointerMove={event=>{const held=pending.current;if(!held)return;const delta=event.clientY-held.y;if(!dragRef.current&&Math.hypot(event.clientX-held.x,delta)<3)return;event.preventDefault();if(!dragRef.current){held.row.setPointerCapture(held.pointer);suppressClick.current=true;setHoveredTag(null)}const position=held.origin+delta+held.height/2,target=held.positions.reduce((best,item)=>Math.abs(item.center-position)<Math.abs(best.center-position)?item:best,held.positions.find(item=>item.id===held.id)!);const next={id:held.id,delta,target:target.id,height:held.height},previous=dragRef.current;dragRef.current=next;held.row.style.setProperty('--tag-drag-y',delta+'px');if(!previous||previous.target!==next.target)setDrag(next)}}
                 onPointerUp={()=>finishDrag(true)} onPointerCancel={()=>finishDrag(false)}>
-                <div className="tag-item" style={{'--tag-color':tag.color} as CSSProperties}>
+                <div className="tag-item" style={{'--tag-color':tag.color,'--tag-fill':appearance.background,'--tag-ink':appearance.color} as CSSProperties}>
                   <label className="sidebar-check-target" onMouseEnter={()=>{if(!drag)setHoveredTag(tag.id)}} onMouseLeave={()=>setHoveredTag(null)}><input aria-label={`Show ${tag.name} events`} type="checkbox" checked={visible} onChange={() => onToggleTag(tag.id)} /></label>
                   <button type="button" className="tag-edit" aria-label={`Edit ${tag.name} tag`} onClick={()=>{setEditing(tag.id);setName(tag.name);setColor(tag.color);setTranslucent(tag.translucent!==false);setAdding(true)}}><span className="tag-name">{tag.name}</span></button>
                 </div>
