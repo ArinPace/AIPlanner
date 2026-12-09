@@ -34,18 +34,18 @@ function MessageTime({value,label}:{value:string|null|undefined;label:string}) {
 type MainDisplay={chat:VmChat;chats:VmChat[];jobs:VmJob[];hasMore:boolean}
 const displayJobs=(rows:VmJob[])=>rows.slice(-8).map(job=>({...job,approvals:undefined,result:{steered:job.result?.steered},attachments:undefined}))
 const pending = (job: VmJob) => ['queued', 'running','waiting'].includes(job.status)
-export function AgentView({ active, sidebar, setSidebar, username }: { active: boolean; sidebar:boolean; setSidebar:(open:boolean)=>void;username:string }) {
-  const cachedMain=peekChatCache<MainDisplay>(username,'agent-main')
+export function AgentView({ active, sidebar, setSidebar, username,initialChatId }: { initialChatId?:string;active: boolean; sidebar:boolean; setSidebar:(open:boolean)=>void;username:string }) {
+  const cachedMain=initialChatId?undefined:peekChatCache<MainDisplay>(username,'agent-main')
   const [previewFile,setPreviewFile]=useState<string|null>(null)
   const [cachedChats,setCachedChats]=useState<VmChat[]>(cachedMain?.chats||[])
   const [state, setState] = useState<VmState | null>(null)
   const [editingJob,setEditingJob]=useState<VmJob|null>(null)
   const [branching,setBranching]=useState(false)
-  const [chat, setChat] = useState<string | null>(cachedMain?.chat.id||null)
+  const [chat, setChat] = useState<string | null>(initialChatId||cachedMain?.chat.id||null)
   useEffect(()=>{void readChatCache<MainDisplay>(username,'agent-main')},[username])
   const mainLoadVersion=useRef(0)
-  const selectedChat = useRef<string | null>(cachedMain?.chat.id||null)
-  const openMainOnLoad = useRef(true)
+  const selectedChat = useRef<string | null>(initialChatId||cachedMain?.chat.id||null)
+  const openMainOnLoad = useRef(!initialChatId)
   const [jobs, setJobs] = useState<VmJob[]>(cachedMain?.jobs||[])
   const [hasOlder,setHasOlder]=useState(cachedMain?.hasMore||false)
   const [loadingOlder,setLoadingOlder]=useState(false)
@@ -161,22 +161,24 @@ export function AgentView({ active, sidebar, setSidebar, username }: { active: b
   })
   useEffect(() => {
     if (!active) return
-    openMainOnLoad.current=true
+    openMainOnLoad.current=!initialChatId
     const initial = window.setTimeout(() => {
-      void openMainChat().catch(e=>setError(e.message))
+      if(initialChatId)void refresh().catch(e=>setError(e.message)).finally(()=>setLoadingChat(false))
+      else void openMainChat().catch(e=>setError(e.message))
     }, 0)
     const timer = window.setInterval(() => void refresh().catch(e => setError(e.message)), 4000)
     return () => { window.clearTimeout(initial); window.clearInterval(timer) }
-  }, [active, refresh, username,selectDraft])
+  }, [active, refresh, username,selectDraft,initialChatId])
   useEffect(()=>{
     if(!active)return
     const resume=()=>{if(document.visibilityState==='visible')void refresh().catch(e=>setError(e.message))}
     window.addEventListener('focus',resume);document.addEventListener('visibilitychange',resume)
     return()=>{window.removeEventListener('focus',resume);document.removeEventListener('visibilitychange',resume)}
   },[active,refresh])
+  useEffect(()=>{if(!active)return;const frame=requestAnimationFrame(()=>{const node=end.current?.closest<HTMLElement>('.assistant-thread');if(node)node.scrollTop=node.scrollHeight});return()=>cancelAnimationFrame(frame)},[active,chat])
   const activeTask=state?.queue?.active || state?.runs.find(run=>run.status==='running')
   const lastReply = jobs.at(-1)?.reply
-  useEffect(() => { if(prependingHistory.current){prependingHistory.current=false;return}end.current?.scrollIntoView({ block: 'nearest' }) }, [chat, jobs.length, lastReply])
+  useEffect(() => { if(!active)return;if(prependingHistory.current){prependingHistory.current=false;return}const node=end.current?.closest<HTMLElement>('.assistant-thread');if(node)node.scrollTop=node.scrollHeight }, [active,chat, jobs.length, lastReply])
   async function chooseChat(id: string) {
     mainLoadVersion.current++
     jobsLoadedOlder.current=false;setHasOlder(false)

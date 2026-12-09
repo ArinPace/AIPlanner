@@ -28,3 +28,9 @@ export async function bulkManageChats(username:string,input:{ids?:unknown;action
   if(result.error)throw new ApiError(result.error.code==='P0001'?409:503,result.error.code==='P0001'?result.error.message:'Could not update selected chats.')
   return result.data as {ok:boolean;ids:string[];count:number}
 }
+
+export async function ensureFlowChat(username:string){
+ const result=await db().rpc('planner_ensure_flow_chat',{p_username:username})
+ if(result.error)throw new ApiError(503,'Could not open Flow Chat.')
+ return result.data as string
+}
