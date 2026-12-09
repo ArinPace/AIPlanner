@@ -3598,3 +3598,9 @@ html:not([data-iphone-app=true]) .app-header .calendar-date-navigation .today-bt
 /* Give tag hover and drag bubbles room around the visibility checkmark. */
 .tag-list > li { margin-inline:-8px; padding-inline:8px; }
 .tag-list > li:first-child { padding-left:8px; }
+
+@media (min-width:700px) and (any-hover:hover) and (any-pointer:fine) {
+ html:not([data-iphone-app=true]) .sidebar-calendar-controls { margin-bottom:0; }
+ html:not([data-iphone-app=true]) .sidebar-calendar-controls .sidebar-view-switch button { height:42px; padding-block:0; }
+ html:not([data-iphone-app=true]) .event-type-filter { padding-top:14px; }
+}
