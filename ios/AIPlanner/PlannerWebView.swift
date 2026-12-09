@@ -3,6 +3,23 @@ import WebKit
 import WidgetKit
 import CryptoKit
 
+// Use WebKit's iOS 14 Objective-C entry point. The new Swift overlay is absent
+// from older simulator runtimes even when building with an older deployment target.
+private extension WKWebView {
+    @MainActor func plannerCallAsyncJavaScript(_ body:String,arguments:[String:Any],in frame:WKFrameInfo?,contentWorld:WKContentWorld) async throws -> Any? {
+        try await withCheckedThrowingContinuation { (continuation:CheckedContinuation<Any?,Error>) in
+            __callAsyncJavaScript(body,arguments:arguments,inFrame:frame,in:contentWorld,completionHandler:{value,error in
+                if let error {continuation.resume(throwing:error)}else{continuation.resume(returning:value)}
+            })
+        }
+    }
+    @MainActor func plannerCallAsyncJavaScript(_ body:String,arguments:[String:Any],in frame:WKFrameInfo?,in world:WKContentWorld,completionHandler:@escaping(Result<Any,Error>)->Void) {
+        __callAsyncJavaScript(body,arguments:arguments,inFrame:frame,in:world,completionHandler:{value,error in
+            if let error {completionHandler(.failure(error))}else{completionHandler(.success(value ?? NSNull()))}
+        })
+    }
+}
+
 struct PlannerWebView: UIViewRepresentable {
     @ObservedObject var model: PlannerModel
     func makeCoordinator() -> Coordinator { Coordinator(model: model) }
@@ -1023,7 +1040,7 @@ struct PlannerWebView: UIViewRepresentable {
             }
             if ProcessInfo.processInfo.arguments.contains("-UITestInspectMirror") {
                 try? await Task.sleep(for: .seconds(5))
-                do { let value = try await self.browser.callAsyncJavaScript(self.mirrorScript, arguments:["operation":"read","url":self.browser.url?.absoluteString ?? "","title":"","expected":NSNull()], in:nil, contentWorld:.page); self.status.text="Mirror read: " + String(describing:value) }
+                do { let value = try await self.browser.plannerCallAsyncJavaScript(self.mirrorScript, arguments:["operation":"read","url":self.browser.url?.absoluteString ?? "","title":"","expected":NSNull()], in:nil, contentWorld:.page); self.status.text="Mirror read: " + String(describing:value) }
                 catch { self.status.text="Mirror error: " + error.localizedDescription }
             }
             for _ in 0..<100 {
@@ -1109,7 +1126,7 @@ return {url:location.origin+location.pathname,name:projectName,created};
         let draft = try await inspectDraft()
         guard (draft["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw NativeError("ChatGPT has an unsent draft. Review it before setting up the Test project.") }
         setInteractive(true); defer { setInteractive(false) }
-        guard let result = try await browser.callAsyncJavaScript(Self.projectScript, arguments: ["projectName": "Test"], in: nil, contentWorld: .page) as? [String: Any], let value = result["url"] as? String, let url = URL(string: value), url.host == "chatgpt.com", url.path.range(of: "^/g/[A-Za-z0-9_-]+/project$", options:.regularExpression) != nil else { throw NativeError("The Test project could not be confirmed. No message was sent outside it.") }
+        guard let result = try await browser.plannerCallAsyncJavaScript(Self.projectScript, arguments: ["projectName": "Test"], in: nil, contentWorld: .page) as? [String: Any], let value = result["url"] as? String, let url = URL(string: value), url.host == "chatgpt.com", url.path.range(of: "^/g/[A-Za-z0-9_-]+/project$", options:.regularExpression) != nil else { throw NativeError("The Test project could not be confirmed. No message was sent outside it.") }
         UserDefaults.standard.set(url.absoluteString, forKey: key)
         return url
     }
@@ -1343,7 +1360,7 @@ return {selectedModel:window.__plannerSelectedModel||'',sliders:ranges,summary:(
         let state=try await snapshot()
         guard pendingChat == nil,state["running"] as? Bool != true,state["interaction"] as? Bool != true else {throw NativeError("Finish the current reply or secure sign-in before changing models.")}
         setInteractive(true);defer{setInteractive(false)}
-        return try await browser.callAsyncJavaScript(Self.modelMenuScript,arguments:["operation":operation,"id":id as Any? ?? NSNull(),"value":value as Any? ?? NSNull()],in:nil,contentWorld:.page) as? [String:Any] ?? [:]
+        return try await browser.plannerCallAsyncJavaScript(Self.modelMenuScript,arguments:["operation":operation,"id":id as Any? ?? NSNull(),"value":value as Any? ?? NSNull()],in:nil,contentWorld:.page) as? [String:Any] ?? [:]
     }
     private static let relayKeyboardScript = #"""
     (()=>{
@@ -1506,7 +1523,7 @@ return {selectedModel:window.__plannerSelectedModel||'',sliders:ranges,summary:(
     func clearDraft(expected: String) async throws {
         guard pendingChat == nil, browser.url?.host == "chatgpt.com" else { throw NativeError("Stop the pending request first.") }
         setInteractive(true); defer { setInteractive(false) }
-        _ = try await browser.callAsyncJavaScript("""
+        _ = try await browser.plannerCallAsyncJavaScript("""
         const box=window.__plannerComposer();
         const value=window.__plannerComposerText(box);
         if(!box||value!==expected)throw Error('The ChatGPT draft changed. Read it again before clearing.');
@@ -1596,7 +1613,7 @@ document.addEventListener('click',event=>capture(event.target.closest?.('a[href]
         browser.configuration.preferences.javaScriptCanOpenWindowsAutomatically = true
         responseDownloadGeneration=UUID();responseDownloadPending = true; defer { responseDownloadGeneration=nil;downloadResult=nil;downloadFailure=nil;responseDownloadPending = false; browser.configuration.preferences.javaScriptCanOpenWindowsAutomatically = automaticWindows; responseDownloadPopups.forEach { $0.stopLoading(); $0.removeFromSuperview() }; responseDownloadPopups.removeAll() }
         setInteractive(true);browser.becomeFirstResponder();defer { setInteractive(false) }
-        browser.callAsyncJavaScript("const node=[...document.querySelectorAll('[data-planner-download-id]')].find(n=>n.dataset.plannerDownloadId===key);if(!node)throw Error('The response file is no longer available.');if(node.tagName==='A'&&!node.hasAttribute('download'))node.setAttribute('download','');node.focus();for(const type of ['pointerdown','pointerup'])node.dispatchEvent(new PointerEvent(type,{bubbles:true,button:0,buttons:type==='pointerdown'?1:0,pointerId:1,isPrimary:true,pointerType:'mouse'}));node.click();return true;", arguments: ["key": resolvedKey], in: nil, in: .page) { [weak self] result in
+        browser.plannerCallAsyncJavaScript("const node=[...document.querySelectorAll('[data-planner-download-id]')].find(n=>n.dataset.plannerDownloadId===key);if(!node)throw Error('The response file is no longer available.');if(node.tagName==='A'&&!node.hasAttribute('download'))node.setAttribute('download','');node.focus();for(const type of ['pointerdown','pointerup'])node.dispatchEvent(new PointerEvent(type,{bubbles:true,button:0,buttons:type==='pointerdown'?1:0,pointerId:1,isPrimary:true,pointerType:'mouse'}));node.click();return true;", arguments: ["key": resolvedKey], in: nil, in: .page) { [weak self] result in
             self?.traceDownload("click-completed",["success":(try? result.get()) as? Bool == true])
         }
         var viewerDownloadClicked = false
@@ -1681,7 +1698,7 @@ document.addEventListener('click',event=>capture(event.target.closest?.('a[href]
         for _ in 0..<60 {
             try await Task.sleep(for:.milliseconds(500))
             guard documentCommitted,!browser.isLoading,canonicalConversation(browser.url?.absoluteString)==target else {continue}
-            _ = try await browser.callAsyncJavaScript("window.__plannerPendingPrompt=receipt;return true",arguments:["receipt":receipt],in:nil,contentWorld:.page)
+            _ = try await browser.plannerCallAsyncJavaScript("window.__plannerPendingPrompt=receipt;return true",arguments:["receipt":receipt],in:nil,contentWorld:.page)
             let state=try await snapshot()
             if state["attributed"] as? Bool == true,(state["count"] as? Int ?? 0)>0 {verified=true;break}
             if state["needsLogin"] as? Bool == true {break}
@@ -1738,13 +1755,13 @@ document.addEventListener('click',event=>capture(event.target.closest?.('a[href]
         guard state["running"] as? Bool != true else { throw NativeError("ChatGPT is already working. Open the session to check it first.") }
         setInteractive(true); defer { setInteractive(false) }
         if codexCloud {
-            _ = try await browser.callAsyncJavaScript(Self.codexCloudScript,arguments:["fresh":stored == nil],in:nil,contentWorld:.page)
+            _ = try await browser.plannerCallAsyncJavaScript(Self.codexCloudScript,arguments:["fresh":stored == nil],in:nil,contentWorld:.page)
             UserDefaults.standard.set(true,forKey:"codex-cloud-verified:"+account+":"+chatId)
             state = try await snapshot()
         }
         if stored == nil && project != nil {
             traceRelay("fresh-chat-start")
-            _ = try await browser.callAsyncJavaScript(#"""
+            _ = try await browser.plannerCallAsyncJavaScript(#"""
             const visible=n=>n&&n.getClientRects().length;const label=n=>(n.getAttribute('aria-label')||n.innerText||'').trim();
             let buttons=()=>[...document.querySelectorAll('button')].filter(visible);
             const show=buttons().find(n=>/^(Show|Open) sidebar$/i.test(label(n)));show?.click();
@@ -1762,7 +1779,7 @@ document.addEventListener('click',event=>capture(event.target.closest?.('a[href]
             try await requireCleanDraft("ChatGPT has an unsent draft in Test. Review it before creating a new conversation.");setInteractive(true)
         }
         if workMode && stored == nil && project != nil {
-            _ = try await browser.callAsyncJavaScript("const buttons=[...document.querySelectorAll('button')].filter(n=>n.getClientRects().length);const work=buttons.find(n=>(n.getAttribute('aria-label')||n.innerText||'').trim()==='Work');if(work){work.click();await new Promise(r=>setTimeout(r,500));return true}return false;",arguments:[:],in:nil,contentWorld:.page)
+            _ = try await browser.plannerCallAsyncJavaScript("const buttons=[...document.querySelectorAll('button')].filter(n=>n.getClientRects().length);const work=buttons.find(n=>(n.getAttribute('aria-label')||n.innerText||'').trim()==='Work');if(work){work.click();await new Promise(r=>setTimeout(r,500));return true}return false;",arguments:[:],in:nil,contentWorld:.page)
         }
         guard files.count <= 4 else { throw NativeError("Attach up to four files.") }
         if !files.isEmpty {
@@ -1777,7 +1794,7 @@ document.addEventListener('click',event=>capture(event.target.closest?.('a[href]
             let fingerprint = chatId + ":" + fingerprints.joined(separator: "|")
             guard total <= 50 * 1024 * 1024 else { throw NativeError("Attach at most 50 MB per message.") }
             traceRelay("upload-start")
-            _ = try await browser.callAsyncJavaScript("""
+            _ = try await browser.plannerCallAsyncJavaScript("""
             const chooseInput=()=>{
               const inputs=[...document.querySelectorAll('input[type="file"]')].filter(n=>!n.disabled&&(files.length===1||n.multiple));
               const general=n=>!n.accept.trim()||n.accept.trim()==='*/*';
@@ -1803,7 +1820,7 @@ document.addEventListener('click',event=>capture(event.target.closest?.('a[href]
         #endif
         if let turnId,UUID(uuidString:turnId) != nil {UserDefaults.standard.set(["turnId":turnId,"receipt":receipt,"confirmed":false],forKey:"chatgpt-relay-request:"+account+":"+chatId)}
         traceRelay("submit-start"); browser.becomeFirstResponder()
-        let result = try await browser.callAsyncJavaScript("""
+        let result = try await browser.plannerCallAsyncJavaScript("""
         const inProject=()=>{const id=path=>{const parts=path.split('/');return parts[1]==='g'?(parts[2]?.match(/^g-p-[0-9a-f]{32}(?=-|$)/)?.[0]||parts[2]):null};const parts=location.pathname.split('/');return id(location.pathname)===id(projectPath)&&((parts.length===4&&parts[3]==='project')||(parts.length===5&&parts[3]==='c'&&/^[A-Za-z0-9_-]+$/.test(parts[4])))};
         if(projectPath && !inProject())throw Error('ChatGPT left the Test project. No message was sent.');
         const box=window.__plannerComposer();
@@ -1948,7 +1965,7 @@ return {url:urls[0]||null};
         var ready=false;for _ in 0..<60{if documentCommitted,!browser.isLoading,browser.url?.path == project.path{ready=true;break};try await Task.sleep(for:.milliseconds(500))}
         guard ready else {throw NativeError("The Test project did not load. No conversation was created.")}
         setInteractive(true);defer{setInteractive(false)}
-        let result=try await browser.callAsyncJavaScript(Self.projectChatLookup,arguments:["title":title],in:nil,contentWorld:.page) as? [String:Any]
+        let result=try await browser.plannerCallAsyncJavaScript(Self.projectChatLookup,arguments:["title":title],in:nil,contentWorld:.page) as? [String:Any]
         guard let raw=result?["url"] as? String,let url=canonicalConversation(raw),Self.belongsToProject(url,project:project) else{return nil}
         return url.absoluteString
     }
@@ -1961,7 +1978,7 @@ return {url:urls[0]||null};
             return known
         }
         let lastKey = "chatgpt-mirror-last:" + account + ":" + target.path
-        if let event = try? await browser.callAsyncJavaScript("return window.__plannerMirrorDeleted?.[path] || null", arguments: ["path": target.path], in: nil, contentWorld: .page) as? [String: Any], event["deleted"] as? Bool == true, var previous = UserDefaults.standard.dictionary(forKey: lastKey) {
+        if let event = try? await browser.plannerCallAsyncJavaScript("return window.__plannerMirrorDeleted?.[path] || null", arguments: ["path": target.path], in: nil, contentWorld: .page) as? [String: Any], event["deleted"] as? Bool == true, var previous = UserDefaults.standard.dictionary(forKey: lastKey) {
             previous["deleted"] = true
             if let title = event["title"] as? String, !title.isEmpty { previous["title"] = title }
             UserDefaults.standard.set(previous, forKey: deletionKey); return previous
@@ -1980,7 +1997,7 @@ return {url:urls[0]||null};
         func operation(_ name: String, title: String? = nil, before: [String: Any]? = nil) async throws -> [String: Any] {
             var arguments: [String: Any] = ["operation": name, "url": url, "title": title ?? "", "expected": (before as Any?) ?? NSNull()]
             if before == nil { arguments["expected"] = NSNull() }
-            return try await browser.callAsyncJavaScript(mirrorScript, arguments: arguments, in: nil, contentWorld: .page) as? [String: Any] ?? [:]
+            return try await browser.plannerCallAsyncJavaScript(mirrorScript, arguments: arguments, in: nil, contentWorld: .page) as? [String: Any] ?? [:]
         }
         var state = try await operation("read")
         UserDefaults.standard.set(state, forKey: lastKey)
