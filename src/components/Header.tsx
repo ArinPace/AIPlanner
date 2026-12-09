@@ -63,7 +63,21 @@ export function Header({
   const pickerRef=useRef<HTMLDialogElement>(null)
   const dateButton=useRef<HTMLButtonElement>(null)
   const [pickerMonth,setPickerMonth]=useState(cursor)
-  function openDatePicker(){setPickerMonth(cursor);pickerRef.current?.showModal()}
+  function positionDatePicker(){
+    const picker=pickerRef.current,button=dateButton.current
+    if(!picker?.open||!button)return
+    const rect=button.getBoundingClientRect(),width=picker.getBoundingClientRect().width
+    picker.style.left=Math.max(12,Math.min(rect.left,window.innerWidth-width-12))+'px'
+    picker.style.top=rect.bottom+8+'px'
+    picker.style.maxHeight=Math.max(80,window.innerHeight-rect.bottom-20)+'px'
+  }
+  function openDatePicker(){setPickerMonth(cursor);pickerRef.current?.showModal();positionDatePicker()}
+  useEffect(()=>{
+    let frame=0
+    const resize=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(positionDatePicker)}
+    window.addEventListener('resize',resize)
+    return()=>{window.removeEventListener('resize',resize);cancelAnimationFrame(frame)}
+  },[])
   function closeDatePicker(){pickerRef.current?.close();dateButton.current?.focus()}
   const [settingsOpen, setSettingsOpen] = useState(false)
   const settingsRef = useRef<HTMLDivElement>(null)

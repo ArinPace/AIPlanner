@@ -2506,7 +2506,7 @@ html, body { touch-action: pan-x pan-y; }
 .bottom-workspace-nav button.is-active { color: var(--text); }
 .bottom-workspace-nav button.is-active svg { stroke-width: 2; }
 .bottom-workspace-nav button:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; border-radius: 12px; }
-.header-date-picker { position: fixed; top: max(76px,env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); margin: 0; width: min(380px,calc(100vw - 24px)); padding: 20px 22px 14px; max-height: calc(100dvh - 140px); overflow: auto; border: 1px solid var(--line); border-radius: 24px; background: var(--panel); color: var(--text); box-shadow: var(--shadow-lg); }
+.header-date-picker { position: fixed; top: 76px; left: 12px; transform:none; margin: 0; width: min(380px,calc(100vw - 24px)); padding: 20px 22px 14px; max-height: calc(100dvh - 140px); overflow: auto; border: 1px solid var(--line); border-radius: 24px; background: var(--panel); color: var(--text); box-shadow: var(--shadow-lg); }
 .header-date-picker::backdrop { background: #0007; }
 .header-date-picker .mini-cal { margin: 0; padding: 0; }
 .header-date-picker .mini-cal-head { margin-bottom: 20px; padding:0; font-size:20px; font-weight:600; }
