@@ -468,7 +468,7 @@ p {
   position: relative;
 }
 .tag-item input[type=checkbox]:checked, .event-type-filter input[type=checkbox]:checked { background: var(--blue); border-color: var(--blue); }
-.tag-item input[type=checkbox]:checked::after, .event-type-filter input[type=checkbox]:checked::after { content: ''; position: absolute; width: 7px; height: 13px; left: 8px; top: 2px; border: solid white; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
+.tag-item input[type=checkbox]:checked::after, .event-type-filter input[type=checkbox]:checked::after { content: ''; position: absolute; width: 7px; height: 13px; left: 7px; top: 2px; border: solid white; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
 .sidebar-check-target { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; flex: 0 0 44px; cursor: pointer; touch-action: manipulation; }
 .tag-item input[type=checkbox]:focus-visible, .event-type-filter input[type=checkbox]:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
 
@@ -3605,7 +3605,6 @@ html:not([data-iphone-app=true]) .app-header .calendar-date-navigation .today-bt
  html:not([data-iphone-app=true]) .event-type-filter { padding-top:14px; }
 }
 
-.tag-list .tag-item input[type=checkbox]:checked::after { left:7px; }
 .tag-delete-popover { position:fixed; inset:auto; margin:0; width:min(280px,calc(100vw - 24px)); padding:16px; border:1px solid var(--line); border-radius:16px; color:var(--text); background:var(--panel); box-shadow:var(--shadow-lg); }
 .tag-delete-popover::backdrop { background:#0002; }
 .tag-delete-popover h3 { margin:0 0 8px; font-size:16px; }
