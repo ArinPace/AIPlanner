@@ -3628,3 +3628,14 @@ html:not([data-iphone-app=true]) .app-header .calendar-date-navigation .today-bt
  html:not([data-iphone-app=true]) .main-ai-sheet .modal-backdrop:has(> [aria-label='Chat connected sites']) { align-items:start; justify-items:end; padding:140px 12px 20px; }
  html:not([data-iphone-app=true]) .main-ai-sheet [aria-label='Chat connected sites'] { width:min(520px,calc(100vw - 24px)); max-height:calc(100dvh - 160px); margin:0; border-radius:18px; }
 }
+
+/* Share the heading and checkbox inset across all three task pages. */
+.checklist-sheet { --checklist-content-inset:30px; }
+.checklist-sheet > header { padding-inline:var(--checklist-content-inset); }
+.checklist-sheet :is(.apple-note-document,.combined-checklist) { padding-inline:var(--checklist-content-inset); }
+.checklist-sheet .apple-note-document li[data-checked] input[type=checkbox],
+.checklist-sheet .combined-checklist-row input[type=checkbox] { border-radius:4px; }
+@media(max-width:800px) {
+ .checklist-sheet { --checklist-content-inset:20px; }
+}
+.checklist-sheet .combined-checklist-row input[type=checkbox] { margin-inline:0; }
