@@ -1384,9 +1384,18 @@ return {selectedModel:window.__plannerSelectedModel||'',sliders:ranges,summary:(
     const composer=()=>[...document.querySelectorAll('[data-codex-composer="true"][contenteditable="true"]')].find(visible);
     const nav=()=>document.querySelector('button[data-sidebar-destination="builtin:codex"]');
     if(!composer()||!nav()?.hasAttribute('data-selected')){
-     const codex=nav()||[...document.querySelectorAll('button')].find(n=>(n.getAttribute('aria-label')||n.innerText||'').trim()==='Codex');
+     // On phones the product destinations mount only after opening the sidebar.
+     const buttons=()=>[...document.querySelectorAll('button')].filter(visible);
+     const label=n=>(n.getAttribute('aria-label')||n.innerText||'').trim();
+     if(!visible(nav())){
+      const show=buttons().find(n=>/^(Show|Open) sidebar$/i.test(label(n)));
+      if(show){show.click();await wait(()=>buttons().find(n=>n.dataset.sidebarDestination==='builtin:codex'||label(n)==='Codex'),'Codex is unavailable in this mobile session. Open the sidebar and enable Codex first. No message was sent.');}
+     }
+     const codex=[...document.querySelectorAll('button')].find(n=>visible(n)&&(n.dataset.sidebarDestination==='builtin:codex'||label(n)==='Codex'));
      if(!codex)throw Error('The dedicated Codex page is unavailable in this ChatGPT session. No message was sent to ChatGPT Work.');
      codex.click();await wait(()=>composer(),'Codex did not open. No message was sent.');
+     const close=buttons().find(n=>/^Close sidebar$/i.test(label(n)));close?.click();
+     await wait(()=>composer(),'Close the Codex sidebar before sending. No message was sent.');
     }
     const tryCloud=[...document.querySelectorAll('button')].find(n=>visible(n)&&(n.getAttribute('aria-label')||n.innerText||'').trim()==='Try cloud');
     if(tryCloud){tryCloud.click();await wait(()=>!visible(tryCloud),'Finish Codex Cloud setup before sending.');}
