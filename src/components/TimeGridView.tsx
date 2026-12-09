@@ -184,7 +184,7 @@ function TimeGridViewImplementation({ intensityCalibration,visibleEventIds, onFr
       const section=sections[left]
       const key=section?.dataset.calendarDay
       if(key&&key!==last){last=key;visibleDateCallback.current?.(new Date(key+'T12:00:00'))}
-      if(extensionRef.current&&agendaScrollIntent.current&&!pendingExtension.current){const dayHeight=sections[Math.min(left,sections.length-1)]?.offsetHeight||node.clientHeight,buffer=Math.max(node.clientHeight*6,dayHeight*3,Math.min(dayHeight*7,agendaMotion.current.speed*1800)),prepend=node.scrollTop<buffer;if(prepend||node.scrollHeight-node.clientHeight-node.scrollTop<buffer){pendingExtension.current=true;extensionRef.current(prepend?-1:1)}}
+      if(extensionRef.current&&agendaScrollIntent.current&&!pendingExtension.current){const dayHeight=sections[Math.min(left,sections.length-1)]?.offsetHeight||node.clientHeight,buffer=Math.max(node.clientHeight*6,dayHeight*3,Math.min(dayHeight*7,agendaMotion.current.speed*1800)),prepend=top-(sections[0]?.getBoundingClientRect().top??top)<buffer;if(prepend||(sections[sections.length-1]?.getBoundingClientRect().bottom??top)-(top+node.clientHeight)<buffer){pendingExtension.current=true;extensionRef.current(prepend?-1:1)}}
     }
     const scroll=()=>{const now=performance.now(),motion=agendaMotion.current,elapsed=now-motion.time;if(elapsed>0)motion.speed=Math.abs(node.scrollTop-motion.top)/elapsed;motion.top=node.scrollTop;motion.time=now;if(!frame)frame=requestAnimationFrame(report)}
     const touch=(event:TouchEvent)=>{agendaScrollIntent.current=event.touches.length===1}
@@ -281,7 +281,7 @@ function TimeGridViewImplementation({ intensityCalibration,visibleEventIds, onFr
               <button type="button" className="text-btn" aria-label={'Add event on ' + day.toDateString()} onClick={() => onSlotClick(startOfDay(day), true)}>+</button>
             </div>
             {items.length === 0 && <p className="mobile-week-empty">No events</p>}
-            {showTimeMarkers?<BufferedDay height={24*96*zoom+40+items.filter(item=>item.event.allDay&&!item.event.reminder&&!hiddenRow(item)).length*48} initiallyVisible={Math.abs(day.getTime()-cursor.getTime())<3*86400000}>{()=> <DayTimeline day={day} now={now} zoom={zoom} rows={items} hidden={hiddenRow} available={item=>completed(item)||isFreeTimeRow(item)} childrenFor={item=>folderChildren(item,day)} renderCard={clockCard} reminderStyle={appearance} onSelect={selectEvent} onSlot={minute=>onSlotClick(new Date(day.getFullYear(),day.getMonth(),day.getDate(),Math.floor(minute/60),minute%60))} nowRef={mobileNowRef}/>}</BufferedDay>:agendaRows(items,day,isToday(day))}
+            {showTimeMarkers?<BufferedDay height={24*96*zoom+40+items.filter(item=>item.event.allDay&&!item.event.reminder&&!hiddenRow(item)).length*44} initiallyVisible={Math.abs(day.getTime()-cursor.getTime())<3*86400000}>{()=> <DayTimeline day={day} now={now} zoom={zoom} rows={items} hidden={hiddenRow} available={item=>completed(item)||isFreeTimeRow(item)} childrenFor={item=>folderChildren(item,day)} renderCard={clockCard} reminderStyle={appearance} onSelect={selectEvent} onSlot={minute=>onSlotClick(new Date(day.getFullYear(),day.getMonth(),day.getDate(),Math.floor(minute/60),minute%60))} nowRef={mobileNowRef}/>}</BufferedDay>:agendaRows(items,day,isToday(day))}
           </section>
         })}
       </DayScrollAnchor>}

@@ -1,3 +1,4 @@
+import {consumeDayReserve} from '../lib/dayScrollReserve'
 import {Component,createRef,type ReactNode} from 'react'
 
 type Props={height:number;initiallyVisible:boolean;children:()=>ReactNode}
@@ -37,7 +38,7 @@ export class BufferedDay extends Component<Props,State,Snapshot>{
   return rect.bottom<=scroll.getBoundingClientRect().top?{scroll,height:rect.height}:null
  }
  componentDidUpdate(previous:Props,state:State,snapshot:Snapshot){
-  if(snapshot&&this.node.current){const delta=this.node.current.getBoundingClientRect().height-snapshot.height;if(Math.abs(delta)>.5)snapshot.scroll.scrollTop+=delta}
+  if(snapshot&&this.node.current){const delta=this.node.current.getBoundingClientRect().height-snapshot.height;consumeDayReserve(snapshot.scroll,'before',delta)}
   if(previous.height!==this.props.height||state.visible!==this.state.visible)this.watchSize()
  }
  componentWillUnmount(){this.visibility?.disconnect();this.size?.disconnect()}

@@ -3562,3 +3562,5 @@ html:not([data-iphone-app=true]) .app-header .calendar-date-navigation .today-bt
 
 /* Include clock margins in the offscreen placeholder's measured height. */
 .buffered-day { display:flow-root; }
+/* Keep reserved and rendered day heights identical; avoid collapsed outer margins. */
+.buffered-day > .day-clock-layout { display:flow-root; margin:0; padding-bottom:24px; }

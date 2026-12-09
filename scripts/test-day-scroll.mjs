@@ -13,10 +13,11 @@ try{
  const scroller=page.locator('.time-view-scroll');await scroller.waitFor();if(!clock)await page.addStyleTag({content:'.mobile-week-day { min-height:1600px; }'});assert.equal(await scroller.getAttribute('data-calendar-mode'),'day');assert.equal(await page.locator('.time-view').count(),0,'Hidden duplicate grid is not rendered')
  const initial=await scroller.evaluate(el=>el.scrollTop);await scroller.dispatchEvent('wheel',{deltaX:-150,deltaY:2});await page.waitForTimeout(60);assert.equal(await page.evaluate(()=>window.weeks||0),0);assert(Math.abs(await scroller.evaluate(el=>el.scrollTop)-initial)<1)
  // Simulate momentum arriving while an older-days request is pending.
- await scroller.evaluate(el=>el.scrollTop=300);await scroller.evaluate(el=>el.dispatchEvent(new TouchEvent('touchstart',{touches:[new Touch({identifier:1,target:el,clientX:150,clientY:300})],bubbles:true})));await scroller.evaluate(el=>el.scrollTop=100)
+ const loadedStart=await scroller.evaluate(el=>el.scrollTop+el.querySelector('[data-calendar-day]').getBoundingClientRect().top-el.getBoundingClientRect().top);
+ await scroller.evaluate((el,y)=>el.scrollTop=y,loadedStart+300);await scroller.evaluate(el=>el.dispatchEvent(new TouchEvent('touchstart',{touches:[new Touch({identifier:1,target:el,clientX:150,clientY:300})],bubbles:true})));await scroller.evaluate((el,y)=>el.scrollTop=y,loadedStart+100)
  await page.waitForFunction(()=>window.extensions===1)
  const first=await page.locator('[data-calendar-day]').first().getAttribute('data-calendar-day')
- await scroller.evaluate(el=>el.scrollTop=160)
+ await scroller.evaluate((el,y)=>el.scrollTop=y,loadedStart+160)
  // Content can settle while older days are being fetched. Do not compensate twice.
  await page.locator('.mobile-week').evaluate(el=>el.style.paddingTop='120px')
  const before=await page.locator('[data-calendar-day="'+first+'"]').evaluate(el=>el.getBoundingClientRect().top)
@@ -47,9 +48,9 @@ try{
  }
  // Loading must continue during the same gesture after React adds a day.
  const countBefore=await page.locator('[data-calendar-day]').count()
- await scroller.evaluate(el=>el.scrollTop=el.scrollHeight-el.clientHeight-100)
+ await scroller.evaluate(el=>el.scrollTop+=Array.from(el.querySelectorAll('[data-calendar-day]')).at(-1).getBoundingClientRect().bottom-el.getBoundingClientRect().top-el.clientHeight-100)
  await page.waitForFunction(count=>document.querySelectorAll('[data-calendar-day]').length>count,countBefore)
- await scroller.evaluate(el=>el.scrollTop=el.scrollHeight-el.clientHeight-100)
+ await scroller.evaluate(el=>el.scrollTop+=Array.from(el.querySelectorAll('[data-calendar-day]')).at(-1).getBoundingClientRect().bottom-el.getBoundingClientRect().top-el.clientHeight-100)
  await page.waitForFunction(count=>document.querySelectorAll('[data-calendar-day]').length>count+1,countBefore)
  if(clock){assert(await page.locator('[data-day-rendered=false]').count()>0,'Distant clocks retain placeholders instead of mounting event controls')}
  await page.close()
