@@ -102,7 +102,7 @@ export function Header({
         <button ref={dateButton} type="button" className={"today-btn"+(currentPeriod?" is-current-period":"")} aria-label={'Choose date: '+cursor.toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'})} aria-haspopup="dialog" onClick={openDatePicker}>{periodLabel}</button>
         <button type="button" className="icon-btn" aria-label="Next" onClick={() => onNavigate(1)}><ChevronIcon className="flip" /></button>
         </div>}
-        {!calendarActive&&<div className="calendar-navigation desktop-calendar-return"><button type="button" className="today-btn" aria-label="Back to Calendar" onClick={onCalendar}>Calendar</button></div>}
+        {!calendarActive&&<div className="calendar-navigation desktop-calendar-return"><button type="button" className="today-btn calendar-return-icon" aria-label="Back to Calendar" title="Calendar" onClick={onCalendar}><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg></button></div>}
       </div>
       <div className={'header-center'+(view==='week'?' is-week':'')} hidden={true}>
 

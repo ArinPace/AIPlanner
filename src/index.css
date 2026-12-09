@@ -3576,3 +3576,12 @@ html:not([data-iphone-app=true]) .app-header .calendar-date-navigation .today-bt
  html:not([data-iphone-app=true]) .main-ai-bubble { border:1px solid color-mix(in srgb,var(--text) 9%,transparent); border-radius:50%; background:color-mix(in srgb,var(--text) 6%,var(--panel)); }
  html:not([data-iphone-app=true]) :is(.main-ai-bubble,.app-header .calendar-date-navigation .today-btn):hover { background:color-mix(in srgb,var(--text) 11%,var(--panel)); }
 }
+
+.app-header .calendar-navigation .calendar-return-icon { display:inline-flex; align-items:center; justify-content:center; width:40px; min-width:40px; height:40px; padding:0; border-radius:50%; }
+.assistant-queue { background:#202020; color:#fff; border-color:transparent; }
+:root[data-theme='dark'] .assistant-queue { background:#e6e8ed; color:#17191d; }
+@media (min-width:700px) and (any-hover:hover) and (any-pointer:fine) {
+ html:not([data-iphone-app=true]) .app-header .desktop-calendar-return .calendar-return-icon { width:40px; min-width:40px; max-width:40px; padding:0; }
+ html:not([data-iphone-app=true]) .agent-tab-panel { padding-bottom:0; }
+ html:not([data-iphone-app=true]) .agent-tab-panel .agent-compose-wrap { padding-bottom:12px; }
+}
