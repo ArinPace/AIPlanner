@@ -15,7 +15,10 @@ try{
     window.__flowRequests.push(url.searchParams.get('chat'))
     return Response.json({jobs:Array.from({length:8},(_,i)=>({id:'job-'+i,chat_id:flow,kind:'chat',status:'completed',message:'Question '+i,reply:('Response '+i+' ').repeat(100),created_at:new Date(2026,11,8,10,i).toISOString(),finished_at:new Date(2026,11,8,10,i,30).toISOString(),result:{}})),hasMore:false})
    }
-   return original(input,options)
+   if(url.pathname==='/api/agent/vm/send'){window.__flowSend=JSON.parse(options.body);return Response.json({id:'test-send'})}
+   const response=await original(input,options)
+   if(url.pathname==='/api/agent/vm'){const state=await response.json();state.power='online';state.hosts=[{id:'host',online:true,capabilities:{signedIn:true,runtime:'codex'}}];return Response.json(state)}
+   return response
   }
  },{flow})
  await page.goto(process.env.PLANNER_TEST_URL||'http://127.0.0.1:5181')
@@ -37,5 +40,9 @@ try{
  await page.setViewportSize({width:390,height:844});await page.waitForTimeout(200)
  await panel.getByRole('button',{name:'Close Main Chat',exact:true}).click();await panel.waitFor({state:'hidden'});await open.click();await page.waitForTimeout(200)
  assert(await bottom()<3,'Phone sheet also starts at the bottom')
+ await panel.locator('#assistant-message').fill('Routing check')
+ await panel.getByRole('button',{name:'Send message',exact:true}).click()
+ await page.waitForFunction(()=>window.__flowSend)
+ assert.equal(await page.evaluate(()=>window.__flowSend.chatId),flow,'Sends target the dedicated Flow Codex chat')
  console.log('PASS: dedicated Codex conversation, newest message on first open/reopen, phone and desktop.')
 }finally{await browser.close()}

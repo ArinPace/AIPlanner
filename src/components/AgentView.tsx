@@ -50,6 +50,7 @@ export function AgentView({ active, sidebar, setSidebar, username,initialChatId 
   const [hasOlder,setHasOlder]=useState(cachedMain?.hasMore||false)
   const [loadingOlder,setLoadingOlder]=useState(false)
   const {message,setMessage,selectDraft}=useChatDraft(username)
+  useEffect(()=>{if(initialChatId)selectDraft(initialChatId)},[initialChatId,selectDraft])
   const [dictating,setDictating]=useState(false)
   const [attachments,setAttachments]=useState<ChatAttachment[]>([])
   const [preparingAttachments,setPreparingAttachments]=useState(false)
