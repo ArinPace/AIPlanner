@@ -1,0 +1,22 @@
+import {chromium} from 'playwright-core'
+import fs from 'node:fs'
+import assert from 'node:assert/strict'
+const source=fs.readFileSync('ios/AIPlanner/PlannerWebView.swift','utf8')
+const bootstrap=source.split('private static let codexCloudScript = #"""')[1].split('"""#')[0]
+const snapshot=source.split('private var snapshotScript: String { """')[1].split('""" }')[0].replaceAll('\\\\','\\')
+const browser=await chromium.launch({executablePath:'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true})
+try{
+ const page=await browser.newPage();await page.route('https://chatgpt.com/**',r=>r.fulfill({body:'<html></html>',contentType:'text/html'}));await page.goto('https://chatgpt.com/')
+ const prepare=()=>page.evaluate(async code=>await new (Object.getPrototypeOf(async function(){}).constructor)('fresh',code)(true),bootstrap)
+ await page.setContent('<button data-sidebar-destination="builtin:codex" data-selected>Codex</button><div data-codex-composer="true" contenteditable="true"></div><button aria-label="Location"><svg><use href="icons.svg#codex-icon-cloud-bottom-dash-light-16"/></svg>Default environment</button>')
+ assert.deepEqual(await prepare(),{codex:true,cloud:true})
+ await page.setContent('<div contenteditable="true" role="textbox">Ordinary Work chat</div>')
+ await assert.rejects(prepare(),/dedicated Codex page is unavailable/)
+ await page.goto('https://chatgpt.com/local/11111111-1111-4111-8111-111111111111')
+ const receipt='[Planner relay receipt: 22222222-2222-4222-8222-222222222222]'
+ await page.setContent(`<textarea></textarea><div data-turn-key="current"><div data-markdown-text-tone="user-message">${receipt}</div><div data-local-conversation-final-assistant="true"><div data-response-annotation-target="codex-answer" data-final-response="true"><div data-markdown-text-style="assistant-message">Cloud response</div><button aria-label="Read aloud"></button></div></div></div>`)
+ const check=()=>page.evaluate(({code,receipt})=>{window.__plannerComposer=()=>document.querySelector('textarea');window.__plannerPendingPrompt=receipt;return eval(code)},{code:snapshot,receipt})
+ let state=await check();assert(state.final);assert(state.attributed);assert.equal(state.replyKey,'codex-answer');assert.equal(state.text,'Cloud response')
+ await page.locator('[data-final-response]').evaluate(n=>n.removeAttribute('data-final-response'));assert.equal((await check()).final,false,'Intermediate Codex output cannot finish the relay')
+ console.log('PASS: dedicated Codex composer and Cloud location required; Work rejected; Codex completion and receipt attribution verified.')
+}finally{await browser.close()}

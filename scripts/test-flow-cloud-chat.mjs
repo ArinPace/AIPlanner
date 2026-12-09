@@ -6,7 +6,7 @@ try{
  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true})
  await page.addInitScript({content:'globalThis.__plannerFixtureSignedIn=true;'+fs.readFileSync('ios/AIPlanner/UITestFixture.js','utf8')})
  await page.addInitScript(()=>{
-  window.plannerNativeChatGPTPortal=true;window.plannerNativeChatGPTRelayVersion=9;window.__relaySends=[];window.__vmCalls=[];window.__cloudSaves=[]
+  window.plannerNativeChatGPTPortal=true;window.plannerNativeCodexCloudRelay=true;window.plannerNativeChatGPTRelayVersion=9;window.__relaySends=[];window.__vmCalls=[];window.__cloudSaves=[]
   let sent=false
   window.webkit={messageHandlers:{plannerNative:{postMessage:async input=>{
    if(input.action==='chatGPTRelaySend'){window.__relaySends.push(input);sent=true;return {ok:true}}
@@ -20,6 +20,7 @@ try{
    if(url.pathname==='/api/subscription-chat'&&options?.method==='POST'){
     const body=JSON.parse(options.body)
     if(body.action==='tool_begin')return Response.json({turnId:body.turnId,instructions:'Use cloud tools.'})
+    if(body.action==='tool_finish')return Response.json({ok:true})
     if(body.action==='relay_save')window.__cloudSaves.push(body)
    }
    if(url.pathname==='/api/subscription-chat'&&!options?.method){
@@ -41,8 +42,14 @@ try{
  await panel.getByRole('button',{name:'Send message',exact:true}).click()
  await page.waitForFunction(()=>window.__cloudSaves.length===1)
  assert.equal(await page.evaluate(()=>window.__relaySends.length),1)
- assert.equal(await page.evaluate(()=>window.__relaySends[0].work),true,'New relay chat requests website Work mode')
+ assert.equal(await page.evaluate(()=>window.__relaySends[0].mode),'codex-cloud','Relay targets dedicated Codex Cloud, not Work')
  assert.deepEqual(await page.evaluate(()=>window.__vmCalls),[],'Flow never loads or sends VM conversations')
  assert.equal(await page.evaluate(()=>window.__cloudSaves[0].reply),'Cloud relay reply.')
- console.log('PASS: Flow → native website Work relay → cloud transcript; no VM calls; latest messages on open/reopen.')
+ await page.evaluate(()=>window.plannerNativeCodexCloudRelay=false)
+ await panel.getByRole('textbox',{name:'Message ChatGPT',exact:true}).fill('Keep this draft')
+ await panel.getByRole('button',{name:'Send message',exact:true}).click()
+ await panel.getByRole('alert').filter({hasText:'Update the iPhone app'}).waitFor()
+ assert.equal(await page.evaluate(()=>window.__relaySends.length),1,'Older app cannot fall back to Work')
+ assert.equal(await panel.getByRole('textbox',{name:'Message ChatGPT',exact:true}).inputValue(),'Keep this draft')
+ console.log('PASS: Flow → native Codex Cloud relay → cloud transcript; no VM calls; latest messages on open/reopen.')
 }finally{await browser.close()}

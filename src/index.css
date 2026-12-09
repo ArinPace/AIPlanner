@@ -3604,3 +3604,11 @@ html:not([data-iphone-app=true]) .app-header .calendar-date-navigation .today-bt
  html:not([data-iphone-app=true]) .sidebar-calendar-controls .sidebar-view-switch button { height:42px; padding-block:0; }
  html:not([data-iphone-app=true]) .event-type-filter { padding-top:14px; }
 }
+
+.tag-list .tag-item input[type=checkbox]:checked::after { left:7px; }
+.tag-delete-popover { position:fixed; inset:auto; margin:0; width:min(280px,calc(100vw - 24px)); padding:16px; border:1px solid var(--line); border-radius:16px; color:var(--text); background:var(--panel); box-shadow:var(--shadow-lg); }
+.tag-delete-popover::backdrop { background:#0002; }
+.tag-delete-popover h3 { margin:0 0 8px; font-size:16px; }
+.tag-delete-popover p { margin:0 0 16px; color:var(--muted); font-size:13px; line-height:1.5; }
+.tag-delete-popover > div { display:flex; justify-content:flex-end; gap:8px; }
+.tag-confirm-delete { border:0; border-radius:10px; padding:8px 12px; background:var(--danger,#c5221f); color:var(--panel); font:inherit; font-size:13px; font-weight:600; }

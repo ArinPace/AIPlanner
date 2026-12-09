@@ -35,7 +35,7 @@ import { YearView } from './components/YearView'
 import { adoptCalendarRevision, emptyCalendar, getSession, getToken, loadCalendar, loadFiles, logout, saveCalendar, setToken } from './lib/api'
 import { isEventVisible } from './lib/colors'
 import {eventType,type ScheduleType} from './lib/eventType'
-import {saveEventGroup,removeEventSeries,detachEventOccurrence} from './lib/eventFolders'
+import {saveEventGroup,removeEventSeries,removeTaggedEvents,detachEventOccurrence} from './lib/eventFolders'
 import {
   addDays,
   addMonths,
@@ -493,12 +493,9 @@ function CalendarApp({ username, onLogout }: { username: string; onLogout: () =>
   function deleteTag(id: string) {
     const tag = tags.find((item) => item.id === id)
     if (!tag) return
-    if (!window.confirm(`Delete the "${tag.name}" tag? Events stay, but they will no longer use this tag.`)) return
     setTags((current) => current.filter((item) => item.id !== id))
     setHiddenTagIds((current) => current.filter((tagId) => tagId !== id))
-    setEvents((current) =>
-      current.map((event) => ({ ...event, tagIds: event.tagIds.filter((tagId) => tagId !== id) })),
-    )
+    setEvents(current=>removeTaggedEvents(current,[id]))
   }
 
   function toggleTag(id: string) {

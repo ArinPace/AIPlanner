@@ -119,3 +119,9 @@ export function detachEventOccurrence(events:CalendarEvent[],id:string,start:str
  const next=normalizeEventFolders([...events.map(event=>event.id===id?{...event,excludedStarts:[...new Set([...(event.excludedStarts||[]),new Date(instant).toISOString()])]}:event),...detached])
  return {events:next,event:next.find(event=>event.id===ids.get(id)||event.mergedEventIds?.includes(ids.get(id)!))!}
 }
+
+/** Tag deletion removes matching series but preserves untagged folder children. */
+export function removeTaggedEvents(events:CalendarEvent[],tagIds:string[]){
+ const tags=new Set(tagIds),removed=new Set(events.filter(event=>event.tagIds.some(id=>tags.has(id))).map(event=>event.id))
+ return normalizeEventFolders(events.filter(event=>!removed.has(event.id)).map(event=>event.folderId&&removed.has(event.folderId)?{...event,folderId:null}:event))
+}

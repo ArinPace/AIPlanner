@@ -33,7 +33,7 @@ try {
  const slider=page.locator('.settings-zoom-row input');assert.equal(await slider.getAttribute('min'),'0.4');await slider.press('Home');assert.equal(await slider.inputValue(),'0.4');await page.getByRole('button',{name:'Close settings',exact:true}).click()
  const del=page.getByRole('button',{name:'Delete Classes',exact:true})
  assert.equal(await del.evaluate(el=>getComputedStyle(el).opacity),'1')
- page.once('dialog',dialog=>dialog.dismiss());await del.click();assert.equal(await page.locator('[data-sidebar-tag="school"]').count(),1)
- page.once('dialog',dialog=>dialog.accept());await del.click();assert.equal(await page.locator('[data-sidebar-tag="school"]').count(),0)
+ await del.click();const confirmation=page.getByRole('dialog',{name:'Delete “Classes”?'});await confirmation.waitFor();const prompt=await confirmation.boundingBox(),trash=await del.boundingBox();assert(prompt.x>trash.x,'Confirmation appears beside the delete button');await confirmation.getByRole('button',{name:'Cancel',exact:true}).click();assert.equal(await page.locator('[data-sidebar-tag="school"]').count(),1)
+ await del.click();await confirmation.getByRole('button',{name:'Delete tag and events',exact:true}).click();assert.equal(await page.locator('[data-sidebar-tag="school"]').count(),0);assert.equal(await page.locator('[data-calendar-tags="school"]').count(),0);assert(await page.locator('[data-calendar-tags="study"]').count()>0,'Unrelated tagged events remain')
  console.log('Tag bulk visibility, colors, hover spotlight, pointer/keyboard ordering and confirmed deletion passed')
 } finally {await browser.close()}

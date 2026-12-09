@@ -1,3 +1,4 @@
+import {TagDeletePopover} from './TagDeletePopover'
 import {eventAppearance} from '../lib/eventAppearance'
 import {ScreenTimeIcon} from './Icons'
 import {nativeRequest,supportsScreenTime} from '../lib/platform'
@@ -47,6 +48,7 @@ export function Sidebar({
   onUpdateTag,
   onDeleteTag,
 }: SidebarProps) {
+  const [deleting,setDeleting]=useState<{tag:Tag;anchor:HTMLButtonElement}|null>(null)
   const [hoveredTag,setHoveredTag]=useState<string|null>(null)
   const listRef=useRef<HTMLUListElement>(null)
   const pending=useRef<{id:string;x:number;y:number;row:HTMLLIElement;pointer:number;positions:{id:string;center:number}[];height:number;origin:number}|null>(null)
@@ -118,6 +120,7 @@ export function Sidebar({
         <div hidden><FixedCalendarSync/></div>
       </section>
 
+      {deleting&&<TagDeletePopover tag={deleting.tag} anchor={deleting.anchor} count={events.filter(event=>event.tagIds.includes(deleting.tag.id)).length} onCancel={()=>setDeleting(null)} onDelete={()=>{onDeleteTag(deleting.tag.id);setDeleting(null)}}/>}
       <section className="tag-section">
         <div className="tag-section-head">
           <h2>Tags <button type="button" className="tag-select-all icon-btn" aria-label={allSelected?'Unselect all tags':'Select all tags'} title={allSelected?'Unselect all tags':'Select all tags'} onClick={onToggleAllTags}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/>{allSelected?<path d="M8 12h8"/>:<path d="m7 12 3 3 7-7"/>}</svg></button></h2>
@@ -188,7 +191,7 @@ export function Sidebar({
                   type="button"
                   className="icon-btn tag-delete"
                   aria-label={`Delete ${tag.name}`}
-                  onClick={() => onDeleteTag(tag.id)}
+                  onClick={event=>setDeleting({tag,anchor:event.currentTarget})}
                 >
                   <TrashIcon size={14} />
                 </button>

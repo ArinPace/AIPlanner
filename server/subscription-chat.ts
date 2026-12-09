@@ -69,7 +69,7 @@ export async function handleSubscriptionChat(request:Request,username:string){
  // Never fall back to API-key billing, the Agent VM, or a browser extension.
  if(input.action==='send'||input.action==='connect')throw new ApiError(409,'ChatGPT subscription sign-in is not configured yet. Hosted access requires an approved Sign in with ChatGPT integration. Your draft has been kept.')
  if(input.action==='relay_bind'){
-  const args=z.object({chatId:z.string().uuid(),url:z.string().regex(/^https:\/\/chatgpt\.com\/(?:g\/[A-Za-z0-9_-]+\/)?c\/[A-Za-z0-9_-]+$/)}).parse(input)
+  const args=z.object({chatId:z.string().uuid(),url:z.string().regex(/^https:\/\/chatgpt\.com\/(?:(?:g\/[A-Za-z0-9_-]+\/)?c\/[A-Za-z0-9_-]+|local\/[a-fA-F0-9-]{36})$/)}).parse(input)
   const chat=await owned(username,args.chatId)
   if(chat.provider_url===args.url)return json({ok:true})
   if(chat.provider_url)throw new ApiError(409,'This chat is already linked to another ChatGPT conversation. Refresh before syncing.')

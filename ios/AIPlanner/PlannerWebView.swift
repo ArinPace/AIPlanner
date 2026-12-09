@@ -23,7 +23,7 @@ struct PlannerWebView: UIViewRepresentable {
         config.websiteDataStore = .default()
         config.allowsInlineMediaPlayback = true
         config.userContentController.addScriptMessageHandler(context.coordinator, contentWorld: .page, name: "plannerNative")
-        config.userContentController.addUserScript(WKUserScript(source: "window.plannerNativeGmailAccounts=true;window.plannerNativeScreenTime=true;window.plannerNativeChatGPTPortal=true;window.plannerNativeChatGPTRelayVersion=9;document.addEventListener('DOMContentLoaded',()=>{document.documentElement.dataset.iphoneApp='true';document.documentElement.dataset.edgeToEdge='true';const inset=document.createElement('style');inset.id='planner-native-safe-area';inset.textContent=':root[data-iphone-app=true] .app-shell{padding-top:env(safe-area-inset-top);box-sizing:border-box}';document.head.append(inset)});", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        config.userContentController.addUserScript(WKUserScript(source: "window.plannerNativeGmailAccounts=true;window.plannerNativeScreenTime=true;window.plannerNativeChatGPTPortal=true;window.plannerNativeChatGPTRelayVersion=10;window.plannerNativeCodexCloudRelay=true;document.addEventListener('DOMContentLoaded',()=>{document.documentElement.dataset.iphoneApp='true';document.documentElement.dataset.edgeToEdge='true';const inset=document.createElement('style');inset.id='planner-native-safe-area';inset.textContent=':root[data-iphone-app=true] .app-shell{padding-top:env(safe-area-inset-top);box-sizing:border-box}';document.head.append(inset)});", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         config.userContentController.addUserScript(WKUserScript(source: """
             document.addEventListener('click', event => {
               const link = event.target instanceof Element && event.target.closest('a[href]');
@@ -325,7 +325,7 @@ struct PlannerWebView: UIViewRepresentable {
                             guard let text = body["text"] as? String, let chatId = body["chatId"] as? String, UUID(uuidString: chatId) != nil, !text.isEmpty, text.count <= 100000 else { throw NativeError("Choose a chat and enter a message.") }
                             relayOperationActive = true; defer { relayOperationActive = false }
                             attachRelayForRun()
-                            do { try await controller.send(text: text, chatId: chatId, files: body["files"] as? [[String: Any]] ?? [], providerURL: body["url"] as? String, workMode: body["work"] as? Bool == true, context: body["context"] as? String ?? "", turnId:body["turnId"] as? String) } catch { parkRelay(); throw error }
+                            do { try await controller.send(text: text, chatId: chatId, files: body["files"] as? [[String: Any]] ?? [], providerURL: body["url"] as? String, workMode: body["work"] as? Bool == true, codexCloud: body["mode"] as? String == "codex-cloud", context: body["context"] as? String ?? "", turnId:body["turnId"] as? String) } catch { parkRelay(); throw error }
                             replyHandler(["ok": true, "url": controller.conversationLink(chatId: chatId) as Any? ?? NSNull()], nil); return
                         }
                         if action == "chatGPTRelayStop" { try await controller.stopRelay(); parkRelay(); replyHandler(["ok": true], nil); return }
@@ -1116,7 +1116,7 @@ return {url:location.origin+location.pathname,name:projectName,created};
     // BEGIN_CHAT_COMPOSER_READER
     private static var composerReader: String { #"""
 // WebKit innerText can include CSS-generated placeholder text. It is not a draft.
-window.__plannerComposer=()=>{const visible=n=>n&&n.getClientRects().length;return [...document.querySelectorAll('#prompt-textarea,[data-composer-markdown][contenteditable="true"]')].find(visible)||[...document.querySelectorAll('[role="textbox"][contenteditable="true"],textarea')].find(visible)};
+window.__plannerComposer=()=>{const visible=n=>n&&n.getClientRects().length;return (window.__plannerCodexCloud?[...document.querySelectorAll('[data-codex-composer="true"][contenteditable="true"]')].find(visible):null)||[...document.querySelectorAll('#prompt-textarea,[data-composer-markdown][contenteditable="true"]')].find(visible)||[...document.querySelectorAll('[role="textbox"][contenteditable="true"],textarea')].find(visible)};
 window.__plannerComposerText=box=>{
  if(!box)return '';if(box.tagName==='TEXTAREA')return box.value;
  const clean=box.cloneNode(true);
@@ -1158,7 +1158,7 @@ window.__plannerSignInState=()=>{
 };
 window.__plannerScrollLatest=()=>{
  const jump=node=>{const previous=node.style.scrollBehavior;node.style.scrollBehavior='auto';node.scrollTop=node.scrollHeight;node.style.scrollBehavior=previous};
- const seed=[...document.querySelectorAll('[data-turn-key],[data-message-author-role="user"],[data-content-search-unit-key$=":user"]')].at(-1);
+ const seed=[...document.querySelectorAll('[data-turn-key],[data-message-author-role="user"],[data-content-search-unit-key$=":user"],[data-markdown-text-tone="user-message"]')].at(-1);
  for(let node=seed?.parentElement;node;node=node.parentElement){if(node.scrollHeight>node.clientHeight+1&&/auto|scroll/.test(getComputedStyle(node).overflowY))jump(node)}
  const root=document.scrollingElement;if(root&&root.scrollHeight>root.clientHeight+1)jump(root);
 };
@@ -1360,6 +1360,32 @@ return {selectedModel:window.__plannerSelectedModel||'',sliders:ranges,summary:(
       document.addEventListener('focusin',event=>{prepare(event.target);if(suppressed&&editable(event.target)&&!window.__plannerRelayEditing)queueMicrotask(()=>{if(suppressed&&document.activeElement===event.target&&!window.__plannerRelayEditing)event.target.blur()})},true);
     })();
     """#
+    private static let codexCloudScript = #"""
+    const visible=n=>n&&n.getClientRects().length;
+    const wait=async(read,message)=>{for(let i=0;i<100;i++){const value=read();if(value)return value;await new Promise(r=>setTimeout(r,100))}throw Error(message)};
+    if(location.origin!=='https://chatgpt.com')throw Error('Open the signed-in ChatGPT session first.');
+    const composer=()=>[...document.querySelectorAll('[data-codex-composer="true"][contenteditable="true"]')].find(visible);
+    const nav=()=>document.querySelector('button[data-sidebar-destination="builtin:codex"]');
+    if(!composer()||!nav()?.hasAttribute('data-selected')){
+     const codex=nav()||[...document.querySelectorAll('button')].find(n=>(n.getAttribute('aria-label')||n.innerText||'').trim()==='Codex');
+     if(!codex)throw Error('The dedicated Codex page is unavailable in this ChatGPT session. No message was sent to ChatGPT Work.');
+     codex.click();await wait(()=>composer(),'Codex did not open. No message was sent.');
+    }
+    const tryCloud=[...document.querySelectorAll('button')].find(n=>visible(n)&&(n.getAttribute('aria-label')||n.innerText||'').trim()==='Try cloud');
+    if(tryCloud){tryCloud.click();await wait(()=>!visible(tryCloud),'Finish Codex Cloud setup before sending.');}
+    if(fresh){
+     if(location.pathname.startsWith('/local/'))throw Error('Codex opened an existing chat. Start a new Codex chat before continuing; no message was sent.');
+     const locationButton=await wait(()=>[...document.querySelectorAll('button[aria-label="Location"]')].find(visible),'Codex Cloud location control is unavailable. No message was sent.');
+     const cloudSelected=()=>!!locationButton.querySelector('use[href*="#codex-icon-cloud-"]');
+     if(!cloudSelected()){
+      locationButton.click();const cloud=await wait(()=>[...document.querySelectorAll('[role="menuitem"],[role="menuitemradio"],button')].find(n=>visible(n)&&/^Cloud(?:\s|$)/.test(n.innerText||'')),'Choose Cloud in the Codex location menu. No message was sent.');
+      cloud.click();await wait(cloudSelected,'Codex Cloud was not confirmed. No message was sent.');
+     }
+     if(!cloudSelected())throw Error('Codex must use Cloud, not This computer. No message was sent.');
+    }
+    window.__plannerCodexCloud=true;
+    return {codex:true,cloud:fresh?true:null};
+    """#
     private var snapshotScript: String { """
     (()=>{const visible=n=>!!n.getClientRects().length;
     const box=window.__plannerComposer();
@@ -1380,7 +1406,7 @@ return {selectedModel:window.__plannerSelectedModel||'',sliders:ranges,summary:(
     const normalized=value=>(value||'').replace(/\\s+/g,' ').trim();
     const expected=normalized(window.__plannerPendingPrompt);
     let user=workTurn?.querySelector('[data-content-search-unit-key$=":user"]');
-    if(!user&&last)user=[...document.querySelectorAll('[data-message-author-role="user"],[data-content-search-unit-key$=":user"]')].filter(n=>n.compareDocumentPosition(last)&Node.DOCUMENT_POSITION_FOLLOWING).at(-1);
+    if(!user&&last)user=[...document.querySelectorAll('[data-message-author-role="user"],[data-content-search-unit-key$=":user"],[data-markdown-text-tone="user-message"]')].filter(n=>n.compareDocumentPosition(last)&Node.DOCUMENT_POSITION_FOLLOWING).at(-1);
     const receipt=expected.match(/^\\[Planner relay receipt: [A-F0-9-]{36}\\]/i)?.[0];
     const attributed=!expected||!!user&&normalized(user.textContent).includes(receipt||expected);
     if(expected&&!attributed&&user){const expand=[...user.querySelectorAll('button')].find(n=>/^Show more$/i.test(label(n)));expand?.click()}
@@ -1438,8 +1464,8 @@ return {selectedModel:window.__plannerSelectedModel||'',sliders:ranges,summary:(
     const messageNode=last?.closest('[data-chatgpt-selection-message-id]')||last?.querySelector('[data-chatgpt-selection-message-id]');
     const outputScope=workFinal||turn;
     const outputs=outputScope?[...outputScope.querySelectorAll('a[download],a[href^="sandbox:"],a[href*="/backend-api/files/"],a[href*="/backend-api/estuary/content"],button[aria-label^="Download "],button[aria-label="Save image"],[data-file-reference="true"][role="button"][aria-label^="Download "]')].map((node,index)=>{node.dataset.plannerDownloadId ||= (messageNode?.getAttribute('data-chatgpt-selection-message-id')||last?.getAttribute('data-message-id')||turn?.id||crypto.randomUUID())+':'+index;let cardName='';if(node.getAttribute('aria-label')==='Download file'){for(let parent=node.parentElement,depth=0;parent&&depth<6;parent=parent.parentElement,depth++){const preview=[...parent.querySelectorAll('button[aria-label]')].find(n=>/^Open preview of /i.test(n.getAttribute('aria-label')));if(preview){cardName=preview.getAttribute('aria-label').replace(/^Open preview of /i,'');break}}}const name=(node.getAttribute('download')||cardName||node.innerText||node.getAttribute('aria-label')||'Download file').trim();return {key:node.dataset.plannerDownloadId,name:(cardName?name:name.replace(/^Download (?=.+[.][A-Za-z0-9]{1,12}$)/i,'')).slice(0,240)}}):[];
-    const replyKey=messageNode?.getAttribute('data-chatgpt-selection-message-id')||last?.getAttribute('data-message-id')||last?.closest('[data-message-id]')?.getAttribute('data-message-id')||turn?.id||turn?.getAttribute('data-testid')||'';
-    return {attributed,messages,credentialRequired,files:outputs,ready:!!box,needsLogin:(!box&&guest)||(!secureForm&&[...document.querySelectorAll('input[type="password"]')].some(n=>window.__plannerSignInCurrent?.(n))),guest,interaction,running,count:replies.length,replyKey,text:response,final:workTurn?!!workFinal&&!!workTurn.querySelector('[data-talvt-turn-state="complete"]'):!!turn?.querySelector(completionSelector),url:location.href};})()
+    const replyKey=last?.closest('[data-response-annotation-target]')?.getAttribute('data-response-annotation-target')||messageNode?.getAttribute('data-chatgpt-selection-message-id')||last?.getAttribute('data-message-id')||last?.closest('[data-message-id]')?.getAttribute('data-message-id')||turn?.id||turn?.getAttribute('data-testid')||'';
+    return {attributed,messages,credentialRequired,files:outputs,ready:!!box,needsLogin:(!box&&guest)||(!secureForm&&[...document.querySelectorAll('input[type="password"]')].some(n=>window.__plannerSignInCurrent?.(n))),guest,interaction,running,count:replies.length,replyKey,text:response,final:workTurn?!!workFinal&&(!!workTurn.querySelector('[data-talvt-turn-state="complete"]')||(location.pathname.startsWith("/local/")&&!!workFinal.querySelector('[data-final-response="true"]')&&!!workFinal.querySelector(completionSelector))):!!turn?.querySelector(completionSelector),url:location.href};})()
     """ }
     private func snapshot() async throws -> [String: Any] {
         loadViewIfNeeded()
@@ -1645,7 +1671,8 @@ document.addEventListener('click',event=>capture(event.target.closest?.('a[href]
     }
     func resume(chatId:String,turnId:String,providerURL:String?) async throws -> [String:Any] {
         guard pendingChat == nil || pendingChat == chatId else {throw NativeError("Another reply is already active.")}
-        guard let target=canonicalConversation(providerURL) ?? canonicalConversation(UserDefaults.standard.string(forKey:"chatgpt-conversation:"+account+":"+chatId)),let saved=UserDefaults.standard.string(forKey:"chatgpt-project:"+account+":Test"),let project=URL(string:saved),Self.belongsToProject(target,project:project) else {throw NativeError("The existing conversation link must be recovered in ChatGPT first.")}
+        guard let target=canonicalConversation(providerURL) ?? canonicalConversation(UserDefaults.standard.string(forKey:"chatgpt-conversation:"+account+":"+chatId)) else {throw NativeError("The existing conversation link must be recovered first.")}
+        if !target.path.hasPrefix("/local/"){guard let saved=UserDefaults.standard.string(forKey:"chatgpt-project:"+account+":Test"),let project=URL(string:saved),Self.belongsToProject(target,project:project) else {throw NativeError("The existing conversation link must be recovered in ChatGPT first.")}}
         let ticket=UserDefaults.standard.dictionary(forKey:"chatgpt-relay-request:"+account+":"+chatId)
         if let previous=ticket?["turnId"] as? String,previous != turnId {throw NativeError("This device has a different request receipt. Review the existing session.")}
         let receipt=ticket?["receipt"] as? String ?? "Planner relay response ID: "+turnId
@@ -1663,7 +1690,7 @@ document.addEventListener('click',event=>capture(event.target.closest?.('a[href]
         pendingChat=chatId;loadedChat=chatId;pendingURL=target.path;baseline = -1;baselineReplyKey="";baselineReplyText="";lastText="";sawRunning=false;changedAt=Date();startedAt=Date()
         return ["url":target.absoluteString]
     }
-    func send(text: String, chatId: String, files: [[String: Any]] = [], providerURL: String? = nil, workMode: Bool = false, context: String = "", turnId:String? = nil) async throws {
+    func send(text: String, chatId: String, files: [[String: Any]] = [], providerURL: String? = nil, workMode: Bool = false, codexCloud: Bool = false, context: String = "", turnId:String? = nil) async throws {
         guard pendingChat == nil else { throw NativeError("A ChatGPT reply is still pending. Open the session before retrying.") }
         let key = "chatgpt-conversation:" + account + ":" + chatId
         // Keep the same provider conversation across failures and app restarts.
@@ -1674,11 +1701,12 @@ document.addEventListener('click',event=>capture(event.target.closest?.('a[href]
         }
         let receipt = "[Planner relay receipt: " + UUID().uuidString + "]"
         let text = receipt + "\n\n" + text
-        traceRelay("project-start"); let project = try await ensureRelayProject(); traceRelay("project-ready")
+        if codexCloud,let stored,!stored.path.hasPrefix("/local/"){throw NativeError("Flow requires a dedicated Codex Cloud conversation, not ChatGPT Work. No message was sent.")}
+        traceRelay("project-start"); let project:URL? = codexCloud ? nil : try await ensureRelayProject(); traceRelay("project-ready")
         if let project, let stored, !Self.belongsToProject(stored, project: project) {
             throw NativeError("This linked ChatGPT conversation is outside Test. Move it into the Test project in ChatGPT before continuing. No message was sent and no replacement chat was created.")
         }
-        let target = stored.flatMap { $0.scheme == "https" && $0.host == "chatgpt.com" && $0.path.contains("/c/") ? $0 : nil } ?? project ?? URL(string: "https://chatgpt.com/")!
+        let target = stored.flatMap { $0.scheme == "https" && $0.host == "chatgpt.com" && ($0.path.contains("/c/") || $0.path.hasPrefix("/local/")) ? $0 : nil } ?? project ?? URL(string: "https://chatgpt.com/")!
         if stored == nil && project != nil && browser.url?.absoluteString != target.absoluteString { documentCommitted = false; browser.load(URLRequest(url: target, timeoutInterval: 30)) }
         else if stored != nil && browser.url?.absoluteString != target.absoluteString { documentCommitted = false; browser.load(URLRequest(url: target, timeoutInterval: 30)) }
         else if let loadedChat, loadedChat != chatId {
@@ -1709,6 +1737,11 @@ document.addEventListener('click',event=>capture(event.target.closest?.('a[href]
         guard state["ready"] as? Bool == true, state["needsLogin"] as? Bool != true else { throw NativeError("Sign into ChatGPT using Connect ChatGPT, then return to Planner.") }
         guard state["running"] as? Bool != true else { throw NativeError("ChatGPT is already working. Open the session to check it first.") }
         setInteractive(true); defer { setInteractive(false) }
+        if codexCloud {
+            _ = try await browser.callAsyncJavaScript(Self.codexCloudScript,arguments:["fresh":stored == nil],in:nil,contentWorld:.page)
+            UserDefaults.standard.set(true,forKey:"codex-cloud-verified:"+account+":"+chatId)
+            state = try await snapshot()
+        }
         if stored == nil && project != nil {
             traceRelay("fresh-chat-start")
             _ = try await browser.callAsyncJavaScript(#"""
@@ -1806,7 +1839,7 @@ document.addEventListener('click',event=>capture(event.target.closest?.('a[href]
         preparedFileFingerprint = nil
         traceRelay("submit-confirmed"); submittedDraftFingerprint=SHA256.hash(data:Data(text.trimmingCharacters(in:.whitespacesAndNewlines).utf8)).map{String(format:"%02x",$0)}.joined()
         _ = try? await browser.evaluateJavaScript("window.__plannerHumanDraft=false")
-        pendingChat = chatId; pendingURL = target.path.contains("/c/") ? target.path : nil; baseline = state["count"] as? Int ?? 0; baselineReplyKey = state["replyKey"] as? String ?? ""; baselineReplyText = state["text"] as? String ?? ""; sawRunning = false; lastText = ""; changedAt = Date(); startedAt = Date()
+        pendingChat = chatId; pendingURL = (target.path.contains("/c/") || target.path.hasPrefix("/local/")) ? target.path : nil; baseline = state["count"] as? Int ?? 0; baselineReplyKey = state["replyKey"] as? String ?? ""; baselineReplyText = state["text"] as? String ?? ""; sawRunning = false; lastText = ""; changedAt = Date(); startedAt = Date()
         UserDefaults.standard.set(true, forKey: startedKey)
         if let turnId,UUID(uuidString:turnId) != nil {UserDefaults.standard.set(["turnId":turnId,"receipt":receipt,"confirmed":true],forKey:"chatgpt-relay-request:"+account+":"+chatId)}
         // Capture the link at submission, rather than waiting for a final reply.
@@ -1847,7 +1880,7 @@ document.addEventListener('click',event=>capture(event.target.closest?.('a[href]
     }
     private func canonicalConversation(_ value: String?) -> URL? {
         guard let value, let url = URL(string: value), url.scheme == "https", url.host == "chatgpt.com", url.user == nil,
-              url.path.range(of: #"^/(?:g/[A-Za-z0-9_-]+/)?c/[A-Za-z0-9_-]+$"#, options: .regularExpression) != nil,
+              url.path.range(of: #"^/(?:(?:g/[A-Za-z0-9_-]+/)?c/[A-Za-z0-9_-]+|local/[A-Fa-f0-9-]{36})$"#, options: .regularExpression) != nil,
               url.lastPathComponent != "new" else { return nil }
         return URL(string: "https://chatgpt.com" + url.path)
     }
@@ -1866,7 +1899,7 @@ document.addEventListener('click',event=>capture(event.target.closest?.('a[href]
         guard let chatId = pendingChat else { state["phase"] = "idle"; return state }
         state["phase"] = "working"
         if let parsed = canonicalConversation(state["url"] as? String) {
-            if let value = UserDefaults.standard.string(forKey: "chatgpt-project:" + account + ":Test"), let project = URL(string: value), !Self.belongsToProject(parsed, project: project) {
+            if !parsed.path.hasPrefix("/local/"),let value = UserDefaults.standard.string(forKey: "chatgpt-project:" + account + ":Test"), let project = URL(string: value), !Self.belongsToProject(parsed, project: project) {
                 state["phase"] = "attention"; state["text"] = ""; state["message"] = "ChatGPT left the Test project. Move this conversation back into Test before continuing."; return state
             }
             if let expected = pendingURL, URL(fileURLWithPath: expected).lastPathComponent != parsed.lastPathComponent { state["phase"] = "attention"; state["text"] = ""; state["message"] = "ChatGPT changed conversations. Open the session to check before retrying."; return state }
@@ -1921,7 +1954,7 @@ return {url:urls[0]||null};
     }
     func mirrorConversation(url: String, patch: [String: Any], expected: [String: Any]?) async throws -> [String: Any] {
         guard pendingChat == nil, let target = URL(string: url), target.scheme == "https", target.host == "chatgpt.com", target.query == nil, target.fragment == nil, target.user == nil,
-              target.path.range(of: #"^/(?:g/[A-Za-z0-9_-]+/)?c/[A-Za-z0-9_-]+$"#, options: .regularExpression) != nil else { throw NativeError("Choose an idle, linked ChatGPT conversation.") }
+              target.path.range(of: #"^/(?:(?:g/[A-Za-z0-9_-]+/)?c/[A-Za-z0-9_-]+|local/[A-Fa-f0-9-]{36})$"#, options: .regularExpression) != nil else { throw NativeError("Choose an idle, linked ChatGPT conversation.") }
         let deletionKey = "chatgpt-deleted:" + account + ":" + target.path
         if let known = UserDefaults.standard.dictionary(forKey: deletionKey) {
             if patch["deleted"] as? Bool == false { throw NativeError("ChatGPT deletion is permanent. Restore the Planner copy as a separate chat instead.") }
