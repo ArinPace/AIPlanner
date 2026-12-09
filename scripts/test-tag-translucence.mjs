@@ -25,6 +25,9 @@ try{
  for(const theme of ['light','dark']){
   await page.locator('html').evaluate((e,t)=>e.dataset.theme=t,theme)
   assert.notEqual(await card('solid').first().evaluate(e=>getComputedStyle(e).backgroundColor),await card('soft').first().evaluate(e=>getComputedStyle(e).backgroundColor),'Tags control fill independently in '+theme)
+  assert.equal(await card('solid').first().evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(213, 0, 0)','Solid tags retain the full chosen color in '+theme)
+  const alpha=await card('soft').first().evaluate(e=>{const n=document.createElement('canvas');n.width=n.height=1;const ctx=n.getContext('2d');ctx.fillStyle=getComputedStyle(e).backgroundColor;ctx.fillRect(0,0,1,1);return ctx.getImageData(0,0,1,1).data[3]})
+  assert(Math.abs(alpha-51)<=1,'Translucent tags retain 20% alpha in '+theme)
   for(const id of ['solid','soft']){
    const check=page.getByRole('checkbox',{name:'Show '+(id==='solid'?'Solid':'Soft')+' events',exact:true})
    assert.equal(await check.evaluate(e=>getComputedStyle(e).backgroundColor),await card(id).first().evaluate(e=>getComputedStyle(e).backgroundColor),'Tag checkmark mirrors its events')
