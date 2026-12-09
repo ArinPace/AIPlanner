@@ -13,7 +13,7 @@ final class PlannerUITests: XCTestCase {
     private func clearComposer(_ input:XCUIElement) {
         var readySince:Date?
         let stable=XCTNSPredicateExpectation(predicate:NSPredicate{_,_ in
-            guard input.exists,input.isEnabled else {readySince=nil;return false}
+            guard input.exists,input.isEnabled,!XCUIApplication().webViews["plannerWebView"].buttons["Stop reply"].exists else {readySince=nil;return false}
             if readySince == nil {readySince=Date()};return Date().timeIntervalSince(readySince!)>=1
         },object:XCUIApplication())
         XCTAssertEqual(XCTWaiter.wait(for:[stable],timeout:60),.completed,"Wait for recovery to finish before editing a draft")
@@ -60,13 +60,14 @@ final class PlannerUITests: XCTestCase {
         }
         let nonce=String(UUID().uuidString.prefix(6)),ack="ACK-"+nonce,code="LANTERN-"+nonce
         func send(_ prompt: String, expected: String) {
+            let savedCopies=web.buttons.matching(identifier:"Copy message").count
             clear(input); input.typeText(prompt)
             let send = web.buttons["Send message"]
             expectation(for: NSPredicate(format: "enabled == true"), evaluatedWith: send); waitForExpectations(timeout: 45)
             liveQARequestMayBeActive=true;send.tap()
             XCTAssertFalse(web.buttons["Review ChatGPT draft"].waitForExistence(timeout: 5), "Stale generated drafts must recover automatically")
             let reply = web.staticTexts[expected].firstMatch
-            let settled=XCTNSPredicateExpectation(predicate:NSPredicate{_,_ in reply.exists || (input.isEnabled && !web.buttons["Stop reply"].exists)},object:app)
+            let settled=XCTNSPredicateExpectation(predicate:NSPredicate{_,_ in reply.exists && web.buttons.matching(identifier:"Copy message").count>=savedCopies+2},object:app)
             XCTAssertEqual(XCTWaiter.wait(for:[settled],timeout:150),.completed)
             XCTAssertTrue(reply.exists, "The exact live response must return to Planner")
             expectation(for: NSPredicate(format: "enabled == true"), evaluatedWith: input); waitForExpectations(timeout: 30)

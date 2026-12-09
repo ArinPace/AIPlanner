@@ -1383,7 +1383,7 @@ return {selectedModel:window.__plannerSelectedModel||'',sliders:ranges,summary:(
     if(location.origin!=='https://chatgpt.com')throw Error('Open the signed-in ChatGPT session first.');
     const composer=()=>[...document.querySelectorAll('[data-codex-composer="true"][contenteditable="true"]')].find(visible);
     const nav=()=>document.querySelector('button[data-sidebar-destination="builtin:codex"]');
-    if(!composer()||!nav()?.hasAttribute('data-selected')){
+    if(!composer()){
      // On phones the product destinations mount only after opening the sidebar.
      const buttons=()=>[...document.querySelectorAll('button')].filter(visible);
      const label=n=>(n.getAttribute('aria-label')||n.innerText||'').trim();
@@ -1491,7 +1491,11 @@ return {selectedModel:window.__plannerSelectedModel||'',sliders:ranges,summary:(
     const outputScope=workFinal||turn;
     const outputs=outputScope?[...outputScope.querySelectorAll('a[download],a[href^="sandbox:"],a[href*="/backend-api/files/"],a[href*="/backend-api/estuary/content"],button[aria-label^="Download "],button[aria-label="Save image"],[data-file-reference="true"][role="button"][aria-label^="Download "]')].map((node,index)=>{node.dataset.plannerDownloadId ||= (messageNode?.getAttribute('data-chatgpt-selection-message-id')||last?.getAttribute('data-message-id')||turn?.id||crypto.randomUUID())+':'+index;let cardName='';if(node.getAttribute('aria-label')==='Download file'){for(let parent=node.parentElement,depth=0;parent&&depth<6;parent=parent.parentElement,depth++){const preview=[...parent.querySelectorAll('button[aria-label]')].find(n=>/^Open preview of /i.test(n.getAttribute('aria-label')));if(preview){cardName=preview.getAttribute('aria-label').replace(/^Open preview of /i,'');break}}}const name=(node.getAttribute('download')||cardName||node.innerText||node.getAttribute('aria-label')||'Download file').trim();return {key:node.dataset.plannerDownloadId,name:(cardName?name:name.replace(/^Download (?=.+[.][A-Za-z0-9]{1,12}$)/i,'')).slice(0,240)}}):[];
     const replyKey=last?.closest('[data-response-annotation-target]')?.getAttribute('data-response-annotation-target')||messageNode?.getAttribute('data-chatgpt-selection-message-id')||last?.getAttribute('data-message-id')||last?.closest('[data-message-id]')?.getAttribute('data-message-id')||turn?.id||turn?.getAttribute('data-testid')||'';
-    return {attributed,messages,credentialRequired,files:outputs,ready:!!box,needsLogin:(!box&&guest)||(!secureForm&&[...document.querySelectorAll('input[type="password"]')].some(n=>window.__plannerSignInCurrent?.(n))),guest,interaction,running,count:replies.length,replyKey,text:response,final:workTurn?!!workFinal&&(!!workTurn.querySelector('[data-talvt-turn-state="complete"]')||(location.pathname.startsWith("/local/")&&!!workFinal.querySelector('[data-final-response="true"]')&&!!workFinal.querySelector(completionSelector))):!!turn?.querySelector(completionSelector),url:location.href};})()
+    const historyCount=document.querySelectorAll('[data-message-author-role="user"],[data-markdown-text-tone="user-message"]').length+replies.length;
+    const latestUser=[...document.querySelectorAll('[data-message-author-role="user"],[data-markdown-text-tone="user-message"]')].at(-1);
+    const currentFailure=!expected||normalized(latestUser?.textContent).includes(receipt||expected);
+    const providerError=currentFailure&&buttons.some(n=>label(n)==='Choose another model'&&(!latestUser||!!(latestUser.compareDocumentPosition(n)&Node.DOCUMENT_POSITION_FOLLOWING)))?'Codex reports that the selected model is unavailable. Open the session and choose an available model.':null;
+    return {historyCount,providerError,attributed,messages,credentialRequired,files:outputs,ready:!!box,needsLogin:(!box&&guest)||(!secureForm&&[...document.querySelectorAll('input[type="password"]')].some(n=>window.__plannerSignInCurrent?.(n))),guest,interaction,running,count:replies.length,replyKey,text:response,final:workTurn?!!workFinal&&(!!workTurn.querySelector('[data-talvt-turn-state="complete"]')||(location.pathname.startsWith("/local/")&&!!workFinal.querySelector('[data-final-response="true"]')&&!!workFinal.querySelector(completionSelector))):!!turn?.querySelector(completionSelector),url:location.href};})()
     """ }
     private func snapshot() async throws -> [String: Any] {
         loadViewIfNeeded()
@@ -1754,11 +1758,11 @@ document.addEventListener('click',event=>capture(event.target.closest?.('a[href]
             try await Task.sleep(for: .milliseconds(500))
             state = try await snapshot()
             let correctPage = stored != nil ? canonicalConversation(browser.url?.absoluteString)?.lastPathComponent == stored?.lastPathComponent : browser.url?.path == target.path
-            let historyLoaded = stored == nil || (state["count"] as? Int ?? 0) > 0
+            let historyLoaded = stored == nil || (state["historyCount"] as? Int ?? 0) > 0
             if state["needsLogin"] as? Bool == true || state["interaction"] as? Bool == true || (documentCommitted && correctPage && !browser.isLoading && historyLoaded && state["ready"] as? Bool == true) { break }
         }
         let correctPage = stored != nil ? canonicalConversation(browser.url?.absoluteString)?.lastPathComponent == stored?.lastPathComponent : browser.url?.path == target.path
-        guard documentCommitted, correctPage, stored == nil || (state["count"] as? Int ?? 0) > 0 else { throw NativeError("The linked ChatGPT conversation is still loading. Wait and retry; no message was sent.") }
+        guard documentCommitted, correctPage, stored == nil || (state["historyCount"] as? Int ?? 0) > 0 else { throw NativeError("The linked ChatGPT conversation is still loading. Wait and retry; no message was sent.") }
         guard state["interaction"] as? Bool != true else { throw NativeError("A website sign-in is pending. Finish or cancel it in Planner before sending another message.") }
         guard state["ready"] as? Bool == true, state["needsLogin"] as? Bool != true else { throw NativeError("Sign into ChatGPT using Connect ChatGPT, then return to Planner.") }
         guard state["running"] as? Bool != true else { throw NativeError("ChatGPT is already working. Open the session to check it first.") }
@@ -1913,6 +1917,7 @@ document.addEventListener('click',event=>capture(event.target.closest?.('a[href]
     func relayStatus(peek: Bool = false) async throws -> [String: Any] {
         if let webFailure { return ["phase": "attention", "ready": false, "needsLogin": false, "message": webFailure] }
         var state = try await snapshot()
+        if let error=state["providerError"] as? String {state["phase"]="attention";state["message"]=error;return state}
         if siteSignInMode && siteSignInSurfaceActive {state["interaction"]=true}
         #if DEBUG
         var diagnostic = state; diagnostic.removeValue(forKey: "text"); diagnostic.removeValue(forKey: "url")
