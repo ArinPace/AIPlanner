@@ -6,7 +6,6 @@ import {useIntensityCalibration} from './lib/intensityCalibration'
 import {CombinedChecklist} from './components/CombinedChecklist'
 import {occurrenceChecked} from './lib/eventChecklist'
 import {ChecklistSheet} from './components/ChecklistSheet'
-import {useTranslucence} from './lib/translucence'
 import {WeekCardsView} from './components/WeekCardsView'
 import {FREE_TIME_TAG_ID} from './lib/freeTime'
 import {BottomWorkspaceNav} from './components/BottomWorkspaceNav'
@@ -166,7 +165,6 @@ export default function App() {
 }
 
 function CalendarApp({ username, onLogout }: { username: string; onLogout: () => void }) {
-  useTranslucence()
   const intensityCalibration=useIntensityCalibration(username)
   const calendarDisplay=useCalendarDisplay(username)
   const [tab, setTab] = useState<'calendar' | 'files' | 'combined' | 'todo' | 'work' | 'agent' | 'screentime' | 'chat'>(()=>sessionStorage.getItem(RECOVERY_TAB)===username?'agent':'calendar')

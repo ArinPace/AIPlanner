@@ -4,7 +4,7 @@ import {replicaContext} from '../lib/localReplica'
 import { TagChart } from './TagChart'
 import { useLayoutEffect,useRef,useState, type FormEvent,type CSSProperties } from 'react'
 import type { CalendarEvent, CalendarView, Tag } from '../types'
-import { nextTagColor, TAG_COLORS } from '../lib/colors'
+import { nextTagColor, TAG_COLOR_GROUPS } from '../lib/colors'
 import { PlusIcon, TrashIcon } from './Icons'
 import type {ScheduleType} from '../lib/eventType'
 import {FixedCalendarSync} from './FixedCalendarSync'
@@ -79,6 +79,7 @@ export function Sidebar({
   const [editing,setEditing]=useState<string|null>(null)
   const [name, setName] = useState('')
   const [color, setColor] = useState(nextTagColor(tags))
+  const [translucent,setTranslucent]=useState(true)
 
   function submitTag(event: FormEvent) {
     event.preventDefault()
@@ -88,6 +89,7 @@ export function Sidebar({
       id: editing || draftTagId,
       name: trimmed,
       color,
+      translucent,
     })
     setEditing(null)
     setName('')
@@ -119,7 +121,7 @@ export function Sidebar({
         <div className="tag-section-head">
           <h2>Tags <button type="button" className="tag-select-all icon-btn" aria-label={allSelected?'Unselect all tags':'Select all tags'} title={allSelected?'Unselect all tags':'Select all tags'} onClick={onToggleAllTags}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/>{allSelected?<path d="M8 12h8"/>:<path d="m7 12 3 3 7-7"/>}</svg></button></h2>
           <div className="tag-heading-actions"><button type="button" className="icon-btn" aria-label="Show tag statistics" title="Tag statistics" onClick={()=>setChart(true)}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M11 3a9 9 0 1 0 10 10H11V3Z" stroke="currentColor" strokeWidth="1.7"/><path d="M14 2v8h8a9 9 0 0 0-8-8Z" stroke="currentColor" strokeWidth="1.7"/></svg></button>
-          <button type="button" className="icon-btn" aria-label="Add tag" onClick={() => {setEditing(null);setDraftTagId(crypto.randomUUID());setName('');setColor(nextTagColor(tags));setAdding(value=>!value)}}>
+          <button type="button" className="icon-btn" aria-label="Add tag" onClick={() => {setEditing(null);setDraftTagId(crypto.randomUUID());setName('');setColor(nextTagColor(tags));setTranslucent(true);setAdding(value=>!value)}}>
             <PlusIcon size={16} />
           </button></div>
         </div>
@@ -135,8 +137,9 @@ export function Sidebar({
               maxLength={24}
               autoFocus
             />
-            <div className="color-row" role="group" aria-label="Tag color">
-              {TAG_COLORS.map((swatch) => (
+            <div className="tag-color-palette" role="group" aria-label="Tag color">
+             {TAG_COLOR_GROUPS.map(group=><div key={group.name} className="color-row" role="group" aria-label={group.name}>
+              {group.colors.map((swatch) => (
                 <button
                   key={swatch}
                   type="button"
@@ -147,8 +150,10 @@ export function Sidebar({
                   onClick={() => setColor(swatch)}
                 />
               ))}
+             </div>)}
             </div>
             <label className="tag-custom-color">Custom color<input type="color" aria-label="Custom tag color" value={color} onChange={event=>setColor(event.target.value)}/><span>{color}</span></label>
+            <label className="tag-translucence"><input type="checkbox" checked={translucent} onChange={event=>setTranslucent(event.target.checked)}/>Translucent events</label>
             <div className="tag-form-actions">{supportsScreenTime()&&<button type="button" className="icon-btn" aria-label="Screen Time for tag" title="Screen Time for this tag" disabled={!name.trim()} onClick={()=>openTagScreenTime(editing||draftTagId,name.trim())}><ScreenTimeIcon/></button>}
               <button type="button" className="text-btn" onClick={() => setAdding(false)}>
                 Cancel
@@ -174,7 +179,7 @@ export function Sidebar({
                 onPointerUp={()=>finishDrag(true)} onPointerCancel={()=>finishDrag(false)}>
                 <div className="tag-item" style={{'--tag-color':tag.color} as CSSProperties}>
                   <label className="sidebar-check-target" onMouseEnter={()=>{if(!drag)setHoveredTag(tag.id)}} onMouseLeave={()=>setHoveredTag(null)}><input aria-label={`Show ${tag.name} events`} type="checkbox" checked={visible} onChange={() => onToggleTag(tag.id)} /></label>
-                  <button type="button" className="tag-edit" aria-label={`Edit ${tag.name} tag`} onClick={()=>{setEditing(tag.id);setName(tag.name);setColor(tag.color);setAdding(true)}}><span className="tag-name">{tag.name}</span></button>
+                  <button type="button" className="tag-edit" aria-label={`Edit ${tag.name} tag`} onClick={()=>{setEditing(tag.id);setName(tag.name);setColor(tag.color);setTranslucent(tag.translucent!==false);setAdding(true)}}><span className="tag-name">{tag.name}</span></button>
                 </div>
                 {supportsScreenTime()&&<button type="button" className="icon-btn" aria-label={'Screen Time for '+tag.name+' tag'} onClick={()=>openTagScreenTime(tag.id,tag.name)}><ScreenTimeIcon/></button>}
                 <button

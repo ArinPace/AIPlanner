@@ -23,7 +23,7 @@ import { urgencyColor } from '../lib/urgencyColor'
 import { memo,Fragment,useEffect,useLayoutEffect, useRef,useState,useMemo,type ReactNode,type CSSProperties } from 'react'
 import {occurrenceFolderGroups,folderExpanded,folderOccurrenceKey} from '../lib/eventFolders'
 import type { CalendarEvent, CalendarView, Occurrence, Tag } from '../types'
-import { eventColor } from '../lib/colors'
+import { eventColor,eventTranslucent } from '../lib/colors'
 import {
   addDays,
   endOfDay,
@@ -210,7 +210,7 @@ function TimeGridViewImplementation({ intensityCalibration,visibleEventIds, onFr
     return leaves.length > 0 && leaves.every(leafCompleted)
   }
   const appearance = (item: Occurrence) => {
-    const original=eventAppearance(eventColor(item.event,tags),item.event.reminder)
+    const original=eventAppearance(eventColor(item.event,tags),item.event.reminder,eventTranslucent(item.event,tags))
     return {...(completed(item)||('freeTime' in item&&item.freeTime)?freeTimeAppearance:original),'--completion-original-bg':original.background,'--completion-original-color':original.color} as CSSProperties & Record<`--${string}`,string>
   }
   const completionClass = (item: Occurrence) => (completed(item)?' is-completed-free-time':'')+(completing.has(completionKey(item))?' is-completing':'')
@@ -310,7 +310,7 @@ function TimeGridViewImplementation({ intensityCalibration,visibleEventIds, onFr
                     key={`${item.event.id}-${item.start.toISOString()}`}
                     type="button"
                     className={`event-chip ${item.event.reminder?'reminder-event':''}`}
-                    style={eventAppearance(color,item.event.reminder)}
+                    style={eventAppearance(color,item.event.reminder,eventTranslucent(item.event,tags))}
                     onClick={(event) => {
                       event.stopPropagation()
                       onEventClick(item.event, item.start)
@@ -372,7 +372,7 @@ function TimeGridViewImplementation({ intensityCalibration,visibleEventIds, onFr
                   const color = completed(item) ? '#000' : eventColor(item.event, tags)
 
                   if(item.event.eventKind==='folder'){
-                    return <div key={key} className={'timed-event-folder'+(folderOpen(item)?' is-expanded':' is-collapsed')} style={{top,height,width,left,...appearance(item),borderColor:completed(item)?'var(--calendar-free-border, #000)':eventAppearance(color).background}}>{dayFolderBody(item,day)}</div>
+                    return <div key={key} className={'timed-event-folder'+(folderOpen(item)?' is-expanded':' is-collapsed')} style={{top,height,width,left,...appearance(item),borderColor:completed(item)?'var(--calendar-free-border, #000)':eventAppearance(color,false,eventTranslucent(item.event,tags)).background}}>{dayFolderBody(item,day)}</div>
                   }
 
                   return (

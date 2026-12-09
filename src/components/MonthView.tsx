@@ -10,7 +10,7 @@ import { Fragment,useEffect, useLayoutEffect, useMemo, useRef, useState } from '
 import type { CalendarEvent, Tag, Occurrence } from '../types'
 import { expandEvents } from '../lib/recurrence'
 import {occurrenceFolderGroups} from '../lib/eventFolders'
-import { eventColor } from '../lib/colors'
+import { eventColor,eventTranslucent } from '../lib/colors'
 import {
   endOfDay,
   formatTimeCompact,
@@ -170,7 +170,7 @@ export function MonthView({ onFreeTimeClick, showFreeTime=true, scaleToDuration=
                       type="button"
                       data-calendar-tags={calendarTagTokens(item)} className={`event-chip ${item.freeTime?'free-time-block':''} ${item.event.reminder?'reminder-event':''}${filtered?' is-filtered':''}`} aria-hidden={filtered?true:undefined} disabled={filtered}
                       aria-label={item.freeTime?'Create event in free block':undefined} title={item.freeTime?undefined:item.event.title}
-                      style={{...(item.freeTime?{}:eventAppearance(color,item.event.reminder)),...(scaleToDuration?{height:durationHeight(item,'month',zoom,startOfDay(day).getTime(),addDays(startOfDay(day),1).getTime())}:{})}}
+                      style={{...(item.freeTime?{}:eventAppearance(color,item.event.reminder,eventTranslucent(item.event,tags))),...(scaleToDuration?{height:durationHeight(item,'month',zoom,startOfDay(day).getTime(),addDays(startOfDay(day),1).getTime())}:{})}}
                       onClick={(event) => {
                         event.stopPropagation()
                         if(item.freeTime){if(onFreeTimeClick)onFreeTimeClick(item);else onDayClick(item.start)}

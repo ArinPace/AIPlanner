@@ -3,7 +3,6 @@ export const sharedDisplayDefaults={
  'planner-week-columns':'true',
  'planner-week-columns-time-scale':'true',
  'planner-desktop-week-time-scale':'false',
- 'planner-translucence':'on',
  'planner-sticky-calendar-titles':'off',
  'planner-calendar-row-controls':'right',
  'planner-show-intensity':'off',

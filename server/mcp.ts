@@ -211,7 +211,7 @@ export function createPlannerMcp(username: string, scopes: string[]) {
     const old=args.id?row.state.tags.find(tag=>tag.id===args.id):null
     if(args.id&&!old)throw new ApiError(404,'Tag not found.')
     if(!old&&(!args.name||!args.color))throw new ApiError(400,'New tags require name and color.')
-    const tag={id:old?.id||randomUUID(),name:args.name??old!.name,color:args.color??old!.color}
+    const tag={...old,id:old?.id||randomUUID(),name:args.name??old!.name,color:args.color??old!.color}
     row.state.tags=row.state.tags.filter(item=>item.id!==tag.id).concat(tag)
     if(args.hidden!==undefined)row.state.hiddenTagIds=args.hidden?[...new Set([...row.state.hiddenTagIds,tag.id])]:row.state.hiddenTagIds.filter(id=>id!==tag.id)
     const rows=storage(await db().from('planner_calendars').update({state:row.state,revision:row.revision+1,updated_at:new Date().toISOString()}).eq('username',username).eq('revision',row.revision).select('revision'))

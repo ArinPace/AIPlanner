@@ -13,6 +13,7 @@ export interface Recurrence {
 }
 
 export interface Tag {
+  translucent?: boolean
   id: string
   name: string
   color: string
