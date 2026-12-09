@@ -3622,3 +3622,9 @@ html:not([data-iphone-app=true]) .app-header .calendar-date-navigation .today-bt
   html:not([data-iphone-app=true]) .agent-tab-panel .assistant-chat-header > div:first-child { max-width:140px; padding:4px; }
  }
 }
+
+@media (min-width:700px) and (any-hover:hover) and (any-pointer:fine) {
+ html:not([data-iphone-app=true]) .main-ai-sheet .assistant-compose-wrap { padding-bottom:20px; }
+ html:not([data-iphone-app=true]) .main-ai-sheet .modal-backdrop:has(> [aria-label='Chat connected sites']) { align-items:start; justify-items:end; padding:140px 12px 20px; }
+ html:not([data-iphone-app=true]) .main-ai-sheet [aria-label='Chat connected sites'] { width:min(520px,calc(100vw - 24px)); max-height:calc(100dvh - 160px); margin:0; border-radius:18px; }
+}
