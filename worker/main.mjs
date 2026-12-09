@@ -1,3 +1,4 @@
+import {ensurePlannerTools} from './planner-tools-ready.mjs'
 import {BROWSER_SIGNIN_RULE} from './browser-signin-instructions.mjs'
 import {runAlbertMonitor} from './albert-monitor.mjs'
 import {modelCatalog,generationOptions} from './model-options.mjs'
@@ -85,6 +86,8 @@ async function chat(job, auth, remote) {
       'model_providers.planner.requires_openai_auth': false, 'model_providers.planner.supports_websockets': false,
     }),
     'mcp_servers.planner.url': new URL('/api/agent/vm/worker/mcp', origin).href,
+    'mcp_servers.planner.startup_timeout_sec': 60,
+    'mcp_servers.planner.tool_timeout_sec': 120,
     'mcp_servers.planner.bearer_token_env_var': 'PLANNER_WORKER_TOKEN',
     'mcp_servers.planner.http_headers': { 'X-Planner-Job': job.id, 'X-Planner-Lease': job.lease },
     'mcp_servers.planner.disabled_tools': ['browser_open', 'browser_read', 'browser_close'],
@@ -122,10 +125,11 @@ async function chat(job, auth, remote) {
     const defaultModel=chosen.model||process.env.PLANNER_MODEL||(chosen.reset?catalog.data.find(m=>m.isDefault)?.model:auth.type==='codex'?undefined:'gpt-6-luna')
     const customized=Boolean(chosen.model||chosen.reset)
     const effort=chosen.effort||(customized?catalog.data.find(m=>m.model===defaultModel)?.defaultReasoningEffort:undefined)
-    const params = { cwd: path.join(dataDir, 'workspace'), ...(defaultModel?{model:defaultModel}:{}), approvalPolicy: remote.automaticToolApprovals===true || job.kind === 'sync' ? 'never' : 'on-request', sandbox: 'workspace-write', developerInstructions: effectiveInstructions((remote.accountBehaviorInstructions||'')+'\nTutor enabled for this account: '+(remote.tutorEnabled===true?'yes':'no')+'\n'+instructions+'\n\n'+plannerGuidance+'\n\n'+whatsappPermissionText(remote.whatsappReadConsentAt)+'\n\n'+messagePermissionText(remote.messageReadConsent),remote.agentInstructions,{browserControl:remote.browserControlEnabled===true}) }
+    const params = { config: overrides, cwd: path.join(dataDir, 'workspace'), ...(defaultModel?{model:defaultModel}:{}), approvalPolicy: remote.automaticToolApprovals===true || job.kind === 'sync' ? 'never' : 'on-request', sandbox: 'workspace-write', developerInstructions: effectiveInstructions((remote.accountBehaviorInstructions||'')+'\nTutor enabled for this account: '+(remote.tutorEnabled===true?'yes':'no')+'\n'+instructions+'\n\n'+plannerGuidance+'\n\n'+whatsappPermissionText(remote.whatsappReadConsentAt)+'\n\n'+messagePermissionText(remote.messageReadConsent),remote.agentInstructions,{browserControl:remote.browserControlEnabled===true}) }
     const fork=!threadId && job.fork_thread_id && job.fork_turn_id
     const thread = await rpc.request(fork?'thread/fork':threadId ? 'thread/resume' : 'thread/start', { ...params, ...(fork?{threadId:job.fork_thread_id,lastTurnId:job.fork_turn_id,excludeTurns:true}:threadId ? { threadId, excludeTurns: true } : {}) }, 60000)
     threadId = thread.thread.id
+    await ensurePlannerTools(rpc,threadId)
     await refreshRuntimeInstructions(rpc,{threadId,instructions:params.developerInstructions,dataDir,resumed:true})
     await report().catch(error=>{if(!transientConnectionError(error))throw error})
     const started=await rpc.request('turn/start', { threadId, model:defaultModel, serviceTier:chosen.serviceTier||(customized?'default':null), effort:effort||null, input: branchInput(job,`Enabled websites: ${JSON.stringify(Object.fromEntries(remote.sources.map(source=>[source,sourceUrls[source]])))}.\n\n${continuationPrompt(job)}`,{nativeHistory:Boolean(fork || job.native_turn_id)}) })
