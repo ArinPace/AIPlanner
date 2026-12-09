@@ -6,11 +6,12 @@ try{
  const page=await browser.newPage({viewport:{width:1280,height:900}})
  await page.addInitScript({content:'globalThis.__plannerFixtureSignedIn=true;'+fs.readFileSync('ios/AIPlanner/UITestFixture.js','utf8')})
  await page.addInitScript(()=>{
-  const original=window.fetch,chat='00000000-0000-4000-8000-000000000099',now=new Date().toISOString()
+  const original=window.fetch,chat='00000000-0000-4000-8000-000000000001',now=new Date().toISOString()
   const jobs=[{id:'11111111-1111-4111-8111-111111111111',chat_id:chat,kind:'chat',status:'running',message:'Current task',reply:'Working',created_at:now,result:{}}]
   window.__queueSends=[];window.__sendNow=[]
   window.fetch=async(input,options)=>{
    const url=new URL(typeof input==='string'?input:input.url,location.href)
+   if(url.pathname==='/api/agent/vm/main'){const response=await original(input,options),value=await response.json();return Response.json({...value,jobs,hasMore:false})}
    if(url.pathname==='/api/agent/vm/messages')return Response.json({jobs,hasMore:false})
    if(url.pathname==='/api/agent/vm/send'){
     const body=JSON.parse(options.body);window.__queueSends.push(body)
@@ -30,8 +31,8 @@ try{
   }
  })
  await page.goto(process.env.PLANNER_TEST_URL||'http://127.0.0.1:5181')
- await page.getByRole('button',{name:'Open Main Chat',exact:true}).click()
- const panel=page.getByRole('dialog',{name:'Main Chat',exact:true}),input=panel.locator('#assistant-message')
+ await page.getByRole('button',{name:'Agent',exact:true}).click()
+ const panel=page.locator('.agent-tab-panel'),input=panel.locator('#assistant-message')
  await panel.locator('.assistant-user-message').filter({hasText:'Current task'}).waitFor()
  assert.equal(await panel.getByRole('button',{name:'Queue message',exact:true}).count(),0,'No separate queue button')
  await input.fill('First follow-up');await input.press('Enter')
@@ -42,7 +43,7 @@ try{
  const first=panel.locator('.assistant-turn').filter({hasText:'First follow-up'})
  await first.getByRole('button',{name:'Send now',exact:true}).click()
  await page.waitForFunction(()=>window.__sendNow.length===1)
- assert.deepEqual(await page.evaluate(()=>window.__sendNow[0]),{id:'22222222-2222-4222-8222-000000000001',chatId:'00000000-0000-4000-8000-000000000099'})
+ assert.deepEqual(await page.evaluate(()=>window.__sendNow[0]),{id:'22222222-2222-4222-8222-000000000001',chatId:'00000000-0000-4000-8000-000000000001'})
  assert.equal(await page.evaluate(()=>window.__queueSends.length),2,'Send now does not create a duplicate message')
  console.log('PASS: Enter/Send queue by default, Queue button hidden, Send now promotes the selected queued message.')
 }finally{await browser.close()}

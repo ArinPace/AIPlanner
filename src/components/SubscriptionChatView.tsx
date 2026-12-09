@@ -36,6 +36,7 @@ export function SubscriptionChatView({username,active,sidebar,setSidebar}:{usern
  const [workspace,setWorkspace]=useState<SubscriptionWorkspace|null>(cachedWorkspace),[chatId,setChatId]=useState<string|null>(cachedWorkspace?.chat.id||null)
  const workspaceRef=useRef(workspace);workspaceRef.current=workspace
  const thread=useRef<HTMLDivElement>(null),followThread=useRef(true)
+ useLayoutEffect(()=>{if(!active)return;followThread.current=true;const frame=requestAnimationFrame(()=>{if(thread.current)thread.current.scrollTop=thread.current.scrollHeight});return()=>cancelAnimationFrame(frame)},[active,chatId])
  useLayoutEffect(()=>{if(active&&followThread.current&&thread.current)thread.current.scrollTop=thread.current.scrollHeight},[active,workspace?.messages,workspace?.attempts])
  const [activeAttempt,setActiveAttempt]=useState<string|null>(null)
  const rememberAttempt=(attempt:SubscriptionAttempt)=>setWorkspace(current=>current?{...current,attempts:[...(current.attempts||[]).filter(item=>item.id!==attempt.id),attempt]}:current)

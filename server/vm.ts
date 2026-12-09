@@ -1,4 +1,3 @@
-import {ensureFlowChat} from './vm-chats.js'
 import {startFileUpload,finishFileUpload} from './mcp-files.js'
 import {readFilesMetadata} from './files-transfer.js'
 import {z} from 'zod'
@@ -191,12 +190,7 @@ export async function handleVmWorker(request: Request, path: string) {
 export async function handleVmRequest(request: Request, path: string, username: string) {
   if(path==='/api/agent/vm/chat-web')return chatWebRelay(request,username)
   const url = new URL(request.url)
-  if(request.method==='GET'&&path==='/api/agent/vm/flow'){
-    const id=await ensureFlowChat(username)
-    const chat=checked(await db().from('planner_vm_chats').select('id,title,is_main,pinned,archived,created_at,updated_at').eq('username',username).eq('id',id).is('deleted_at',null).maybeSingle())
-    if(!chat)throw new ApiError(404,'Flow Chat not found.')
-    return json({chat})
-  }
+  if(path==='/api/agent/vm/flow')throw new ApiError(410,'Flow Chat now uses the ChatGPT website relay. Reload Planner.')
   if (request.method === 'GET' && path === '/api/agent/vm') {
     const polling=url.searchParams.get('poll')==='1'
     const mainId=polling?null:await ensureMainChat(username)
