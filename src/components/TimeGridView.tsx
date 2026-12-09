@@ -1,3 +1,4 @@
+import {DayScrollAnchor} from './DayScrollAnchor'
 import {CompactEventTime} from './CompactEventTime'
 import {FreeTimeBlock} from './FreeTimeBlock'
 import {calendarTagTokens} from '../lib/tagHighlight'
@@ -155,17 +156,16 @@ export function TimeGridView({ intensityCalibration,visibleEventIds, onFreeTimeC
   }, [active,view,cursor,dayKey,todayKey,mobileWeek,hourHeight,containsToday,scaleToDuration,regularWeek,showTimeMarkers])
 
   const extensionRef=useRef(onAgendaExtend);extensionRef.current=onAgendaExtend
-  const pendingExtension=useRef<{height:number;prepend:boolean;anchor:number;first:HTMLElement|null;offset:number}|null>(null)
+  const pendingExtension=useRef<boolean>(false)
   const agendaScrollIntent=useRef(false)
   const agendaMotion=useRef({top:0,time:0,speed:0})
   useEffect(()=>{agendaScrollIntent.current=false},[cursor,view])
   const rangeKey=days[0]?.toISOString()+'/'+days[days.length-1]?.toISOString()
   useLayoutEffect(()=>{
-    const node=weekScrollRef.current,pending=pendingExtension.current
-    if(!node||!pending)return
-    if(pending.anchor===cursor.getTime()&&pending.prepend)node.scrollTop+=pending.first?.isConnected?pending.first.offsetTop-pending.offset:node.scrollHeight-pending.height
+    const node=weekScrollRef.current
+    if(!node)return
     agendaMotion.current={top:node.scrollTop,time:performance.now(),speed:0}
-    pendingExtension.current=null
+    pendingExtension.current=false
   },[rangeKey,cursor])
   const visibleDateCallback=useRef(onVisibleDateChange)
   visibleDateCallback.current=onVisibleDateChange
@@ -183,7 +183,7 @@ export function TimeGridView({ intensityCalibration,visibleEventIds, onFreeTimeC
       const section=sections[left]
       const key=section?.dataset.calendarDay
       if(key&&key!==last){last=key;visibleDateCallback.current?.(new Date(key+'T12:00:00'))}
-      if(extensionRef.current&&agendaScrollIntent.current&&!pendingExtension.current){const dayHeight=sections[Math.min(left,sections.length-1)]?.offsetHeight||node.clientHeight,buffer=Math.max(node.clientHeight*6,dayHeight*3,Math.min(dayHeight*7,agendaMotion.current.speed*1800)),prepend=node.scrollTop<buffer;if(prepend||node.scrollHeight-node.clientHeight-node.scrollTop<buffer){const first=node.querySelector<HTMLElement>('[data-calendar-day]');pendingExtension.current={height:node.scrollHeight,prepend,anchor:cursor.getTime(),first,offset:first?.offsetTop||0};extensionRef.current(prepend?-1:1)}}
+      if(extensionRef.current&&agendaScrollIntent.current&&!pendingExtension.current){const dayHeight=sections[Math.min(left,sections.length-1)]?.offsetHeight||node.clientHeight,buffer=Math.max(node.clientHeight*6,dayHeight*3,Math.min(dayHeight*7,agendaMotion.current.speed*1800)),prepend=node.scrollTop<buffer;if(prepend||node.scrollHeight-node.clientHeight-node.scrollTop<buffer){pendingExtension.current=true;extensionRef.current(prepend?-1:1)}}
     }
     const scroll=()=>{const now=performance.now(),motion=agendaMotion.current,elapsed=now-motion.time;if(elapsed>0)motion.speed=Math.abs(node.scrollTop-motion.top)/elapsed;motion.top=node.scrollTop;motion.time=now;if(!frame)frame=requestAnimationFrame(report)}
     const touch=(event:TouchEvent)=>{agendaScrollIntent.current=event.touches.length===1}
@@ -270,7 +270,7 @@ export function TimeGridView({ intensityCalibration,visibleEventIds, onFreeTimeC
 
   return (
     <div ref={weekScrollRef} data-calendar-mode={view} data-layout={mobileWeek?'agenda':'grid'} className={`time-view-scroll ${mobileWeek ? 'has-mobile-week' : regularWeek ? 'week-time-grid' : ''}`}>
-      {mobileWeek && <div className={'mobile-week'+(scaleToDuration?' is-duration-scaled':'')}>
+      {mobileWeek && <DayScrollAnchor scrollRef={weekScrollRef} navigationKey={view+'/'+cursor.getTime()} rangeKey={rangeKey} className={'mobile-week'+(scaleToDuration?' is-duration-scaled':'')}>
         {days.map(day => {
           const items = withFreeTime(grouped.top.filter(item => clipToDay(item, day)), busyGrouped.top, startOfDay(day), addDays(startOfDay(day),1))
           return <section className="mobile-week-day" data-calendar-day={toDateInput(day)} key={day.toISOString()}>
@@ -283,7 +283,7 @@ export function TimeGridView({ intensityCalibration,visibleEventIds, onFreeTimeC
             {showTimeMarkers?<DayTimeline day={day} now={now} zoom={zoom} rows={items} hidden={hiddenRow} available={item=>completed(item)||isFreeTimeRow(item)} childrenFor={item=>folderChildren(item,day)} renderCard={clockCard} reminderStyle={appearance} onSelect={selectEvent} onSlot={minute=>onSlotClick(new Date(day.getFullYear(),day.getMonth(),day.getDate(),Math.floor(minute/60),minute%60))} nowRef={mobileNowRef}/>:agendaRows(items,day,isToday(day))}
           </section>
         })}
-      </div>}
+      </DayScrollAnchor>}
       {regularWeek&&onMultiDayDate&&<nav className="multi-day-strip" aria-label="Choose multi-day start">{Array.from({length:7},(_,index)=>addDays(startOfDay(cursor),index-2)).map(day=><button type="button" key={toDateInput(day)} aria-label={day.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'})} aria-pressed={toDateInput(day)===toDateInput(cursor)} className={days.some(shown=>toDateInput(shown)===toDateInput(day))?'in-range':''} onClick={()=>onMultiDayDate(day)}><small>{day.toLocaleDateString('en-US',{weekday:'narrow'})}</small><span>{day.getDate()}</span></button>)}</nav>}
       {!mobileWeek&&<div className={`time-view is-${view}`}>
       {!regularWeek&&<div className={`time-header days-${days.length}`}>

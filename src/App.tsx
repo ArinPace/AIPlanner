@@ -179,7 +179,7 @@ function CalendarApp({ username, onLogout }: { username: string; onLogout: () =>
   const fileDirtyHandlers=useMemo(()=>Object.fromEntries((['files','todo','work'] as const).map(key=>[key,(value:boolean)=>{fileDirty.current[key]=value;setFilesUnsaved(Object.values(fileDirty.current).some(Boolean))}])) as Record<'files'|'todo'|'work',(value:boolean)=>void>,[])
   const [cursor, setCursor] = useState(() => new Date())
   const [agendaWindow,setAgendaWindow]=useState<{anchor:string;start:Date;end:Date}|null>(null)
-  const [view, setView] = useState<CalendarView>('day')
+  const [view, setView] = useState<CalendarView>('week')
   const [visibleDate,setVisibleDate]=useState(cursor)
   useEffect(()=>setVisibleDate(cursor),[cursor,view])
   const reportVisibleDate=useCallback((date:Date)=>startTransition(()=>setVisibleDate(current=>toDateInput(current)===toDateInput(date)?current:date)),[])
