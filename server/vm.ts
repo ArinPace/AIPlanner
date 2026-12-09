@@ -412,6 +412,12 @@ export async function handleVmRequest(request: Request, path: string, username: 
     checked(await db().from('planner_vm_jobs').update({ status: 'cancelled', finished_at: new Date().toISOString() }).eq('id', input.id).eq('username', username).in('status', ['queued', 'running','paused','waiting']))
     return json({ ok: true })
   }
+  if(path === '/api/agent/vm/send-now'){
+    if(!uuid(input.id) || !uuid(input.chatId))throw new ApiError(400,'Choose a queued message and chat.')
+    const {data,error}=await db().rpc('planner_vm_send_queued_now',{p_username:username,p_chat:input.chatId,p_job:input.id})
+    if(error)throw new ApiError(error.code==='P0001'?409:503,error.code==='P0001'?'This queued message already finished, changed, or is unavailable. Refresh the chat.':'Could not send this queued message.')
+    return json(data)
+  }
   if(path === '/api/agent/vm/pause' || path === '/api/agent/vm/resume'){
     if(!uuid(input.id) || !uuid(input.chatId))throw new ApiError(400,'Choose a task and chat.')
     const {data,error}=await db().rpc('planner_vm_chat_control',{p_username:username,p_chat:input.chatId,p_action:path.endsWith('/pause')?'pause':'resume',p_job:input.id})
