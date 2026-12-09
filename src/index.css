@@ -461,7 +461,7 @@ p {
   flex: 0 0 28px;
   margin: 0;
   border: 2px solid var(--muted);
-  border-radius: 50%;
+  border-radius: 7px;
   background: var(--bg);
   cursor: pointer;
   touch-action: manipulation;
