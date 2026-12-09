@@ -3564,3 +3564,15 @@ html:not([data-iphone-app=true]) .app-header .calendar-date-navigation .today-bt
 .buffered-day { display:flow-root; }
 /* Keep reserved and rendered day heights identical; avoid collapsed outer margins. */
 .buffered-day > .day-clock-layout { display:flow-root; margin:0; padding-bottom:24px; }
+
+/* Equal desktop header rhythm, with quiet backgrounds for the date and chat. */
+@media (min-width:700px) and (any-hover:hover) and (any-pointer:fine) {
+ html:not([data-iphone-app=true]) .app-header .desktop-header-action { width:40px; min-width:40px; flex:0 0 40px; padding-inline:0; }
+ html:not([data-iphone-app=true]) .app-header .calendar-date-navigation { gap:12px; }
+ html:not([data-iphone-app=true]) .app-header .calendar-date-navigation .icon-btn { width:40px; height:40px; flex:0 0 40px; }
+ html:not([data-iphone-app=true]) .app-header .calendar-date-navigation .today-btn { height:40px; padding-inline:14px; border:1px solid color-mix(in srgb,var(--text) 9%,transparent); border-radius:20px; background:color-mix(in srgb,var(--text) 6%,var(--panel)); }
+ html:not([data-iphone-app=true]) .app-header .header-right { gap:12px; margin-right:52px; }
+ html:not([data-iphone-app=true]) .app-header .header-right :is(.header-settings,.header-calendar-history) { width:40px; height:40px; min-width:40px; flex:0 0 40px; }
+ html:not([data-iphone-app=true]) .main-ai-bubble { border:1px solid color-mix(in srgb,var(--text) 9%,transparent); border-radius:50%; background:color-mix(in srgb,var(--text) 6%,var(--panel)); }
+ html:not([data-iphone-app=true]) :is(.main-ai-bubble,.app-header .calendar-date-navigation .today-btn):hover { background:color-mix(in srgb,var(--text) 11%,var(--panel)); }
+}
