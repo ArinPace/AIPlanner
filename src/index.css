@@ -3612,3 +3612,13 @@ html:not([data-iphone-app=true]) .app-header .calendar-date-navigation .today-bt
 .tag-delete-popover p { margin:0 0 16px; color:var(--muted); font-size:13px; line-height:1.5; }
 .tag-delete-popover > div { display:flex; justify-content:flex-end; gap:8px; }
 .tag-confirm-delete { border:0; border-radius:10px; padding:8px 12px; background:var(--danger,#c5221f); color:var(--panel); font:inherit; font-size:13px; font-weight:600; }
+
+/* Wide VM conversations can use the space between the header controls. */
+@media (min-width:700px) and (any-hover:hover) and (any-pointer:fine) {
+ html:not([data-iphone-app=true]) .agent-tab-panel .assistant-chat { position:relative; container-type:inline-size; }
+ @container (min-width:1100px) {
+  html:not([data-iphone-app=true]) .agent-tab-panel .assistant-chat-header { position:absolute; inset:0 0 auto; z-index:2; background:transparent; pointer-events:none; }
+  html:not([data-iphone-app=true]) .agent-tab-panel .assistant-chat-header > div { pointer-events:auto; background:var(--panel); border-radius:10px; }
+  html:not([data-iphone-app=true]) .agent-tab-panel .assistant-chat-header > div:first-child { max-width:140px; padding:4px; }
+ }
+}
