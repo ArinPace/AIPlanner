@@ -625,7 +625,7 @@ function CalendarApp({ username, onLogout }: { username: string; onLogout: () =>
               onEventClick={(event,start) => openEdit(event,start)}
             />
           ) : view==='week'?(
-            <WeekCardsView listMode={!calendarDisplay.settings.dayTimeMarkers} onFreeTimeClick={openFreeTime} showFreeTime={true} visibleEventIds={visibleEventIds} cursor={cursor} occurrences={busyOccurrences} tags={tags} zoom={zoom} active={tab==='calendar'} onEventClick={(event,start)=>selectCalendarEvent(event,start)} onDayOpen={date=>{setCursor(date);setView('day')}} onNavigate={direction=>setCursor(current=>addDays(current,direction*7))}/>
+            <WeekCardsView onEventDone={gridEventDone} listMode={!calendarDisplay.settings.dayTimeMarkers} onFreeTimeClick={openFreeTime} showFreeTime={true} visibleEventIds={visibleEventIds} cursor={cursor} occurrences={busyOccurrences} tags={tags} zoom={zoom} active={tab==='calendar'} onEventClick={(event,start)=>selectCalendarEvent(event,start)} onDayOpen={date=>{setCursor(date);setView('day')}} onNavigate={direction=>setCursor(current=>addDays(current,direction*7))}/>
           ) : (
             <TimeGridView intensityCalibration={intensityCalibration}
               visibleEventIds={visibleEventIds}

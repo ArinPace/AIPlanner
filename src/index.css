@@ -3638,3 +3638,11 @@ html:not([data-iphone-app=true]) .app-header .calendar-date-navigation .today-bt
  .checklist-sheet { --checklist-content-inset:20px; }
 }
 .checklist-sheet .combined-checklist-row input[type=checkbox] { margin-inline:0; }
+
+/* Week controls fit the rendered block and the current calendar zoom. */
+.week-columns-view .day-clock-card > .calendar-completion-action { position:relative; top:auto; width:var(--week-action-size); flex:0 0 var(--week-action-size); align-self:flex-start; margin:var(--week-action-inset); max-height:100%; }
+.week-columns-view .day-clock-card .calendar-done-button,
+.week-columns-view .day-clock-card > .day-clock-edit { box-sizing:border-box; width:var(--week-action-size); height:var(--week-action-size); min-width:0; min-height:0; max-width:100%; padding:0; margin:0; flex:0 0 var(--week-action-size); border-radius:min(7px,calc(var(--week-action-size) / 4)); }
+.week-columns-view .day-clock-card > .day-clock-edit { position:relative; top:auto; align-self:flex-start; margin:var(--week-action-inset); }
+.week-columns-view .calendar-done-button svg,
+.week-columns-view .day-clock-edit svg { display:block; width:70%; height:70%; margin:auto; }
