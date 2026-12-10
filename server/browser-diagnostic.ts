@@ -1,0 +1,3 @@
+import {z} from 'zod'
+const diagnostic=z.object({source:z.literal('brightspace'),ok:z.boolean(),milliseconds:z.number().nonnegative().max(300000),error:z.string().max(500).optional(),checks:z.array(z.object({step:z.enum(['discovery','connection','authenticated-page-read','reconnect']),ok:z.boolean(),status:z.number().int().optional(),milliseconds:z.number().nonnegative().optional(),host:z.string().max(253).optional(),title:z.string().max(300).optional(),bodyCharacters:z.number().int().nonnegative().optional(),needsLogin:z.boolean().optional()})).max(4)})
+export function safeBrowserDiagnostic(value:unknown){const parsed=diagnostic.safeParse(value);return parsed.success?parsed.data:null}

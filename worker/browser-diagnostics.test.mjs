@@ -1,0 +1,14 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {diagnosePrivateBrowser} from './browser-diagnostics.mjs'
+test('diagnostic reads authenticated Brightspace and reconnects without returning private content',async()=>{
+ let connections=0,closed=0,pageClosed=false
+ const page={goto:async(url)=>assert.equal(new URL(url).hostname,'brightspace.nyu.edu'),url:()=> 'https://brightspace.nyu.edu/d2l/home',title:async()=> 'My Home - Brightspace',locator:selector=>selector==='body'?{innerText:async()=> 'My Courses Private student contents'}:{count:async()=>0},close:async()=>{pageClosed=true}}
+ const result=await diagnosePrivateBrowser('/test','brightspace',{send:async()=>Response.json({}),initialize:async()=>{},connect:async()=>{connections++;return {contexts:()=>[{newPage:async()=>page}],close:async()=>{closed++}}}})
+ assert(result.ok);assert.equal(connections,2);assert.equal(closed,2);assert(pageClosed);assert(!JSON.stringify(result).includes('Private student'))
+})
+test('failed connection is not reported as signed out; unsupported sources never connect',async()=>{
+ const result=await diagnosePrivateBrowser('/test','brightspace',{send:async()=>{throw Error('timeout')},initialize:async()=>{throw Error('CDP unavailable')}})
+ assert.equal(result.ok,false);assert.equal(result.checks[0].ok,false);assert.equal(result.needsLogin,undefined)
+ await assert.rejects(()=>diagnosePrivateBrowser('/test','unrelated'),/Unsupported/)
+})

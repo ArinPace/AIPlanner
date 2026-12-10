@@ -1,3 +1,4 @@
+import {safeBrowserDiagnostic} from './browser-diagnostic.js'
 import {startFileUpload,finishFileUpload} from './mcp-files.js'
 import {readFilesMetadata} from './files-transfer.js'
 import {z} from 'zod'
@@ -153,6 +154,8 @@ export async function handleVmWorker(request: Request, path: string) {
         output.signInRequired=value.signInRequired===true
       }
       if (value.sites && typeof value.sites === 'object') output.sites = Object.fromEntries(Object.keys(VM_SOURCES).filter(k => k in (value.sites as object)).map(k => [k, { ready: (value.sites as Record<string, { ready?: boolean }>)[k]?.ready === true }]))
+      const diagnostic=finishedJob?.kind==='browser_check'?safeBrowserDiagnostic(value):null
+      if(diagnostic)output.browserDiagnostic=diagnostic
       const device = safeDeviceAuthorization(value.deviceCode, personalChatGptAllowed(host.username))
       if (device) { output.deviceCode = device; output.expiresAt = new Date(Date.now() + 10 * 60000).toISOString() }
     }
