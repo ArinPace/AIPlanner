@@ -103,3 +103,21 @@ test('snapshot redirects rebuild refs without repeating navigation or actions',a
  instance.snapshotPageOnce=async()=>{throw Error('Not authorized')}
  await assert.rejects(()=>instance.snapshotPage({isClosed:()=>false},{},'tab'),/Not authorized/)
 })
+test('a real document replacement during capture returns only the new document snapshot',async()=>{
+ const browser=await chromium.launch({executablePath:'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true})
+ try{
+  const context=await browser.newContext();await context.route('https://app.whoop.com/**',r=>r.fulfill({contentType:'text/html',body:'<title>'+new URL(r.request().url()).pathname+'</title><h1>'+new URL(r.request().url()).pathname+'</h1><button>Current action</button>'}))
+  const page=await context.newPage();await page.goto('https://app.whoop.com/initial')
+  const evaluate=page.evaluate.bind(page);let replaced=false
+  page.evaluate=async(...args)=>{
+   if(!replaced&&String(args[0]).includes('Intl.DateTimeFormat')){
+    replaced=true;const interrupted=evaluate(()=>new Promise(r=>setTimeout(r,1000)));interrupted.catch(()=>{})
+    await page.goto('https://app.whoop.com/final');return interrupted
+   }
+   return evaluate(...args)
+  }
+  const instance=new InteractiveBrowser({enabled:['whoop'],sources,connect:()=>assert.fail('must not repeat an action')})
+  const state=await instance.snapshotPage(page,{refs:new Map(),epoch:0,route:sources.whoop},'tab')
+  assert(replaced);assert.equal(state.title,'/final');assert(state.frames[0].text.includes('/final'));assert(!state.frames[0].text.includes('/initial'))
+ }finally{await browser.close()}
+})
