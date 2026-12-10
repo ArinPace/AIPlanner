@@ -47,3 +47,13 @@ test('WHOOP requires its own authenticated page, not a login or unrelated page',
  assert.equal(signedInPage('whoop','https://app.whoop.com/','Sleep Recovery',true),false)
  assert.equal(signedInPage('whoop','https://app.whoop.com.evil.test/','Sleep My account Sign out'),false)
 })
+
+ test('Teams and Discord require authenticated app content on their actual hosts',()=>{
+ for(const host of ['teams.cloud.microsoft','teams.microsoft.com','teams.live.com'])assert.equal(signedInPage('teams','https://'+host+'/v2/','Chat Teams Channels Activity Calendar'),true)
+ assert.equal(signedInPage('teams','https://teams.cloud.microsoft/','Sign in Chat Teams Calendar'),false)
+ assert.equal(signedInPage('teams','https://teams.cloud.microsoft.evil.test/','Chat Activity'),false)
+ assert.equal(signedInPage('discord','https://discord.com/channels/@me','Friends Direct Messages Servers'),true)
+ assert.equal(signedInPage('discord','https://discord.com/login','Friends Direct Messages'),false)
+ assert.equal(signedInPage('discord','https://discord.com/channels/@me','Friends Direct Messages',true),false)
+ assert.equal(signedInPage('discord','https://discord.com.evil.test/channels/@me','Friends Direct Messages'),false)
+ })

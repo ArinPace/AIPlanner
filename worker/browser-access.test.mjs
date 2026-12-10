@@ -27,3 +27,14 @@ test('authenticated Albert portal is readable only when Albert is enabled',()=>{
  for(const href of [url,'https://sis.portal.nyu.edu.evil.test/'])assert.throws(()=>readableUrl(href,[],sources))
  assert.throws(()=>readableUrl('https://sis.portal.nyu.edu.evil.test/',['albert'],sources))
 })
+
+test('Teams aliases and Discord are available only when their source is enabled',()=>{
+ const sources={teams:'https://teams.cloud.microsoft/',discord:'https://discord.com/channels/@me'}
+ for(const href of ['https://teams.cloud.microsoft/v2/','https://teams.microsoft.com/v2/','https://teams.live.com/v2/']){
+  assert.equal(readableUrl(href,['teams'],sources),href)
+  assert.throws(()=>readableUrl(href,['discord'],sources))
+ }
+ assert.equal(readableUrl(sources.discord,['discord'],sources),sources.discord)
+ assert.throws(()=>readableUrl('https://discord.com.evil.test/channels/@me',['discord'],sources))
+ assert.throws(()=>readableUrl('https://teams.cloud.microsoft.evil.test/v2/',['teams'],sources))
+})

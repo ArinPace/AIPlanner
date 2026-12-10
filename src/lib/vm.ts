@@ -6,6 +6,8 @@ export const VM_SOURCES = {
   gmail: { name: 'Gmail', url: 'https://mail.google.com/mail/u/0/' },
   calendar: { name: 'Google Calendar', url: 'https://calendar.google.com/calendar/u/0/r' },
   drive: { name: 'Google Drive', url: 'https://drive.google.com/drive/u/0/my-drive' },
+  teams: { name: 'Microsoft Teams', url: 'https://teams.cloud.microsoft/' },
+  discord: { name: 'Discord', url: 'https://discord.com/channels/@me' },
   slack: { name: 'Slack', url: 'https://app.slack.com/' },
   instagram: { name: 'Instagram', url: 'https://www.instagram.com/' },
   albert: { name: 'NYU Albert', url: 'https://albert.nyu.edu/' },

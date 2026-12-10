@@ -7,6 +7,9 @@ export const sources = {
   drive: 'https://drive.google.com/drive/u/0/my-drive', slack: 'https://app.slack.com/',
   albert: 'https://albert.nyu.edu/', whatsapp: 'https://web.whatsapp.com/',
   instagram: 'https://www.instagram.com/', x: 'https://x.com/home',
+  teams: 'https://teams.cloud.microsoft/', discord: 'https://discord.com/channels/@me',
   whoop: 'https://app.whoop.com/',
   linkedin: 'https://www.linkedin.com/feed/',
 }
+
+export const teamsHosts = new Set(['teams.cloud.microsoft','teams.microsoft.com','teams.live.com'])

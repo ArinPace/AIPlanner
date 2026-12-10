@@ -13,7 +13,7 @@ import { browserAccountIdentity } from './account-identity.mjs'
 import { googleBrowser, closeGoogleBrowser } from './google-browser.mjs'
 import { connectionMode, shouldConfirm } from './connection-mode.mjs'
 import { stableProfile, loginUsesStableProfile } from './browser-routing.mjs'
-import { sources,albertHosts } from './browser-sources.mjs'
+import { sources,albertHosts,teamsHosts } from './browser-sources.mjs'
 import { resumeGradescope } from './gradescope-launch.mjs'
 export { sources } from './browser-sources.mjs'
 export { googleBrowser, googleSources } from './google-browser.mjs'
@@ -25,7 +25,7 @@ async function signedInBrowserPage(source, page) {
     return url.origin==='https://www.linkedin.com' && !/^\/(?:login|checkpoint|challenge|authwall)/.test(url.pathname) && await page.locator('a[href*="/messaging/"]:visible').count()>0 && await page.locator('a[href*="/mynetwork/"]:visible').count()>0
   }
   for (const frame of page.frames()) {
-    if (!(source==='albert' && albertHosts.has(new URL(frame.url()).hostname)) && new URL(frame.url()).hostname.replace(/^www\./,'') !== new URL(sources[source]).hostname.replace(/^www\./,'')) continue
+    if (!(source==='teams' && teamsHosts.has(new URL(frame.url()).hostname)) && !(source==='albert' && albertHosts.has(new URL(frame.url()).hostname)) && new URL(frame.url()).hostname.replace(/^www\./,'') !== new URL(sources[source]).hostname.replace(/^www\./,'')) continue
     const text = await frame.locator('body').innerText({ timeout: 1500 }).catch(() => '')
     if (signedInPage(source, frame.url(), text, await frame.locator('input[type=password]:visible').count().catch(() => 0) > 0)) return true
   }

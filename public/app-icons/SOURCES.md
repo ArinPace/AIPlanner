@@ -10,3 +10,5 @@ Brand marks are bundled locally and remain the property of their respective owne
 
 - WhatsApp vector: https://upload.wikimedia.org/wikipedia/commons/6/6b/WhatsApp.svg
 - NYU vector: torch path from the official https://www.nyu.edu/ header, cropped to its square mark; replaces the 16px favicon.
+
+- Microsoft Teams, Discord, Eight Sleep: site favicons retrieved through Google’s favicon service for teams.microsoft.com, discord.com, and eightsleep.com.
