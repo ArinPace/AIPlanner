@@ -1,3 +1,4 @@
+import {teamsSignedInPage} from './teams-status.mjs'
 import {applyBrowserTimezone} from './browser-timezone.mjs'
 import { chromium } from 'playwright'
 import { spawn } from 'node:child_process'
@@ -19,6 +20,7 @@ export { sources } from './browser-sources.mjs'
 export { googleBrowser, googleSources } from './google-browser.mjs'
 
 async function signedInBrowserPage(source, page) {
+  if (source === 'teams') return teamsSignedInPage(page)
   if (source === 'whatsapp') return whatsappSignedInPage(page)
   if (source === 'linkedin') {
     const url=new URL(page.url())
