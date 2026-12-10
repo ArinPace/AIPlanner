@@ -10,7 +10,7 @@ import { ChatLinks } from './ChatLinks'
 import {AgentInstructions} from './AgentInstructions'
 import {GoogleCalendarAccounts} from './GoogleCalendarAccounts'
 import { BrowserAccounts } from './BrowserAccounts'
-import { connectionLoadingPage, connectionProgress } from '../lib/connectionProgress'
+import { connectionLoadingPage, connectionProgress, showConnectionFailure } from '../lib/connectionProgress'
 
 export function AgentSettings({ state, mode, aiReady, now, onClose, refresh }: { state: VmState; now: number; mode: 'setup' | 'connections' | 'settings'; aiReady: boolean; onClose: () => void; refresh: () => Promise<void> }) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -54,7 +54,14 @@ export function AgentSettings({ state, mode, aiReady, now, onClose, refresh }: {
     const label = doc.getElementById('connection-percent')
     if (label) label.textContent = `${percent}% · estimated`
   }, [waiting, stage, estimate, elapsed, detail, percent])
-  useEffect(() => { dialog.current?.showModal() }, [])
+  useEffect(()=>{
+    const target=popup.current
+    if(!waiting||!requestId||!target||target.closed)return
+    // Keep the foreground sign-in tab fresh when the Planner tab is throttled.
+    const timer=target.setInterval(()=>{if(!target.closed)void refresh().catch(()=>{})},4000)
+    return()=>target.clearInterval(timer)
+  },[waiting,requestId,refresh])
+  useEffect(() => { dialog.current?.showModal();return()=>{if(popup.current&&!popup.current.closed&&!popupUrl.current)popup.current.close()} }, [])
   useEffect(() => {
     if ((interrupted || expired) && popup.current && !popup.current.closed) {
       const doc = popup.current.document
@@ -74,7 +81,9 @@ export function AgentSettings({ state, mode, aiReady, now, onClose, refresh }: {
       doc.body.style.cssText = 'margin:0;display:block;background:#fff'
       doc.body.replaceChildren(frame)
     }
-    if (requested?.status === 'failed') { popup.current?.close(); popup.current = null }
+    if (['failed','cancelled'].includes(requested?.status||'') && popup.current && !popup.current.closed) {
+      showConnectionFailure(popup.current.document,connection?.label||'your account',requested?.error||'Return to Planner and try the connection again.',connection?.source?()=>connect(connection.source!,connection.intent):undefined)
+    }
   }, [liveUrl, verified, interrupted, expired, requested?.status, requested?.error])
   useEffect(() => {
     if (mode === 'setup' && aiReady && state.settings.sources.length && state.settings.sources.every(s => state.settings.sites[s]?.ready)) onClose()

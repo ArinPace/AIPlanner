@@ -1,3 +1,4 @@
+import {quickTunnelOrigin} from './quick-tunnel.mjs'
 import {teamsSignedInPage,teamsLanding} from './teams-status.mjs'
 import {applyBrowserTimezone} from './browser-timezone.mjs'
 import { chromium } from 'playwright'
@@ -149,12 +150,12 @@ export async function openView(dataDir, destination, attempt = 0, google = false
   await new Promise(resolve => proxy.listen(6081, '127.0.0.1', resolve))
   const tunnel = spawn('cloudflared', ['tunnel', '--no-autoupdate', '--protocol', 'http2', '--edge-ip-version', '4', '--url', 'http://127.0.0.1:6081'], { stdio: ['ignore', 'ignore', 'pipe'] })
   const current = { proxy, tunnel, sockets, context:ctx, timer: setTimeout(() => void closeLiveBrowser(), 20 * 60000) }; live = current
-  const origin = await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('Could not open the private browser view. Try again.')), 45000)
-    let buffer = ''
-    tunnel.stderr.on('data', chunk => { buffer = (buffer + chunk).slice(-4000); const match = buffer.match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/); if (match) { clearTimeout(timer); resolve(match[0]) } })
-    tunnel.on('error', () => { clearTimeout(timer); reject(new Error('The browser connection service is unavailable.')) })
-  }).catch(async error => { await closeLiveBrowser(); throw error })
+  let origin
+  try{origin=await quickTunnelOrigin(tunnel)}catch(error){
+    await closeLiveBrowser()
+    if(attempt===0){await new Promise(resolve=>setTimeout(resolve,2000));return openView(dataDir,destination,1,google)}
+    throw error
+  }
   // Avoid a premature lookup: some local resolvers cache NXDOMAIN for a newly
   // allocated hostname even after Cloudflare publishes its DNS record.
   await new Promise(resolve => setTimeout(resolve, 5000))
