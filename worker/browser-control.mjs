@@ -130,7 +130,7 @@ export class InteractiveBrowser {
      const r=n.getBoundingClientRect(),password=n.matches('input[type=password]')
      return {index:i,tag:n.tagName.toLowerCase(),role:n.getAttribute('role'),name:(n.getAttribute('aria-label')||n.getAttribute('title')||n.getAttribute('placeholder')||n.innerText||n.getAttribute('alt')||'').slice(0,400),type:n.getAttribute('type'),value:password?'[redacted]':n.matches('input,textarea,select')?String(n.value).slice(0,500):undefined,href:n.matches('a[href]')?n.href:undefined,checked:n.matches('input[type=checkbox],input[type=radio]')?n.checked:undefined,disabled:n.disabled||n.getAttribute('aria-disabled')==='true',scroll:n.scrollHeight>n.clientHeight+16?{top:n.scrollTop,height:n.scrollHeight,visibleHeight:n.clientHeight}:undefined,box:{x:r.x,y:r.y,width:r.width,height:r.height}}
     })}
-   })}catch{continue}
+   })}catch(error){if(frameIndex===0)throw error;continue}
    for(const node of data.nodes){if(node.href)try{const href=publicBrowserUrl(node.href);this.external.set(href,entry.route)}catch{}}
    const start=total;total+=data.nodes.length
    const nodes=data.nodes.filter((_,i)=>start+i>=elementOffset&&start+i<elementOffset+250).map(node=>{

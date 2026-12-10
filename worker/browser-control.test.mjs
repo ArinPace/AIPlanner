@@ -108,9 +108,9 @@ test('a real document replacement during capture returns only the new document s
  try{
   const context=await browser.newContext();await context.route('https://app.whoop.com/**',r=>r.fulfill({contentType:'text/html',body:'<title>'+new URL(r.request().url()).pathname+'</title><h1>'+new URL(r.request().url()).pathname+'</h1><button>Current action</button>'}))
   const page=await context.newPage();await page.goto('https://app.whoop.com/initial')
-  const evaluate=page.evaluate.bind(page);let replaced=false
-  page.evaluate=async(...args)=>{
-   if(!replaced&&String(args[0]).includes('Intl.DateTimeFormat')){
+  const frame=page.mainFrame(),evaluate=frame.evaluate.bind(frame);let replaced=false
+  frame.evaluate=async(...args)=>{
+   if(!replaced){
     replaced=true;const interrupted=evaluate(()=>new Promise(r=>setTimeout(r,1000)));interrupted.catch(()=>{})
     await page.goto('https://app.whoop.com/final');return interrupted
    }
