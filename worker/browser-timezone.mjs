@@ -5,7 +5,10 @@ export async function applyBrowserTimezone(context){
   if(pending.has(page))return pending.get(page)
   const operation=(async()=>{
    if(page.isClosed())return
-   if(await page.evaluate(()=>Intl.DateTimeFormat().resolvedOptions().timeZone)===PLANNER_BROWSER_TIMEZONE)return
+   for(let attempt=0;attempt<3;attempt++){
+    try{if(await page.evaluate(()=>Intl.DateTimeFormat().resolvedOptions().timeZone)===PLANNER_BROWSER_TIMEZONE)return;break}
+    catch(error){if(page.isClosed())return;if(attempt===2||!/Execution context was destroyed|Cannot find context|navigation/i.test(error.message||''))throw error;await page.waitForLoadState('domcontentloaded',{timeout:5000}).catch(()=>{})}
+   }
    let session=sessions.get(page)
    if(!session){session=await context.newCDPSession(page);sessions.set(page,session);page.once('close',()=>{sessions.delete(page);void session.detach().catch(()=>{})})}
    await session.send('Emulation.setTimezoneOverride',{timezoneId:PLANNER_BROWSER_TIMEZONE})

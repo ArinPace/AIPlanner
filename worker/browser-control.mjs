@@ -102,7 +102,19 @@ export class InteractiveBrowser {
   }
   return {tabs:result}
  }
- async snapshotPage(page,entry,tabId,{offset=0,elementOffset=0}={}){
+ async snapshotPage(page,entry,tabId,options={}){
+  for(let attempt=0;attempt<3;attempt++){
+   try{return await this.snapshotPageOnce(page,entry,tabId,options)}
+   catch(error){
+    if(page.isClosed()||attempt===2||!/Execution context was destroyed|Cannot find context|Frame was detached|navigation/i.test(error.message||''))throw error
+    // Read-only capture may race a site's redirect. Never repeat the action
+    // that caused it; wait for the current document, then rebuild fresh refs.
+    await page.waitForLoadState('domcontentloaded',{timeout:5000}).catch(()=>{})
+    await page.waitForTimeout(200)
+   }
+  }
+ }
+ async snapshotPageOnce(page,entry,tabId,{offset=0,elementOffset=0}={}){
   publicBrowserUrl(page.url());entry.refs.clear();entry.epoch++
   const frames=[];let total=0
   for(const [frameIndex,frame] of page.frames().entries()){

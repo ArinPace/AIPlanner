@@ -94,3 +94,12 @@ test('links observed by source readers authorize interactive navigation without 
  assert.throws(()=>browser.allowed('http://127.0.0.1/private'))
  assert.throws(()=>browser.rememberReadLinks({links:[{url:'https://evil.example/'}]},'https://unknown.example/'))
 })
+test('snapshot redirects rebuild refs without repeating navigation or actions',async()=>{
+ const instance=new InteractiveBrowser({enabled:[],sources:{},connect:()=>assert.fail('must not repeat connection/action')})
+ let reads=0,waits=0
+ instance.snapshotPageOnce=async()=>{if(++reads<3)throw Error('page.evaluate: Execution context was destroyed, most likely because of a navigation');return {url:'https://app.whoop.com/final',frames:[{text:'Final page'}]}}
+ const result=await instance.snapshotPage({isClosed:()=>false,waitForLoadState:async()=>{waits++},waitForTimeout:async()=>{}},{refs:new Map()},'tab')
+ assert.equal(result.frames[0].text,'Final page');assert.equal(reads,3);assert.equal(waits,2)
+ instance.snapshotPageOnce=async()=>{throw Error('Not authorized')}
+ await assert.rejects(()=>instance.snapshotPage({isClosed:()=>false},{},'tab'),/Not authorized/)
+})
