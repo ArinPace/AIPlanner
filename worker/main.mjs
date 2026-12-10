@@ -220,7 +220,7 @@ for (;;) {
           if(!remote.sources.includes('brightspace'))throw Error('Enable Brightspace before testing its browser session.')
           result={reply:'Private browser diagnostic finished.',result:await diagnosePrivateBrowser(dataDir,'brightspace')}
         }
-        else if (job.kind === 'browser_check') result = { reply: 'Website checks finished. Sites that still need login are shown in Setup.', result: await checkSites(dataDir, job.message?remote.sources.filter(source=>source===job.message):remote.sources) }
+        else if (job.kind === 'browser_check') result = { reply: 'Website checks finished. Sites that still need login are shown in Setup.', result: await checkSites(dataDir, job.message?remote.sources.filter(source=>source===job.message):remote.sources,{preserveLiveView:Boolean(job.message)}) }
         else { clearInterval(timer); result = await chat(job, auth, remote) }
         await api('finish', { id: job.id, lease: job.lease, ...result })
       } catch (error) {

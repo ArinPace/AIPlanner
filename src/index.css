@@ -3646,3 +3646,7 @@ html:not([data-iphone-app=true]) .app-header .calendar-date-navigation .today-bt
 .week-columns-view .day-clock-card > .day-clock-edit { position:relative; top:auto; align-self:flex-start; margin:var(--week-action-inset); }
 .week-columns-view .calendar-done-button svg,
 .week-columns-view .day-clock-edit svg { display:block; width:70%; height:70%; margin:auto; }
+
+.assistant-site-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.assistant-site-actions .assistant-site-check { display: grid; place-items: center; width: 32px; height: 32px; min-width: 32px; padding: 0; border-radius: 8px; }
+@media (max-width: 400px) { .assistant-site-actions { margin-left: 28px; } }

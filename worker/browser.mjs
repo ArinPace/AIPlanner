@@ -185,8 +185,8 @@ export async function openView(dataDir, destination, attempt = 0, google = false
   // on phones and narrow windows without cropping the sign-in form.
   return { liveUrl: `${origin}/${token}/vnc.html?autoconnect=1&reconnect=1&reconnect_delay=2000&resize=scale&path=${token}/websockify`, expiresAt: new Date(Date.now() + 20 * 60000).toISOString() }
 }
-export async function checkSites(dataDir, enabled) {
-  await closeLiveBrowser()
+export async function checkSites(dataDir, enabled, {preserveLiveView=false}={}) {
+  if(!preserveLiveView)await closeLiveBrowser()
   const sites = {}
   const preferred=await siteLaunches(dataDir)
   for (const source of enabled) {

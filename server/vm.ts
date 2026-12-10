@@ -346,7 +346,7 @@ export async function handleVmRequest(request: Request, path: string, username: 
   }
   if (path === '/api/agent/vm/browser/open' || path === '/api/agent/vm/browser/check') {
     const source = String(input.source || '')
-    if (path.endsWith('/open') && !(source in VM_SOURCES)) throw new ApiError(400, 'Choose a website.')
+    if ((path.endsWith('/open')||source) && !(source in VM_SOURCES)) throw new ApiError(400, 'Choose a website.')
     const host = checked(await db().from('planner_vm_hosts').select('id,heartbeat_at').eq('username', username).is('revoked_at', null).maybeSingle())
     if (!host) throw new ApiError(409, 'Your private computer is still being prepared.')
     if (source) {
