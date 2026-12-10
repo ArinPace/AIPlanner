@@ -1,3 +1,4 @@
+import {teamsLanding} from './teams-status.mjs'
 import { readFile, writeFile, rename, stat } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import path from 'node:path'
@@ -14,6 +15,7 @@ export function googleAccountLanding(source,href) {
 }
 export function selectedBrowserDestination(href,saved,documentAccount='drive') {
   const u=new URL(href)
+  if(teamsLanding(href)&&teamsLanding(saved.teams))return teamsLanding(saved.teams)
   if(u.origin==='https://albert.nyu.edu'&&u.pathname==='/'&&albertLanding(saved.albert))return albertLanding(saved.albert)
   if(u.hostname==='app.slack.com' && saved.slack)try{
     const channel=new URL(saved.slack),match=channel.pathname.match(/^\/client\/([A-Z0-9]+)\/[CG][A-Z0-9]+\/?$/)
@@ -58,7 +60,7 @@ export async function rememberBrowserProfile(dataDir,source) {
 }
 export async function rememberLanding(dataDir, source, href) {
   const u = new URL(href)
-  const url = source === 'slack' && u.origin === 'https://app.slack.com' && /^\/client\/[A-Z0-9]+\/[CDG][A-Z0-9]+\/?$/.test(u.pathname) ? u.origin+u.pathname : source === 'gradescope' ? brightspaceCourse(href) : source==='albert'?albertLanding(href):googleAccountLanding(source,href)
+  const url = source === 'slack' && u.origin === 'https://app.slack.com' && /^\/client\/[A-Z0-9]+\/[CDG][A-Z0-9]+\/?$/.test(u.pathname) ? u.origin+u.pathname : source === 'gradescope' ? brightspaceCourse(href) : source==='albert'?albertLanding(href):source==='teams'?teamsLanding(href):googleAccountLanding(source,href)
   if (!url) return
   const saved = await siteLaunches(dataDir)
   if (saved[source] === url) return

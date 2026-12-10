@@ -1,4 +1,4 @@
-import {teamsSignedInPage} from './teams-status.mjs'
+import {teamsSignedInPage,teamsLanding} from './teams-status.mjs'
 import {applyBrowserTimezone} from './browser-timezone.mjs'
 import { chromium } from 'playwright'
 import { spawn } from 'node:child_process'
@@ -61,7 +61,7 @@ export async function openLogin(dataDir, source, intent = 'connect') {
   if (!(source in sources)) throw new Error('Choose a supported website.')
   let destination = sources[source]
   const preferred=await siteLaunches(dataDir)
-  destination=(source==='albert'?albertLanding(preferred.albert):googleAccountLanding(source,preferred[source])) || destination
+  destination=(source==='teams'?teamsLanding(preferred.teams):source==='albert'?albertLanding(preferred.albert):googleAccountLanding(source,preferred[source])) || destination
   if (source === 'slack') { const saved=await siteLaunches(dataDir); if (saved.slack?.startsWith('https://app.slack.com/client/')) destination=saved.slack }
   if (source === 'gradescope') {
     const saved = await siteLaunches(dataDir)
@@ -106,7 +106,7 @@ export async function observeSignIn(dataDir) {
       }
     }
     if (source === 'slack') await rememberLanding(dataDir,'slack',page.url())
-    if (['gmail','calendar','drive','albert'].includes(source)) await rememberLanding(dataDir,source,page.url())
+    if (['gmail','calendar','drive','albert','teams'].includes(source)) await rememberLanding(dataDir,source,page.url())
     const identity = await browserAccountIdentity(source,page)
     if(!shouldConfirm(live.mode,live.initialIdentity,identity))continue
     if (live.reported && live.identity === identity) return {}
@@ -196,15 +196,20 @@ export async function checkSites(dataDir, enabled) {
       if (googleAccountLanding(source,preferred[source]) && googleAccountLanding(source,current.url())!==googleAccountLanding(source,preferred[source])) continue
       if (await signedInBrowserPage(source, current)) { existing = current; break }
     }
-    if (existing) { sites[source] = { ready: true, identity: await browserAccountIdentity(source,existing) };if(source==='albert')await rememberLanding(dataDir,source,existing.url()); continue }
+    if (existing) { sites[source] = { ready: true, identity: await browserAccountIdentity(source,existing) };if(['albert','teams'].includes(source))await rememberLanding(dataDir,source,existing.url()); continue }
     const page = await ctx.newPage()
     try {
       const saved = source === 'slack' ? await siteLaunches(dataDir) : {}
-      await page.goto((source==='albert'?albertLanding(preferred.albert):googleAccountLanding(source,preferred[source])) || (source === 'slack' && saved.slack?.startsWith('https://app.slack.com/client/') ? saved.slack : sources[source]), { waitUntil: 'domcontentloaded', timeout: 40000 })
+      await page.goto((source==='teams'?teamsLanding(preferred.teams):source==='albert'?albertLanding(preferred.albert):googleAccountLanding(source,preferred[source])) || (source === 'slack' && saved.slack?.startsWith('https://app.slack.com/client/') ? saved.slack : sources[source]), { waitUntil: 'domcontentloaded', timeout: 40000 })
       if (source === 'slack') await page.locator('[data-qa="message_container"]').first().waitFor({timeout:30000}).catch(()=>{})
       await page.waitForTimeout(2000)
       if(source==='gradescope' && enabled.includes('brightspace') && !await signedInBrowserPage(source,page) && await resumeGradescope(ctx,preferred.gradescope))await page.goto(sources.gradescope,{waitUntil:'domcontentloaded',timeout:30000})
+      if(source==='teams'&&!await signedInBrowserPage(source,page)&&new URL(page.url()).hostname!=='teams.live.com'){
+        await page.goto('https://teams.live.com/v2/',{waitUntil:'domcontentloaded',timeout:30000})
+        await page.getByRole('tree',{name:/^chats$/i}).waitFor({timeout:15000}).catch(()=>{})
+      }
       sites[source] = { ready: await signedInBrowserPage(source, page) }
+      if(source==='teams'&&sites[source].ready)await rememberLanding(dataDir,source,page.url())
       if (sites[source].ready) sites[source].identity = await browserAccountIdentity(source,page)
     } catch { sites[source] = { ready: false } } finally { await page.close() }
   }
