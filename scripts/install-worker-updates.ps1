@@ -1,7 +1,8 @@
 param(
   [ValidatePattern('^[a-z0-9_]{3,24}$')][string]$Username = 'arin',
   [string]$PlannerOrigin = 'https://aiplanner-ten.vercel.app',
-  [string]$SessionFile
+  [string]$SessionFile,
+  [switch]$RepairSandboxOnly
 )
 $ErrorActionPreference = 'Stop'
 $admin = [Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())
@@ -143,7 +144,8 @@ try {
   if (($hostname -join '').Trim() -ne $vmName) { throw ('Unexpected VM hostname: '+(($hostname -join '').Trim())+'. Expected '+$vmName+'. No guest files changed.') }
   $remote = '/home/ubuntu/planner-update-install-'+[guid]::NewGuid().ToString('N')
   Invoke-Guest -Command @('mkdir','-m','700',$remote)
-  foreach ($name in @('update-launcher.mjs','auto-update.mjs','update-protocol.mjs','install-updates.sh','package.json','package-lock.json')) {
+  $files=if ($RepairSandboxOnly) {@('configure-sandbox.sh')} else {@('update-launcher.mjs','auto-update.mjs','update-protocol.mjs','install-updates.sh','package.json','package-lock.json')}
+  foreach ($name in $files) {
     $target = Join-Path $stage $name
     $text = [IO.File]::ReadAllText((Join-Path (Join-Path $repoRoot 'worker') $name)).Replace("`r`n", "`n")
     [IO.File]::WriteAllText($target,$text,[Text.UTF8Encoding]::new($false))
@@ -158,6 +160,12 @@ try {
     }
   }
   Assert-Idle
+  if ($RepairSandboxOnly) {
+    Write-Output 'Installing Bubblewrap and its distribution AppArmor profile on the idle VM.'
+    Invoke-Guest -Command @('sudo','bash',($remote+'/configure-sandbox.sh'))
+    Write-Output 'Sandbox prerequisites repaired. Run a terminal check in Agent to verify Codex execution.'
+    return
+  }
   Write-Output 'Installing updater on the idle VM. Do not start a chat until this finishes.'
   Invoke-Guest -Command @('sudo','systemctl','stop','planner-worker')
   $stopped=$true
