@@ -10,7 +10,7 @@ const queued=browserQueue()
 let interactiveBrowser
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
-import { chromium } from 'playwright'
+import {connectLocalBrowser} from './browser-cdp.mjs'
 import { z } from 'zod'
 import { sources, browser, googleBrowser } from './browser.mjs'
 import { readableUrl } from './browser-access.mjs'
@@ -32,7 +32,7 @@ async function connectBrowser(destination,profiles) {
   const endpoint=browserEndpoint(destination,profiles,sources,browserTask?.urls||[])
   if(new URL(endpoint).port==='9223')await googleBrowser(dataDir)
   else await browser(dataDir)
-  const connection=await chromium.connectOverCDP(endpoint)
+  const connection=await connectLocalBrowser(endpoint)
   try{await applyBrowserTimezone(connection.contexts()[0]);return connection}catch(error){await connection.close();throw error}
 }
 

@@ -1,5 +1,5 @@
 import {applyBrowserTimezone} from './browser-timezone.mjs'
-import { chromium } from 'playwright'
+import {connectLocalBrowser} from './browser-cdp.mjs'
 import { spawn } from 'node:child_process'
 import { mkdir } from 'node:fs/promises'
 import path from 'node:path'
@@ -34,7 +34,7 @@ export async function googleBrowser(dataDir) {
       }
       if(!ready){processHandle.kill('SIGTERM');throw new Error('The standard Google Chrome browser could not start. Check the private computer browser installation.')}
     }
-    connection=await chromium.connectOverCDP(googleCdp)
+    connection=await connectLocalBrowser(googleCdp)
     return applyBrowserTimezone(connection.contexts()[0])
   })()
   try{return await starting}finally{starting=null}
