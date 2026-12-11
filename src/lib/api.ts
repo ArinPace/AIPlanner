@@ -156,17 +156,18 @@ export async function saveFiles(state:FilesState){
  const previous=filesBase??await loadFiles()
  if(previous.revision!==state.revision)throw new Error('Files changed. Reload the latest version before saving.')
  validateFilesState(state,state.storageLimitBytes)
- let current=previous,saved:{ok:boolean;revision?:number;planningSyncError?:string}={ok:true,revision:previous.revision}
+ let completionChangedFiles=false,current=previous,saved:{ok:boolean;revision?:number;planningSyncError?:string;completionChangedFiles?:boolean}={ok:true,revision:previous.revision}
  for(const patch of filesPatches(previous,state)){
   patch.revision=current.revision
   saved=await request('/api/files',{method:'PATCH',body:JSON.stringify(patch)})
   current={...applyFilesPatch(current,patch),revision:saved.revision??current.revision}
   if(token!==getToken())throw new Error('Your account changed. Reload your current files.')
   filesBase=current
+  if(saved.completionChangedFiles){completionChangedFiles=true;clearFilesCache();current=await loadFiles({maxAge:0});saved.revision=current.revision}
   void saveReplica('files',current as unknown as Record<string,unknown>,context)
  }
  window.dispatchEvent(new Event('planner-calendar-refresh'))
- return saved
+ return {...saved,completionChangedFiles}
 }
 export interface FileBinEntry {id:string;names:string[];item_count:number;deleted_at:string;expires_at:string}
 export function loadFileBin(){return request<{items:FileBinEntry[]}>('/api/files/bin')}

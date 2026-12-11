@@ -251,9 +251,9 @@ export async function handleCloudRequest(request: Request): Promise<Response> {
       const file=method==='PATCH'?singleFilePatch(payload as FilesPatch,input as FilesState):null
       const saved = await preserveRemovedFiles(username,input,previous) || (file?await commitFileItem(username,previous.revision!,file):await setFiles(username, input, previous))
       await cleanupUploads(username)
-      let planningSyncError:string|undefined
-      try{await (await import('./planning.js')).syncTodoCompletion(username)}catch{planningSyncError='Note saved; calendar completion sync is pending. Open Agent to retry.'}
-      return json({ ok: true, revision: saved.revision, planningSyncError })
+      let planningSyncError:string|undefined,completion:Awaited<ReturnType<typeof import('./planning.js').syncTodoCompletion>>
+      try{completion=await (await import('./planning.js')).syncTodoCompletion(username)}catch{planningSyncError='Note saved; calendar completion sync is pending. Open Agent to retry.'}
+      return json({ ok: true, revision: completion?.notesChanged?completion.filesRevision:saved.revision, completionChangedFiles:completion?.notesChanged===true, planningSyncError })
     }
     if (['/api/files/upload/start','/api/files/upload/finish'].includes(path) && method==='POST')return await handlePdfUpload(request,path,username)
     if (path === '/api/files/upload/cancel' && method === 'POST') {

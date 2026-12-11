@@ -21,3 +21,9 @@ test('completion clears linked future and ongoing one-off blocks, preserving his
  const events=[event('past','2026-10-17T10:00:00Z','2026-10-17T11:00:00Z'),event('ongoing','2026-10-19T10:00:00Z','2026-10-19T11:00:00Z'),event('future','2026-11-01T10:00:00Z','2026-11-01T11:00:00Z'),event('recurring','2026-10-20T10:00:00Z','2026-10-20T11:00:00Z','task1','daily'),event('unrelated','2026-10-20T10:00:00Z','2026-10-20T11:00:00Z','other')]
  assert.deepEqual(removeCompletedTodoBlocks(events,new Set(['task1']),Date.parse('2026-10-19T10:30:00Z')).map(e=>e.id),['past','recurring','unrelated'])
 })
+
+test('legacy task completion preserves children of recurring folders',()=>{
+ const folder={id:'routine',start:'2037-01-01T10:00:00Z',end:'2037-01-01T11:00:00Z',eventKind:'folder',recurrence:{frequency:'daily'}} as CalendarEvent
+ const child={id:'child',folderId:folder.id,start:folder.start,end:folder.end,planning:{taskId:'task1',kind:'task'},recurrence:{frequency:'none'}} as CalendarEvent
+ assert.deepEqual(removeCompletedTodoBlocks([folder,child],new Set(['task1']),0),[folder,child])
+})

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {completeChecklistBlocks,linkChecklistBlocks,completeEventChecklist} from './event-checklist.js'
+import {completeChecklistBlocks,linkChecklistBlocks,completeEventChecklist,completeCheckedChecklistBlocks} from './event-checklist.js'
 import {checklistItems} from '../src/lib/checklistItems.js'
 import {mergeAdjacentEvents} from '../src/lib/eventFolders.js'
 import {calendarScheduleIdentity} from '../src/lib/eventChecklist.js'
@@ -115,4 +115,32 @@ test('undo atomically reopens the linked planning task without reopening unrelat
   assert.equal(checklistItems(committed.p_notes[0].content)[0].checked,false)
   assert.equal(committed.p_calendar.events[0].completedStarts.length,0)
  }finally{globalThis.fetch=originalFetch;for(const key of keys){if(env[key]===undefined)delete process.env[key];else process.env[key]=env[key]}}
+})
+
+test('checking Work or Tasks completes all stable-linked blocks, including history, without relying on planning task IDs',()=>{
+ for(const role of ['work','todo'] as const){
+  const checked={...note,systemRole:role,content:note.content.replace('[ ]','[x]')}
+  const calendar=state(event('past'),event('future','2037-01-01T13:00:00Z','2037-01-01T14:00:00Z'),{...event('same-title-unlinked'),checklistLinks:[]})
+  const result=completeCheckedChecklistBlocks(calendar,[checked])
+  assert.equal(result.blocks,2);assert.equal(result.changed,true)
+  assert.deepEqual(result.calendar.events.slice(0,2).map(e=>e.completedStarts),calendar.events.slice(0,2).map(e=>[new Date(e.start).toISOString()]))
+  assert.equal(result.calendar.events[2].completedStarts,undefined);assert.equal(calendar.events[0].completedStarts,undefined)
+  assert.equal(completeCheckedChecklistBlocks(result.calendar,[checked]).changed,false)
+ }
+})
+test('parent completion matches clicking each linked event, including linked Work/Tasks rows',()=>{
+ const todoItem='22222222-2222-4222-8222-222222222222',todo={...note,id:'todo',systemRole:'todo' as const,content:`- [ ] [item:${todoItem}] Assignment`}
+ const checked={...note,content:note.content.replace('[ ]','[x]')}
+ const calendar=state(...['a','b'].map(id=>({...event(id),checklistLinks:[...event(id).checklistLinks!,{noteId:'todo',itemId:todoItem}]})))
+ const actual=completeCheckedChecklistBlocks(calendar,[checked,todo])
+ const first=completeChecklistBlocks(calendar,[checked,todo],done('a'))
+ const expected=completeChecklistBlocks(first.calendar,[checked,todo],done('b'))
+ assert.deepEqual(actual.calendar.events.map(e=>e.completedStarts?.map(Date.parse)),expected.calendar.events.map(e=>e.completedStarts?.map(Date.parse)));assert.equal(checklistItems(actual.notes[0].content)[0].checked,true)
+})
+test('parent checkbox preserves repeating events/children, folders, reminders, and unchecked or ambiguous tasks',()=>{
+ const checked={...note,content:note.content.replace('[ ]','[x]')},folder={...event('folder'),eventKind:'folder' as const,recurrence:{frequency:'daily' as const,interval:1,until:null},checklistLinks:[]}
+ const calendar=state(folder,{...event('child'),folderId:'folder'},{...event('repeat'),recurrence:folder.recurrence},{...event('reminder'),reminder:true},{...event('all-day'),allDay:true},event('one-off'))
+ const result=completeCheckedChecklistBlocks(calendar,[checked]);assert.equal(result.blocks,1);assert.equal(result.calendar.events.filter(e=>e.completedStarts?.length).length,1)
+ assert.equal(completeCheckedChecklistBlocks(state(event('a')),[note]).changed,false)
+ assert.equal(completeCheckedChecklistBlocks(state(event('a')),[{...checked,content:checked.content+'\n'+note.content.split('\n')[0]}]).changed,false)
 })

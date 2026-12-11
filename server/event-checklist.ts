@@ -8,7 +8,7 @@ import {checklistItems} from '../src/lib/checklistItems.js'
 import {checklistLeaves,occurrenceChecked,repeatsWithAncestors} from '../src/lib/eventChecklist.js'
 import {completedTodoTasks} from './todo-completion.js'
 import type {PlannerTextFile} from '../src/lib/files.js'
-import type {StoredState} from '../src/types.js'
+import type {Occurrence,StoredState} from '../src/types.js'
 const iso=z.string().datetime({offset:true})
 const linkArgs=z.object({calendarRevision:z.number().int().nonnegative(),filesRevision:z.number().int().nonnegative(),noteId:z.string().min(1).max(100),itemIndex:z.number().int().nonnegative(),itemText:z.string().min(1).max(2000),eventIds:z.array(z.string().min(1).max(100)).min(1).max(200),replaceLinks:z.boolean().optional(),completionReady:z.boolean().optional()}).strict()
 const doneArgs=z.object({revision:z.number().int().nonnegative(),eventId:z.string().min(1).max(100),occurrenceStart:iso,checked:z.boolean().optional()}).strict()
@@ -43,13 +43,15 @@ export function linkChecklistBlocks(calendar:StoredState,note:PlannerTextFile,ar
 export function completeChecklistBlocks(calendar:StoredState,notes:PlannerTextFile[],args:z.infer<typeof doneArgs>,now=new Date().toISOString()){
  const copy=structuredClone(calendar),start=new Date(args.occurrenceStart),leaves=checklistLeaves(copy.events,args.eventId,start)
  if(!leaves.length)throw new ApiError(409,'Done is available for one-off activities linked to Work or To-do.')
+ return completeLeaves(copy,notes,leaves,args.checked!==false,now)
+}
+function completeLeaves(copy:StoredState,notes:PlannerTextFile[],leaves:Occurrence[],checked:boolean,now:string){
  const links=new Map(leaves.flatMap(item=>item.event.checklistLinks||[]).map(link=>[link.noteId+':'+link.itemId,link]))
  for(const link of links.values()){
   const note=notes.find(n=>n.id===link.noteId),matches=note&&checklistItems(note.content).filter(row=>row.id===link.itemId)
   if(!matches||matches.length!==1)throw new ApiError(409,'A linked checklist item was removed or changed. Ask Main Chat to repair its link; nothing was checked off.')
  }
  let changed=false
- const checked=args.checked!==false
  for(const leaf of leaves)if(occurrenceChecked(leaf.event,leaf.start)!==checked){leaf.event.completedStarts=checked?[...(leaf.event.completedStarts||[]),leaf.start.toISOString()]:(leaf.event.completedStarts||[]).filter(value=>Date.parse(value)!==leaf.start.getTime());changed=true}
  const updates=new Map<string,PlannerTextFile>(),progress=[]
  for(const link of links.values()){
@@ -63,6 +65,24 @@ export function completeChecklistBlocks(calendar:StoredState,notes:PlannerTextFi
   progress.push({...link,completed,total:required.length,checked:checked&&(row.checked||(!recurring&&!blocked&&completed===required.length)),recurring,blocked})
  }
  return {calendar:copy,notes:[...updates.values()],progress,changed,blocks:leaves.length}
+}
+// Checking a parent checklist item is explicit completion of every linked
+// one-off block, including past blocks, using the exact calendar Done behavior.
+export function completeCheckedChecklistBlocks(calendar:StoredState,notes:PlannerTextFile[],now=new Date().toISOString()){
+ const checked=new Set<string>()
+ for(const note of notes){const rows=checklistItems(note.content);for(const row of rows)if(row.checked&&row.id&&rows.filter(other=>other.id===row.id).length===1)checked.add(note.id+':'+row.id)}
+ const copy=structuredClone(calendar)
+ const leaves=copy.events.filter(event=>event.eventKind!=='folder'&&!event.reminder&&!event.allDay&&!repeatsWithAncestors(event,copy.events)&&event.checklistLinks?.some(link=>checked.has(link.noteId+':'+link.itemId))).map(event=>({event,start:new Date(event.start),end:new Date(event.end)}))
+ return completeLeaves(copy,notes,leaves,true,now)
+}
+export async function syncCheckedChecklistBlocks(username:string){
+ for(let attempt=0;attempt<4;attempt++){
+  let c:Awaited<ReturnType<typeof context>>
+  try{c=await context(username)}catch(error){if(error instanceof ApiError&&error.status===404)return;throw error}
+  const result=completeCheckedChecklistBlocks(c.calendar.state,c.notes)
+  if(!result.changed)return
+  try{const saved=await commit(username,c,result.calendar,result.notes,true);return {...saved,notesChanged:result.notes.length>0}}catch(error){if(!(error instanceof ApiError)||error.status!==409||attempt===3)throw error}
+ }
 }
 async function context(username:string){
  const result=await db().rpc('planner_event_check_context',{p_username:username})

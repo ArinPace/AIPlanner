@@ -1,3 +1,4 @@
+import {repeatsWithAncestors} from '../src/lib/eventChecklist.js'
 import {checklistLabel} from '../src/lib/checklistItems.js'
 import {createHash} from 'node:crypto'
 import type {FilesState} from '../src/lib/files.js'
@@ -36,5 +37,5 @@ export function completedTodoTasks(files:FilesState,tasks:PlanningTask[]){
  return completed
 }
 export function removeCompletedTodoBlocks(events:CalendarEvent[],ids:Set<string>,now=Date.now()){
- return events.filter(event=>!(event.planning?.taskId&&ids.has(event.planning.taskId)&&event.recurrence.frequency==='none'&&Date.parse(event.end)>now))
+ return events.filter(event=>!(event.planning?.taskId&&ids.has(event.planning.taskId)&&event.eventKind!=='folder'&&!repeatsWithAncestors(event,events)&&Date.parse(event.end)>now))
 }

@@ -32,26 +32,27 @@ async function save(username:string,revision:number,profile:PlanningProfile){
 }
 
 export async function syncTodoCompletion(username:string){
+ let completion:Awaited<ReturnType<typeof import('./event-checklist.js').syncCheckedChecklistBlocks>>
  for(let attempt=0;attempt<3;attempt++){
   const row=await readPlanning(username)
   const files=await todoWorkspace(username)
-  if(!files)return
-  const ids=completedTodoTasks(files,row.profile.tasks)
-  if(!ids.size)return
+  const ids=files?completedTodoTasks(files,row.profile.tasks):new Set<string>()
   if(row.profile.tasks.some(task=>ids.has(task.id)&&task.status!=='done')){
    for(const task of row.profile.tasks)if(ids.has(task.id))task.status='done'
    try{await save(username,row.revision,row.profile)}catch(error){if(error instanceof ApiError&&error.status===409)continue;throw error}
   }
-  // Checkbox completion clears linked work even when auto-replanning is off.
-  // The initial calendar-start gate still applies to all automated writes.
-  if(!row.startedAt)return
-  if(await hasWidgetDraft(username))return
+  // Existing linked blocks use the same explicit Done action as the calendar.
+  completion=await (await import('./event-checklist.js')).syncCheckedChecklistBlocks(username)||completion
+  // Removing automatic planning allocations still requires activation.
+  if(!row.startedAt)return completion
+  if(await hasWidgetDraft(username))return completion
+  if(!ids.size)return completion
   const calendar=await calendarRow(username)
   const events=removeCompletedTodoBlocks(calendar.state.events,ids)
-  if(events.length===calendar.state.events.length)return
+  if(events.length===calendar.state.events.length)return completion
   const result=await db().from('planner_calendars').update({state:{...calendar.state,events},revision:calendar.revision+1,updated_at:new Date().toISOString()}).eq('username',username).eq('revision',calendar.revision).select('revision')
   if(result.error)throw new ApiError(503,'Could not clear completed To do work from the calendar.')
-  if(result.data?.length)return
+  if(result.data?.length)return completion
  }
  throw new ApiError(409,'Planning changed while syncing To do completion. Retry with the latest state.')
 }

@@ -189,7 +189,7 @@ export function FilesView({ preloadChecklist=false,calendarEvents=[], workMode =
     setBusy(true)
     try {
       const saved = await saveFiles(next)
-      setState({ ...next, revision: saved.revision ?? next.revision })
+      setState(saved.completionChangedFiles?(peekFilesCache()??{...next,revision:saved.revision??next.revision}):{ ...next, revision: saved.revision ?? next.revision })
       setNotice(saved.planningSyncError || 'All changes saved')
       return true
     } catch (err) {
