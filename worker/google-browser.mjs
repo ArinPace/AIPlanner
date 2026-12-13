@@ -1,3 +1,4 @@
+import {browserDeadline} from './browser-recovery.mjs'
 import {applyBrowserTimezone} from './browser-timezone.mjs'
 import {connectLocalBrowser} from './browser-cdp.mjs'
 import { spawn } from 'node:child_process'
@@ -22,7 +23,7 @@ export async function googleBrowser(dataDir) {
       processHandle=spawn('/usr/bin/google-chrome-stable',[
         '--user-data-dir='+profile,'--remote-debugging-port=9223',
         '--remote-debugging-address=127.0.0.1','--window-size=1440,900',
-        '--no-first-run','--no-default-browser-check','about:blank',
+        '--no-first-run','--no-default-browser-check','--restore-last-session','about:blank',
       ],{env:{...process.env,DISPLAY:':99'},stdio:'ignore'})
       let failed=false
       processHandle.once('error',()=>{failed=true})
@@ -39,11 +40,14 @@ export async function googleBrowser(dataDir) {
   })()
   try{return await starting}finally{starting=null}
 }
+export async function disconnectGoogleBrowser(){
+  const current=connection;connection=null;processHandle=null
+  await browserDeadline(current?.close()||Promise.resolve(),1000).catch(()=>{})
+}
 export async function closeGoogleBrowser(){
   if(connection?.isConnected()){
-    const session=await connection.newBrowserCDPSession()
-    await session.send('Browser.close').catch(()=>{})
-    await connection.close().catch(()=>{})
+    const current=connection
+    await browserDeadline((async()=>{const session=await current.newBrowserCDPSession();await session.send('Browser.close')})(),4000).catch(()=>{})
   }
-  connection=null;processHandle=null
+  await disconnectGoogleBrowser()
 }

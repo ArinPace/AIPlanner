@@ -1,3 +1,4 @@
+import {browserDeadline} from './browser-recovery.mjs'
 import {albertHosts} from './browser-sources.mjs'
 const normalize=value=>String(value||'').replace(/\s+/g,' ').trim().toLowerCase()
 export function availability(value,config){
@@ -47,7 +48,7 @@ export async function checkAlbertWatch(context,watch){
   const status=availability(text,c)
   return {status,detail:status==='unknown'?'Class availability was not an exact recognized status.':c.identityText+': '+text.trim()}
  }catch(error){return {status:'unknown',detail:String(error.message||'Albert check unavailable').slice(0,1000)}}
- finally{await page.close()}
+ finally{await browserDeadline(page.close(),1000).catch(()=>{})}
 }
 export async function runAlbertMonitor({api,dataDir}){
  const {watch}=await api('albert-watch',{action:'claim'})
@@ -59,10 +60,10 @@ export async function runAlbertMonitor({api,dataDir}){
   // Reuse the running browser directly: initializing its shared context applies
   // timezone overrides to every tab and can wait on unrelated live-agent pages.
   const available=await fetch(endpoint+'/json/version',{signal:AbortSignal.timeout(1000)}).then(r=>r.ok).catch(()=>false)
-  if(!available){if(new URL(endpoint).port==='9223')await googleBrowser(dataDir);else await browser(dataDir)}
+  if(!available){if(new URL(endpoint).port==='9223')await browserDeadline(googleBrowser(dataDir),30000);else await browserDeadline(browser(dataDir),30000)}
   connection=await connectLocalBrowser(endpoint)
-  result=await checkAlbertWatch(connection.contexts()[0],watch)
- }catch{result={status:'unknown',detail:'The existing Albert browser could not be opened. Reconnect Albert; no availability was inferred.'}}
- finally{await connection?.close()}
+  result=await browserDeadline(checkAlbertWatch(connection.contexts()[0],watch),60000)
+ }catch{result={status:'unknown',detail:'The browser connection failed before Albert sign-in could be checked. Idle browser recovery will retry; no availability was inferred.'}}
+ finally{await browserDeadline(connection?.close()||Promise.resolve(),1000).catch(()=>{})}
  await api('albert-watch',{action:'report',id:watch.id,lease:watch.lease,...result})
 }

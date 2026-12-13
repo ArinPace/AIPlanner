@@ -1,3 +1,4 @@
+import {browserDeadline} from './browser-recovery.mjs'
 import {quickTunnelOrigin} from './quick-tunnel.mjs'
 import {teamsSignedInPage,teamsLanding} from './teams-status.mjs'
 import {applyBrowserTimezone} from './browser-timezone.mjs'
@@ -51,7 +52,7 @@ export async function browser(dataDir) {
   return context
 }
 export const liveBrowserOpen = () => Boolean(live)
-export async function shutdownBrowser() { await closeLiveBrowser(); await closeGoogleBrowser(); if (context) await context.close() }
+export async function shutdownBrowser() { await closeLiveBrowser(); await closeGoogleBrowser(); if (context) await browserDeadline(context.close(),4000).catch(()=>{}) }
 export async function closeLiveBrowser() {
   if (!live) return
   clearTimeout(live.timer); live.tunnel.kill(); live.proxy.closeAllConnections(); live.proxy.close();

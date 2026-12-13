@@ -13,3 +13,10 @@ test('saved browser pages and new tabs render Planner New York time instead of h
   assert.equal(await second.evaluate(()=>new Date('2026-11-05T12:00:00Z').getHours()),7)
  }finally{await browser.close()}
 })
+
+test('one unresponsive saved tab cannot block browser startup or healthy tabs',async()=>{
+ let checked=0
+ const hung={isClosed:()=>false,evaluate:()=>new Promise(()=>{})},healthy={isClosed:()=>false,evaluate:async()=>{checked++;return 'America/New_York'}}
+ const context={pages:()=>[hung,healthy],on:()=>{}}
+ assert.equal(await applyBrowserTimezone(context,{pageTimeout:10}),context);assert.equal(checked,1)
+})

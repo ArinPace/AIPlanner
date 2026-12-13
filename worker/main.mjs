@@ -1,3 +1,5 @@
+import {recoverChrome} from './browser-recovery.mjs'
+import {disconnectGoogleBrowser} from './google-browser.mjs'
 import {diagnoseTerminal} from './terminal-diagnostics.mjs'
 import {diagnosePrivateBrowser} from './browser-diagnostics.mjs'
 import {ensurePlannerTools} from './planner-tools-ready.mjs'
@@ -144,9 +146,9 @@ async function chat(job, auth, remote) {
 let signedIn = false, identity = null, pendingSites = {}, workerReady = false
 const claudePending = path.join(dataDir, 'claude-login-pending')
 // Dedicated single-flight checker continues while the AI handles another task.
-let albertChecking=false
+let albertChecking=false,recoveringBrowser=false,nextBrowserHealth=0
 const monitorTimer=setInterval(async()=>{
- if(albertChecking)return
+ if(albertChecking||recoveringBrowser)return
  albertChecking=true
  // The claim RPC already checks the enabled Albert source and watch.
  try{await runAlbertMonitor({api,dataDir})}catch{}finally{albertChecking=false}
@@ -168,6 +170,10 @@ for (;;) {
     if (workerReady && await checkForUpdate({ busy: liveBrowserOpen()||albertChecking }).catch(error => { console.error('Worker update deferred: ' + error.message); return false })) {
       await shutdownBrowser()
       process.exit(75)
+    }
+    if(remote.sources.includes('albert')&&!liveBrowserOpen()&&!albertChecking&&Date.now()>=nextBrowserHealth){
+      nextBrowserHealth=Date.now()+60000;recoveringBrowser=true
+      try{const health=await recoverChrome({dataDir,disconnect:disconnectGoogleBrowser,initialize:googleBrowser});if(!health.ok)nextBrowserHealth=Date.now()+300000}catch{nextBrowserHealth=Date.now()+300000;console.error('Private browser recovery could not restore access; profile preserved.')}finally{recoveringBrowser=false}
     }
     const nativeClaude = await claudeStatus(dataDir).catch(() => null)
     const nativeChatGpt = remote.personalChatGptAllowed ? await personalCodexStatus(dataDir).catch(() => null) : null
@@ -212,6 +218,11 @@ for (;;) {
           result = { reply: 'Authorize ChatGPT on OpenAIâ€™s page in your private browser, then return to Setup.', result: await connectPersonalChatGpt(dataDir, hostId) }
         }
         else if (job.kind === 'browser_login') result = { reply: 'Your private browser is ready. Sign-in is detected automatically.', result: await openLogin(dataDir, job.message.replace(/^(open|manage):/,''), job.message.startsWith('manage:') ? 'manage' : job.message.startsWith('open:') ? 'open' : 'connect') }
+        else if (job.kind === 'browser_check' && job.message==='diagnostic:browser-recovery') {
+          if(liveBrowserOpen())throw Error('Finish the active private sign-in view before restarting its browser.')
+          recoveringBrowser=true
+          try{result={reply:JSON.stringify(await recoverChrome({dataDir,disconnect:disconnectGoogleBrowser,initialize:googleBrowser}))}}finally{recoveringBrowser=false}
+        }
         else if (job.kind === 'browser_check' && job.message==='diagnostic:terminal') {
           const diagnosis=await diagnoseTerminal({dataDir,root:path.dirname(fileURLToPath(import.meta.url))})
           result={reply:JSON.stringify(diagnosis)}

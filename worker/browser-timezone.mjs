@@ -1,6 +1,7 @@
+import {browserDeadline} from './browser-recovery.mjs'
 const watched=new WeakSet(),pending=new WeakMap(),sessions=new WeakMap()
 export const PLANNER_BROWSER_TIMEZONE='America/New_York'
-export async function applyBrowserTimezone(context){
+export async function applyBrowserTimezone(context,{pageTimeout=3000}={}){
  const apply=page=>{
   if(pending.has(page))return pending.get(page)
   const operation=(async()=>{
@@ -16,6 +17,6 @@ export async function applyBrowserTimezone(context){
   pending.set(page,operation);return operation
  }
  if(!watched.has(context)){watched.add(context);context.on('page',page=>{void apply(page).catch(()=>{})})}
- await Promise.all(context.pages().map(apply))
+ await Promise.all(context.pages().map(async page=>{try{await browserDeadline(apply(page),pageTimeout)}catch(error){if(!page.isClosed()&&error.message!=='Browser operation timed out.')throw error}}))
  return context
 }
