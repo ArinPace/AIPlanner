@@ -2,7 +2,11 @@ import {browserDeadline} from './browser-recovery.mjs'
 import {albertHosts} from './browser-sources.mjs'
 const normalize=value=>String(value||'').replace(/\s+/g,' ').trim().toLowerCase()
 export function availability(value,config){
- const text=normalize(value),open=config.openValues.map(normalize).includes(text),closed=config.closedValues.map(normalize).includes(text)
+ const text=normalize(value),open=config.openValues.map(normalize).includes(text)
+ // Albert appends the current queue size to its Wait List status. Only
+ // recognize this bounded closed state; never strip arbitrary suffixes from Open.
+ const closedText=/^wait list \(\d+\)$/.test(text)?'wait list':text
+ const closed=config.closedValues.map(normalize).some(value=>value===text||value===closedText)
  return open&&!closed?'open':closed&&!open?'closed':'unknown'
 }
 function allowed(url){try{const u=new URL(url);return u.protocol==='https:'&&albertHosts.has(u.hostname)&&!u.username&&!u.password}catch{return false}}

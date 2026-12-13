@@ -8,6 +8,9 @@ test('only exact unambiguous availability states count as open',()=>{
  assert.equal(availability(' Open ',config),'open');assert.equal(availability('Wait List',config),'closed')
  for(const text of ['not open','Open seats: 0','Loading','login','Open Closed',''])assert.equal(availability(text,config),'unknown')
  assert.equal(availability('Open',{...config,closedValues:['Open']}),'unknown')
+ assert.equal(availability('Wait List (9)',config),'closed')
+ assert.equal(availability('Wait List (0)',config),'closed')
+ for(const text of ['Open (9)','Wait List (-1)','Wait List (9) Open','Wait List (unknown)'])assert.equal(availability(text,config),'unknown')
 })
 test('Albert checks read the verified class, reject enrollment and never infer from missing identity',async()=>{
  const browser=await chromium.launch({executablePath:process.env.PLANNER_TEST_CHROME||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true})
