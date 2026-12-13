@@ -3232,7 +3232,9 @@ html, body { touch-action: pan-x pan-y; }
 .week-scale-reminder { top:2px; }
 .week-scale-reminder > span { max-width:var(--week-reminder-width,220px); }
 
-.week-columns-view { flex:1; min-width:0; min-height:0; overflow:auto; container-type:inline-size; --week-column-width:calc(100cqw / 7); overscroll-behavior-x:contain; overflow-anchor:none; font-size:14px; }
+.week-columns-view { display:flex; flex-direction:column; flex:1; min-width:0; min-height:0; overflow:auto; container-type:inline-size; --week-column-width:calc(100cqw / 7); overscroll-behavior-x:contain; overflow-anchor:none; font-size:14px; }
+.week-columns-view > .week-columns-grid { flex:1 0 auto; }
+.week-columns-view > .week-columns-header { flex:0 0 64px; }
 .week-columns-grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); width:calc(7 * var(--week-column-width)); min-width:100%; }
 .week-column { min-width:0; border-right:1px solid var(--line); box-sizing:border-box; }
 .week-column-header { position:sticky; top:0; z-index:8; height:64px; background:var(--bg); border-bottom:1px solid var(--line); display:flex; align-items:center; justify-content:center; gap:6px; }
