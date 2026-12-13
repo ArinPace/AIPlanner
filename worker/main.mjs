@@ -1,5 +1,5 @@
 import {recoverChrome} from './browser-recovery.mjs'
-import {disconnectGoogleBrowser} from './google-browser.mjs'
+import {disconnectGoogleBrowser,googleBrowser} from './google-browser.mjs'
 import {diagnoseTerminal} from './terminal-diagnostics.mjs'
 import {diagnosePrivateBrowser} from './browser-diagnostics.mjs'
 import {ensurePlannerTools} from './planner-tools-ready.mjs'
