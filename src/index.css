@@ -3617,7 +3617,7 @@ html:not([data-iphone-app=true]) .app-header .calendar-date-navigation .today-bt
  html:not([data-iphone-app=true]) .agent-tab-panel .assistant-chat { position:relative; container-type:inline-size; }
  @container (min-width:1100px) {
   html:not([data-iphone-app=true]) .agent-tab-panel .assistant-chat-header { position:absolute; inset:0 0 auto; z-index:2; background:transparent; pointer-events:none; }
-  html:not([data-iphone-app=true]) .agent-tab-panel .assistant-chat-header > div { pointer-events:auto; background:var(--panel); border-radius:10px; }
+  html:not([data-iphone-app=true]) .agent-tab-panel .assistant-chat-header > div { pointer-events:auto; background:transparent; }
   html:not([data-iphone-app=true]) .agent-tab-panel .assistant-chat-header > div:first-child { max-width:140px; padding:4px; }
  }
 }
