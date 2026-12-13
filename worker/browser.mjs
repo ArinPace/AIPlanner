@@ -180,7 +180,9 @@ export async function openView(dataDir, destination, attempt = 0, google = false
     // A newly allocated quick-tunnel hostname can be unresolvable on a local
     // resolver even though the tunnel is connected. Try a fresh route once.
     if (attempt === 0) return openView(dataDir, destination, 1, google)
-    throw new Error('The private browser could not connect. Please try Connect again.')
+    const code=readinessReason.match(/^HTTP (\d{3}); viewer (present|missing)$/)
+    const reason=code?`The connection provider returned HTTP ${code[1]} (${code[2]} browser viewer).`:['ENOTFOUND','EAI_AGAIN','ECONNREFUSED','ETIMEDOUT','TimeoutError'].includes(readinessReason)?`The connection provider is unreachable (${readinessReason}).`:'The connection provider did not return the browser viewer.'
+    throw new Error('The private browser could not connect. '+reason+' Please try Connect again.')
   }
   // Xvfb has a fixed display size. Scaling keeps the full guest browser usable
   // on phones and narrow windows without cropping the sign-in form.
