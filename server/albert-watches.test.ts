@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {albertWatchSchema} from './albert-watches.js'
+import {albertWatchSchema,albertEnrollmentInstructions} from './albert-watches.js'
 import {shouldRunVm} from './vm-power.js'
 const base={title:'Class 12345',url:'https://albert.nyu.edu/fixture',rowSelector:'#course',statusSelector:'.status',identityText:'Class 12345',enabled:true}
 test('Albert monitors are bounded read-only configs on trusted HTTPS NYU hosts',()=>{
@@ -32,3 +32,8 @@ test('listener-native replacements never depend on Albert Swap and stop on add-f
  const text=albertEnrollmentInstructions(plan,'open');assert.match(text,/Do not open or depend on Albert built-in Swap/);assert.match(text,/WITHOUT dropping the original first/);assert.match(text,/fresh enrolled roster/);assert.match(text,/disable sibling listener alternatives/);assert.match(text,/credit/);assert.match(text,/STOP/);assert.match(text,/BOTH courses remain/)
  assert.match(albertEnrollmentInstructions(plan,'unknown'),/Do not enroll/)
 })
+
+ test('conditional swap cart cleanup never becomes enrolled-class drop',()=>{
+ const plan={mode:'conditionalSwap',term:'1274',classNumber:'2762',fromClassNumber:'2765',fromCourse:'Hall section 029',toCourse:'DiYanni section 026',authorizedAt:'2026-12-02T19:40:00Z',swapAuthorizedAt:'2026-12-02T19:40:00Z',removeCartClassNumber:'2764'};
+ const text=albertEnrollmentInstructions(plan,'open');assert.match(text,/remove only class 2764/);assert.match(text,/SHOPPING CART/);assert.match(text,/class 2762 to the shopping cart/);assert.match(text,/original class 2765/);assert.match(text,/Never separately drop/);assert.doesNotMatch(text,/ordinary Add\/Enroll/);assert.match(albertEnrollmentInstructions(plan,'closed'),/Do not enroll/);
+ })
