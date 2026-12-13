@@ -3449,6 +3449,11 @@ html, body { touch-action: pan-x pan-y; }
 .tag-list .tag-item input[type=checkbox]:checked::after { border-color:var(--tag-ink,white); }
 .tag-list > li:first-child { padding-left:16px; }
 .tag-item .sidebar-check-target { width:38px; flex-basis:38px; }
+.sidebar { --sidebar-label-offset:40px; }
+.tag-section-head h2 { position:relative; padding-right:32px; }
+.tag-section-head .tag-select-all { position:absolute; left:calc(var(--sidebar-label-offset) - 6.6667px); }
+.tag-item .sidebar-check-target { width:30px; flex-basis:30px; }
+.event-type-filter label { gap:calc(var(--sidebar-label-offset) - 28px); }
 @media(prefers-reduced-motion:no-preference) { [data-calendar-tags] { transition:filter 140ms ease; } }
 
 .tag-list > li { position:relative; }
