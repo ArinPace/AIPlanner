@@ -33,7 +33,7 @@ export const PermanentChecklist=Extension.create<{enabled:boolean}>({
    else if(node.isTextblock&&node.textContent.trim()){hasItems=true;blocks.push(state.schema.nodes.taskList.create(null,state.schema.nodes.taskItem.create(null,state.schema.nodes.paragraph.create(null,node.content))))}
    else blocks.push(node)
   })
-  if(!hasItems)blocks.unshift(state.schema.nodes.taskList.create(null,state.schema.nodes.taskItem.create(null,state.schema.nodes.paragraph.create())))
+  if(!hasItems)blocks.unshift(state.schema.nodes.taskList.create(null,state.schema.nodes.taskItem.create({entryDraft:true},state.schema.nodes.paragraph.create())))
   const doc=state.schema.nodes.doc.create(null,blocks)
   if(doc.eq(state.doc))return null
   return state.tr.replaceWith(0,state.doc.content.size,doc.content)

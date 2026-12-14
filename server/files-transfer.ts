@@ -1,6 +1,6 @@
 import {z} from 'zod'
 import {createHash} from 'node:crypto'
-import {filesWorkspaceLimit,type PlannerTextFile,type FilesState} from '../src/lib/files.js'
+import {filesWorkspaceLimit,validateFilesState,type PlannerTextFile,type FilesState} from '../src/lib/files.js'
 import type {FilesManifest,FilesSection,WorkspaceItem} from '../src/lib/filesTransfer.js'
 import {ApiError,db} from './cloud.js'
 import {storage} from './mcp-auth.js'
@@ -46,6 +46,25 @@ export async function commitFileItem(username:string,revision:number,file:Planne
  const {data,error}=await db().rpc('planner_save_file_item',{p_username:username,p_revision:revision,p_item:file})
  if(error){console.error('File item commit failed',{code:error.code});throw new ApiError(error.code==='P0001'?409:503,error.code==='P0001'?'Files changed. Read the latest revision before saving.':'Could not save this file. Read it back before retrying.')}
  return data as {revision:number}
+}
+// Content-only edits need the old note and its manifest, not every note body.
+export async function commitExistingNotePatch(username:string,patch:import('../src/lib/filesTransfer.js').FilesPatch){
+ if(patch.removeIds?.length||patch.upserts?.folders?.length||patch.upserts?.documents?.length||patch.upserts?.files?.length!==1||!Number.isSafeInteger(patch.revision))return null
+ const file=patch.upserts.files[0] as PlannerTextFile
+ if(!file||typeof file.id!=='string')return null
+ let old:Awaited<ReturnType<typeof readFilesItemById>>
+ try{old=await readFilesItemById(username,file.id)}catch(error){if(error instanceof ApiError&&error.status===404)return null;throw error}
+ if(old.revision!==patch.revision)throw new ApiError(409,'Files changed in another tab. Reload before saving again.')
+ const metadata=(value:unknown)=>JSON.stringify(Object.entries(value as Record<string,unknown>).filter(([key])=>!['content','richText','richTextSource','updatedAt'].includes(key)).sort(([a],[b])=>a.localeCompare(b)))
+ if(old.section!=='files'||(old.item as PlannerTextFile).format!=='note'||file.format!=='note'||metadata(old.item)!==metadata(file))return null
+ // Folder/name/role are unchanged and were verified against the stored item.
+ validateFilesState({folders:file.folderId?[{id:file.folderId,name:'Parent',parentId:null,color:'#000000',updatedAt:file.updatedAt}]:[],files:[file],documents:[]},filesWorkspaceLimit(username))
+ const manifest=await cloudFilesManifest(username),entry=manifest.items.find(item=>item.section==='files'&&item.id===file.id)
+ if(manifest.revision!==patch.revision||!entry)throw new ApiError(409,'Files changed in another tab. Reload before saving again.')
+ if(manifest.items.some(item=>!Number.isSafeInteger(item.bytes)||(item.bytes??-1)<0))return null
+ const upperBytes=manifest.items.reduce((sum,item)=>sum+item.bytes!,0)-entry.bytes!+Buffer.byteLength(JSON.stringify(file))+manifest.items.length*4+10000
+ if(upperBytes>filesWorkspaceLimit(username))return null // Full validation near the quota boundary.
+ return commitFileItem(username,patch.revision!,file)
 }
 
 export function workspaceDelta(previous:FilesState,next:FilesState):import('../src/lib/filesTransfer.js').FilesPatch{

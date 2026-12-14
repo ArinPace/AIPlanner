@@ -1,6 +1,6 @@
 import {validateCalendarEdits} from '../src/lib/calendarEditRules.js'
 import {PDF_MAX_BYTES} from '../src/lib/files.js'
-import {cloudFilesManifest,readFilesTransferItem,singleFilePatch,commitFileItem,commitWorkspaceDelta,workspaceDelta} from './files-transfer.js'
+import {cloudFilesManifest,readFilesTransferItem,singleFilePatch,commitFileItem,commitWorkspaceDelta,workspaceDelta,commitExistingNotePatch} from './files-transfer.js'
 import {applyFilesPatch,type FilesPatch} from '../src/lib/filesTransfer.js'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { randomUUID } from 'node:crypto'
@@ -237,6 +237,12 @@ export async function handleCloudRequest(request: Request): Promise<Response> {
     }
     if (path === '/api/files' && (method === 'PUT'||method === 'PATCH')) {
       const payload = await body(request)
+      const noteSaved=method==='PATCH'?await commitExistingNotePatch(username,payload as FilesPatch):null
+      if(noteSaved){
+        let planningSyncError:string|undefined,completion:Awaited<ReturnType<typeof import('./planning.js').syncTodoCompletion>>
+        try{completion=await (await import('./planning.js')).syncTodoCompletion(username)}catch{planningSyncError='Note saved; calendar completion sync is pending. Reload Planner to retry.'}
+        return json({ok:true,revision:completion?.notesChanged?completion.filesRevision:noteSaved.revision,completionChangedFiles:completion?.notesChanged===true,planningSyncError})
+      }
       const previous = await filesFor(username)
       if(payload.revision!==previous.revision)throw new ApiError(409,'Files changed in another tab. Reload before saving again.')
       const input=method==='PATCH'?applyFilesPatch(previous,payload as FilesPatch):payload

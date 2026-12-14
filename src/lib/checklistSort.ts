@@ -4,6 +4,7 @@ import { Plugin, TextSelection } from '@tiptap/pm/state'
 
 export const SORT_CHECKLISTS = 'sort-checklists-by-urgency'
 export const SETTLE_CHECKLISTS = 'settle-checklist-edit'
+export const CHECK_CHECKLISTS = 'check-checklist-item'
 export function checklistSortPlugin() {
  let editorFocused = () => false
  let editable = () => true
@@ -39,7 +40,8 @@ export function checklistSortPlugin() {
    if (!editable()) return null
    if (!transactions.some(tr => tr.docChanged || tr.getMeta(SORT_CHECKLISTS))) return null
    // Finish entering both digits before moving the task out from under the input.
-   if (document.activeElement?.classList.contains('task-urgency')) return null
+   const checking=transactions.some(tr=>tr.getMeta(CHECK_CHECKLISTS))
+   if (!checking&&document.activeElement?.classList.contains('task-urgency')) return null
    if (editorFocused() && !transactions.some(tr => tr.getMeta(SORT_CHECKLISTS))) return null
    const tr = state.tr
    // Blank paragraphs can split one visual checklist into multiple taskList nodes.
@@ -84,10 +86,12 @@ export function checklistSortPlugin() {
     if (!list) continue
     const items: { node: typeof list; offset: number }[] = []
     list.forEach((node, offset) => items.push({node, offset}))
-    const sorted = [...items].sort((a,b) => Number(Boolean(a.node.attrs.checked))-Number(Boolean(b.node.attrs.checked)) || (readChecklistSort()==='time'?((Number(document.querySelector(`[data-checklist-id="${a.node.attrs.checklistId}"]`)?.getAttribute('data-scheduled-time')||'')||Infinity)-(Number(document.querySelector(`[data-checklist-id="${b.node.attrs.checklistId}"]`)?.getAttribute('data-scheduled-time')||'')||Infinity)):(b.node.attrs.urgency ?? -1) - (a.node.attrs.urgency ?? -1)))
+    const movable = items.filter(item=>!item.node.attrs.entryDraft).sort((a,b) => Number(Boolean(a.node.attrs.checked))-Number(Boolean(b.node.attrs.checked)) || (readChecklistSort()==='time'?((Number(document.querySelector(`[data-checklist-id="${a.node.attrs.checklistId}"]`)?.getAttribute('data-scheduled-time')||'')||Infinity)-(Number(document.querySelector(`[data-checklist-id="${b.node.attrs.checklistId}"]`)?.getAttribute('data-scheduled-time')||'')||Infinity)):(b.node.attrs.urgency ?? -1) - (a.node.attrs.urgency ?? -1)))
+    let movableIndex=0
+    const sorted=items.map(item=>item.node.attrs.entryDraft?item:movable[movableIndex++])
     if (sorted.every((item, index) => item === items[index])) continue
     // Leave a newly inserted blank task in place until its text has been entered.
-    if (items.some(item => !item.node.textContent.trim() && tr.selection.from > pos + item.offset && tr.selection.from < pos + item.offset + item.node.nodeSize + 1)) continue
+    if (!checking&&items.some(item => !item.node.attrs.entryDraft&&!item.node.textContent.trim() && tr.selection.from > pos + item.offset && tr.selection.from < pos + item.offset + item.node.nodeSize + 1)) continue
     const selection = tr.selection
     function movedPosition(position: number) {
      let offset = 0
