@@ -1,5 +1,5 @@
 import {calendarScheduleIdentity} from '../src/lib/eventChecklist.js'
-import {stagingRow,preparePendingStage,assertStageEvent,assertQueuedStageEvent,sameGoogleEvent} from './calendar-staging.js'
+import {stagingRow,assertStageEvent,assertQueuedStageEvent,sameGoogleEvent} from './calendar-staging.js'
 import {db,ApiError} from './cloud.js'
 import {storage} from './mcp-auth.js'
 import {googleCalendarSession,googleCalendarStatus} from './agent.js'
@@ -20,7 +20,6 @@ export async function enqueueFixedSync(username:string){
 export async function requestFixedSync(username:string){await enqueueFixedSync(username);return processFixedSync(username)}
 export async function processFixedSync(onlyUsername?:string){
  if(onlyUsername&&(await googleCalendarStatus(onlyUsername)).exportEnabled===false)return {processed:0,disabled:true}
- await preparePendingStage(onlyUsername)
  const claimed=storage(await db().rpc('planner_claim_fixed_sync',{p_username:onlyUsername||null}))[0]
  if(!claimed)return {processed:0}
  const username=claimed.username,deadline=Date.now()+25000

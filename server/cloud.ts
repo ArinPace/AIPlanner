@@ -1,3 +1,5 @@
+import {ApiError} from './api-error.js'
+export {ApiError} from './api-error.js'
 import {validateCalendarEdits} from '../src/lib/calendarEditRules.js'
 import {PDF_MAX_BYTES} from '../src/lib/files.js'
 import {cloudFilesManifest,readFilesTransferItem,singleFilePatch,commitFileItem,commitWorkspaceDelta,workspaceDelta,commitExistingNotePatch} from './files-transfer.js'
@@ -32,10 +34,7 @@ export function db() {
   })
   return client
 }
-export class ApiError extends Error {
-  status: number
-  constructor(status: number, message: string) { super(message); this.status = status }
-}
+
 function result<T>({ data, error }: { data: T; error: { code?: string; message?: string } | null }): T {
   if (error) {
     console.error('Supabase operation failed', { code: error.code ?? 'storage_error' })
@@ -225,6 +224,8 @@ export async function handleCloudRequest(request: Request): Promise<Response> {
       if (!rows.length) throw new ApiError(409, 'Your calendar changed during a sync or in another tab. Reload before saving.')
       return json({ ok: true, revision: rows[0].revision })
     }
+    if(path==='/api/files/metadata'&&method==='GET')return json({...await (await import('./files-transfer.js')).readFilesMetadata(username),partial:true,storageLimitBytes:filesWorkspaceLimit(username)})
+    if(path==='/api/files/by-id'&&method==='GET')return json(await (await import('./files-transfer.js')).readFilesItemById(username,url.searchParams.get('id')||''))
     if(path==='/api/files/system-note'&&method==='GET')return json(await (await import('./files-transfer.js')).readCanonicalNote(username,url.searchParams.get('role')))
     if(path==='/api/files/batch'&&method==='POST')return json(await (await import('./files-transfer.js')).readFilesBatch(username,await body(request)))
     if(path==='/api/files/item'&&method==='GET')return json(await readFilesTransferItem(username,url))
@@ -240,11 +241,12 @@ export async function handleCloudRequest(request: Request): Promise<Response> {
       const noteSaved=method==='PATCH'?await commitExistingNotePatch(username,payload as FilesPatch):null
       if(noteSaved){
         let planningSyncError:string|undefined,completion:Awaited<ReturnType<typeof import('./planning.js').syncTodoCompletion>>
-        try{completion=await (await import('./planning.js')).syncTodoCompletion(username)}catch{planningSyncError='Note saved; calendar completion sync is pending. Reload Planner to retry.'}
+        try{if(payload.syncChecks===true)completion=await (await import('./planning.js')).syncTodoCompletion(username)}catch{planningSyncError='Checkbox saved; linked calendar updates could not finish.'}
         return json({ok:true,revision:completion?.notesChanged?completion.filesRevision:noteSaved.revision,completionChangedFiles:completion?.notesChanged===true,planningSyncError})
       }
       const previous = await filesFor(username)
       if(payload.revision!==previous.revision)throw new ApiError(409,'Files changed in another tab. Reload before saving again.')
+      if(method==='PATCH')for(const file of (payload as FilesPatch).upserts?.files||[]){if('contentLoaded' in file&&file.contentLoaded===false){const old=previous.files.find(item=>item.id===file.id);if(!old)throw new ApiError(409,'Open the file before editing it.');Object.assign(file,{...old,...file,content:old.content,richText:old.richText,richTextSource:old.richTextSource});delete file.contentLoaded}}
       const input=method==='PATCH'?applyFilesPatch(previous,payload as FilesPatch):payload
       validateFilesState(input,filesWorkspaceLimit(username))
       if (input.revision !== previous.revision) throw new ApiError(409, 'Files changed in another tab. Reload before saving again.')
@@ -258,7 +260,7 @@ export async function handleCloudRequest(request: Request): Promise<Response> {
       const saved = await preserveRemovedFiles(username,input,previous) || (file?await commitFileItem(username,previous.revision!,file):await setFiles(username, input, previous))
       await cleanupUploads(username)
       let planningSyncError:string|undefined,completion:Awaited<ReturnType<typeof import('./planning.js').syncTodoCompletion>>
-      try{completion=await (await import('./planning.js')).syncTodoCompletion(username)}catch{planningSyncError='Note saved; calendar completion sync is pending. Reload Planner to retry.'}
+      try{if(payload.syncChecks===true)completion=await (await import('./planning.js')).syncTodoCompletion(username)}catch{planningSyncError='Checkbox saved; linked calendar updates could not finish.'}
       return json({ ok: true, revision: completion?.notesChanged?completion.filesRevision:saved.revision, completionChangedFiles:completion?.notesChanged===true, planningSyncError })
     }
     if (['/api/files/upload/start','/api/files/upload/finish'].includes(path) && method==='POST')return await handlePdfUpload(request,path,username)

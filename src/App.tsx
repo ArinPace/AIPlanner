@@ -32,7 +32,7 @@ import { MonthView } from './components/MonthView'
 import { Sidebar } from './components/Sidebar'
 import { TimeGridView } from './components/TimeGridView'
 import { YearView } from './components/YearView'
-import { adoptCalendarRevision, emptyCalendar, getSession, getToken, loadCalendar, loadFiles, logout, saveCalendar, setToken } from './lib/api'
+import { adoptCalendarRevision, emptyCalendar, getSession, getToken, loadCalendar, logout, saveCalendar, setToken } from './lib/api'
 import { isEventVisible } from './lib/colors'
 import {eventType,type ScheduleType} from './lib/eventType'
 import {saveEventGroup,removeEventSeries,removeTaggedEvents,detachEventOccurrence} from './lib/eventFolders'
@@ -402,19 +402,7 @@ function CalendarApp({ username, onLogout }: { username: string; onLogout: () =>
     return () => window.removeEventListener('keydown', onKey)
   }, [tab])
 
-  const lastLocalFilesSync=useRef(0)
-  useEffect(()=>{
-    if(!loaded||loadError||['files','combined','todo','work'].includes(tab))return
-    let fetching=false
-    const sync=()=>{
-      if(document.visibilityState==='hidden'||fetching||globalThis.Date.now()-lastLocalFilesSync.current<300000)return
-      fetching=true
-      void loadFiles().then(()=>{lastLocalFilesSync.current=globalThis.Date.now()}).catch(()=>{}).finally(()=>{fetching=false})
-    }
-    sync();const timer=window.setInterval(sync,60000)
-    window.addEventListener('focus',sync)
-    return()=>{window.clearInterval(timer);window.removeEventListener('focus',sync)}
-  },[loaded,loadError,tab])
+
 
   const hiddenSet = useMemo(() => new Set(hiddenTagIds), [hiddenTagIds])
   const calendarHiddenSet = useDeferredValue(hiddenSet)
@@ -563,8 +551,8 @@ function CalendarApp({ username, onLogout }: { username: string; onLogout: () =>
       <div className="files-tab-panel" hidden={tab!=='files'}><FilesView sidebar={filesSidebar} setSidebar={setFilesSidebar} username={username} active={tab==='files'} onUnsavedChange={fileDirtyHandlers.files}/></div>
       <ChecklistSheet open={tab==='combined'||tab==='todo'||tab==='work'} title={tab==='combined'?'Combined':tab==='work'?'Work':'Tasks'} page={tab==='combined'?'combined':tab==='work'?'work':'todo'} onPageChange={setTab} onClose={()=>setTab('calendar')}>
       <div className="files-tab-panel" data-checklist-page="combined" data-checklist-active={tab==='combined'} inert={tab!=='combined'} aria-hidden={tab!=='combined'}><CombinedChecklist active={tab==='combined'} events={events}/></div>
-      <div className="files-tab-panel" data-checklist-page="todo" data-checklist-active={tab==='todo'} inert={tab!=='todo'} aria-hidden={tab!=='todo'}><FilesView preloadChecklist calendarEvents={events} standaloneTodo sidebar={false} setSidebar={setFilesSidebar} username={username} active={tab==='todo'} todoRequest={todoRequest||1} onUnsavedChange={fileDirtyHandlers.todo}/></div>
-      <div className="files-tab-panel" data-checklist-page="work" data-checklist-active={tab==='work'} inert={tab!=='work'} aria-hidden={tab!=='work'}><FilesView preloadChecklist calendarEvents={events} standaloneTodo workMode sidebar={false} setSidebar={setFilesSidebar} username={username} active={tab==='work'} todoRequest={todoRequest||1} onUnsavedChange={fileDirtyHandlers.work}/></div>
+      <div className="files-tab-panel" data-checklist-page="todo" data-checklist-active={tab==='todo'} inert={tab!=='todo'} aria-hidden={tab!=='todo'}><FilesView calendarEvents={events} standaloneTodo sidebar={false} setSidebar={setFilesSidebar} username={username} active={tab==='todo'} todoRequest={todoRequest||1} onUnsavedChange={fileDirtyHandlers.todo}/></div>
+      <div className="files-tab-panel" data-checklist-page="work" data-checklist-active={tab==='work'} inert={tab!=='work'} aria-hidden={tab!=='work'}><FilesView calendarEvents={events} standaloneTodo workMode sidebar={false} setSidebar={setFilesSidebar} username={username} active={tab==='work'} todoRequest={todoRequest||1} onUnsavedChange={fileDirtyHandlers.work}/></div>
       </ChecklistSheet>
       {tab==='screentime' && <ScreenTimePanel/>}
       {!hideAgent&&<div className="agent-tab-panel" hidden={tab !== 'agent'}><AgentView username={username} sidebar={agentSidebar} setSidebar={setAgentSidebar} active={tab === 'agent'} /></div>}

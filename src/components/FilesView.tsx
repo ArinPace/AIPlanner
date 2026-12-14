@@ -7,7 +7,7 @@ import {PdfPreview, PdfThumbnail} from './PdfPreview'
 import {openPlannerLink} from '../lib/linkPreference'
 import { PlannerDate as Date } from '../lib/timezone.js'
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent, type DragEvent } from 'react'
-import { loadCanonicalNote, loadFiles, peekFilesCache, warmFilesCache, saveFiles, downloadPdf, uploadPdf, loadFileBin, fileBinAction, type FileBinEntry } from '../lib/api'
+import { loadCanonicalNote, loadOpenedFile, loadFiles, peekFilesCache, saveFiles, downloadPdf, uploadPdf, loadFileBin, fileBinAction, type FileBinEntry } from '../lib/api'
 import { TAG_COLORS } from '../lib/colors'
 import { descendantIds, folderPath, validateFilesState, isVisiblePlannerFile, isPermanentPlannerNote, type FilesState, type PlannerFolder, type PlannerTextFile, type PlannerDocument } from '../lib/files'
 import { CloseIcon, TrashIcon } from './Icons'
@@ -88,8 +88,9 @@ function DocumentDialog({ document, folders, busy, error, onClose, onSave }: {
 
 export function FilesView({ preloadChecklist=false,calendarEvents=[], workMode = false, standaloneTodo = false, todoRequest = 0, active, username, sidebar, setSidebar, onUnsavedChange }: { preloadChecklist?:boolean;calendarEvents?:CalendarEvent[];workMode?: boolean; standaloneTodo?: boolean; todoRequest?: number; active: boolean; username: string; sidebar: boolean; setSidebar: (open:boolean)=>void; onUnsavedChange: (unsaved: boolean) => void }) {
   const [state, setState] = useState<FilesState | null>(()=>peekFilesCache())
-  useEffect(()=>{let live=true;void warmFilesCache(username).then(data=>{if(live&&data)setState(current=>current??data)}).catch(()=>{});return()=>{live=false}},[username])
-  useEffect(()=>{if((!active&&!preloadChecklist)||!standaloneTodo||state)return;let live=true;void loadCanonicalNote(workMode?'work':'todo').then(data=>{if(live){validateFilesState(data,data.storageLimitBytes);setState(current=>current??data)}}).catch(()=>{});return()=>{live=false}},[username,active,preloadChecklist,standaloneTodo,workMode])
+
+  const [canonicalReady,setCanonicalReady]=useState(!standaloneTodo)
+
   const [loadError, setLoadError] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -97,6 +98,7 @@ export function FilesView({ preloadChecklist=false,calendarEvents=[], workMode =
   const [folderDraft, setFolderDraft] = useState<PlannerFolder | null>(null)
   const [notesMode,setNotesMode]=useState(false)
   const [fileDraft, setFileDraft] = useState<PlannerTextFile | null>(null)
+  const openedFile=useRef<string|null>(null);openedFile.current=fileDraft?.id??null
   const [preview, setPreview] = useState<PlannerDocument | null>(null)
   const [documentDraft, setDocumentDraft] = useState<PlannerDocument | null>(null)
   const uploadRef = useRef<HTMLInputElement>(null)
@@ -126,22 +128,23 @@ export function FilesView({ preloadChecklist=false,calendarEvents=[], workMode =
   const [layout,setLayout]=useState<'list'|'grid'>(()=>{try{return localStorage.getItem('ai-planner-files-layout:'+username)==='grid'?'grid':'list'}catch{return 'list'}})
   useEffect(()=>{try{localStorage.setItem('ai-planner-files-layout:'+username,layout)}catch{/* Layout still works when browser storage is unavailable. */}},[layout,username])
   const saving = useRef(false)
+  const pendingChecks=useRef(new Map<string,number>())
   const storedFile = state?.files.find((file) => file.id === fileDraft?.id)
   const dirty = Boolean(fileDraft && (!storedFile || fileDraft.name !== storedFile.name || fileDraft.content !== storedFile.content || fileDraft.folderId !== storedFile.folderId || fileDraft.richText!==storedFile.richText || Boolean(fileDraft.pinned)!==Boolean(storedFile.pinned)))
   const unsaved = dirty || Boolean(folderDraft) || Boolean(documentDraft) || Boolean(renameItem) || Boolean(bulkMode) || busy
 
   const handledTodoRequest=useRef(0)
   useEffect(()=>{
-    if((!active&&!(preloadChecklist&&!fileDraft)) || !state || !todoRequest || handledTodoRequest.current===todoRequest || busy)return
+    if(!canonicalReady || (!active&&!(preloadChecklist&&!fileDraft)) || !state || !todoRequest || handledTodoRequest.current===todoRequest || busy)return
     handledTodoRequest.current=todoRequest
     const note=workMode ? state.files.find(file=>file.format==='note' && (file.systemRole==='work'||file.folderId===null&&file.name==='Work')) ?? {id:crypto.randomUUID(),folderId:null,format:'note' as const,name:'Work',content:'# Work\n\nUpcoming assignments, homework, tests and quizzes for the next three weeks.\n\nAwaiting the first agent review of your course materials and connected sources.',updatedAt:new Date().toISOString()} : state.files.find(file=>file.systemRole==='todo') ?? state.files.find(file=>file.format==='note' && /^to[ -]?do(?: list)?$/i.test(file.name.trim()))
     if(!note){setError('Your To-do note could not be found in Files.');return}
     if(fileDraft?.id!==note.id && dirty && !window.confirm('Discard unsaved changes?'))return
     setBin(false);setSelecting(false);setSelectedIds([]);setFolderId(note.folderId);setNotesMode(true)
-    if(fileDraft?.id!==note.id)setFileDraft({...note})
+    if(fileDraft?.id!==note.id){if(note.contentLoaded===false)void loadOpenedFile(note.id).then(({item})=>{setState(current=>current?{...current,files:current.files.map(file=>file.id===item.id?item:file)}:current);setFileDraft(item)}).catch(error=>setError(error.message));else setFileDraft({...note})}
     setError('');setNotice('')
     if(window.innerWidth<=600)setSidebar(false)
-  },[active,preloadChecklist,state,todoRequest,busy,dirty,fileDraft,setSidebar,workMode])
+  },[canonicalReady,active,preloadChecklist,state,todoRequest,busy,dirty,fileDraft,setSidebar,workMode])
 
   const saveNoteRef=useRef(saveFile)
   useEffect(()=>{saveNoteRef.current=saveFile})
@@ -161,10 +164,11 @@ export function FilesView({ preloadChecklist=false,calendarEvents=[], workMode =
       if (refreshing || document.visibilityState === 'hidden') return
       refreshing = true
       try {
-        const data=await loadFiles({maxAge:30000}); validateFilesState(data,data.storageLimitBytes)
+        let data=await loadFiles({maxAge:30000}); validateFilesState(data,data.storageLimitBytes)
+        if(standaloneTodo){const canonical=await loadCanonicalNote(workMode?'work':'todo');if(canonical.revision!==data.revision)throw new Error('Files changed while opening the checklist. Please reopen it.');data={...data,files:[...data.files.filter(file=>!canonical.files.some(note=>note.id===file.id)),...canonical.files]};setCanonicalReady(true)}else if(openedFile.current&&data.files.find(file=>file.id===openedFile.current)?.contentLoaded===false){const opened=await loadOpenedFile(openedFile.current);if(opened.revision===data.revision)data={...data,files:data.files.map(file=>file.id===opened.item.id?opened.item:file)}}
         if (cancelled) return
         setState(current => current && !current.partial && current.revision !== undefined && current.revision === data.revision ? current : data)
-        setFileDraft(current => current ? data.files.find(file => file.id === current.id) ?? null : null)
+        setFileDraft(current => current ? ((data.files.find(file => file.id === current.id)?.contentLoaded===false)?current:data.files.find(file=>file.id===current.id)??null) : null)
         setFolderId(current => current && data.folders.some(folder => folder.id === current) ? current : null)
         setLoadError('')
         if(bin){const deleted=await loadFileBin();if(!cancelled)setBinItems(deleted.items)}
@@ -188,7 +192,9 @@ export function FilesView({ preloadChecklist=false,calendarEvents=[], workMode =
     saving.current = true
     setBusy(true)
     try {
-      const saved = await saveFiles(next)
+      const checks=new Map(pendingChecks.current)
+      const saved = await saveFiles(next,{syncCheckIds:[...checks.keys()]})
+      for(const [id,version] of checks)if(pendingChecks.current.get(id)===version)pendingChecks.current.delete(id)
       setState(saved.completionChangedFiles?(peekFilesCache()??{...next,revision:saved.revision??next.revision}):{ ...next, revision: saved.revision ?? next.revision })
       setNotice(saved.planningSyncError || 'All changes saved')
       return true
@@ -205,9 +211,10 @@ export function FilesView({ preloadChecklist=false,calendarEvents=[], workMode =
     if (!mayLeaveEditor()) return
     setBin(false);setSelectedIds([]);setSelecting(false);setFolderId(id); setNotesMode(false); setFileDraft(null); setQuery(''); setLabelFilter(''); setError(''); setNotice('')
   }
-  function openFile(file: PlannerTextFile) {
+  async function openFile(file: PlannerTextFile) {
     if (!mayLeaveEditor()) return
-    setFolderId(file.folderId);setNotesMode(file.format==='note');setFileDraft({ ...file }); setError(''); setNotice('')
+    setError('');setBusy(true)
+    try{const opened=await loadOpenedFile(file.id);if(state?.revision!==opened.revision)throw new Error('Files changed. Refresh the list before opening this file.');setState(current=>current?{...current,files:current.files.map(value=>value.id===file.id?opened.item:value)}:current);setFolderId(file.folderId);setNotesMode(file.format==='note');setFileDraft(opened.item);setNotice('')}catch(error){setError(error instanceof Error?error.message:'Could not open file.')}finally{setBusy(false)}
   }
   function newFile(note = false) {
     if (!mayLeaveEditor()) return
@@ -221,7 +228,7 @@ export function FilesView({ preloadChecklist=false,calendarEvents=[], workMode =
     event?.preventDefault()
     if (!state || !fileDraft) return
     let base=state
-    if(fileDraft.format==='note'){try{const latest=await loadFiles({maxAge:5000});const remote=latest.files.find(f=>f.id===fileDraft.id),before=state.files.find(f=>f.id===fileDraft.id);if(before && (!remote || remote.content!==before.content || remote.richText!==before.richText || remote.name!==before.name || remote.folderId!==before.folderId)){setError('This note changed elsewhere. Your local writing is preserved; copy it before reopening the latest version.');return}base=latest}catch(err){setError(err instanceof Error?err.message:'Could not load the latest notes.');return}}
+    if(fileDraft.format==='note'){try{const latest=await loadFiles({maxAge:5000});const before=state.files.find(f=>f.id===fileDraft.id);const opened=before?await loadOpenedFile(fileDraft.id):null,remote=opened?.item;if(opened&&opened.revision!==latest.revision)throw new Error('Files changed while loading. Please retry.');if(remote)latest.files=latest.files.map(file=>file.id===remote.id?remote:file);if(before && (!remote || remote.content!==before.content || remote.richText!==before.richText || remote.name!==before.name || remote.folderId!==before.folderId)){setError('This note changed elsewhere. Your local writing is preserved; copy it before reopening the latest version.');return}base=latest}catch(err){setError(err instanceof Error?err.message:'Could not load the latest notes.');return}}
     const file = { ...fileDraft,...(fileDraft.format==='note'?{tags:[...new Set([...fileDraft.content.matchAll(/(?:^|\s)#([\p{L}\p{N}_-]{1,40})/gu)].map(m=>m[1]))].slice(0,20)}:{}), name: fileDraft.format==='note' ? fileDraft.name.trim() : fileDraft.name.trim().replace(/\.txt$/i, '') + '.txt', updatedAt: new Date().toISOString() }
     if (!fileDraft.name.trim() || file.name === '.txt') { setError('Enter a file name.'); return }
     if (await persist({ ...base, files: [...base.files.filter((item) => item.id !== file.id), file] })) setFileDraft(current=>current?.id===file.id && current.content===file.content && current.name===fileDraft.name && current.richText===file.richText?{...current,name:file.name,updatedAt:file.updatedAt,tags:file.tags}:current)
@@ -346,7 +353,7 @@ export function FilesView({ preloadChecklist=false,calendarEvents=[], workMode =
   const showSidebar=!sidebar && <button type="button" className="today-btn files-sidebar-toggle" aria-label="Show Files sidebar" onClick={()=>setSidebar(true)}><MenuIcon/>Folders</button>
   if(bin)return <main className="files-workspace">{folderSidebar}<section ref={contentRef} className="files-content" aria-label="Files Bin">{showSidebar}<button className="text-btn" onClick={()=>{setBin(false);setSelectedIds([])}}>Back to Files</button><h1>Bin</h1><p className="quiet">Deleted items are kept for 30 days, then permanently deleted. Items deleted together are restored together.</p><div className="files-bulk-toolbar"><label><input type="checkbox" aria-label="Select all Bin items" checked={binItems.length>0 && binItems.slice(0,100).every(i=>selectedIds.includes(i.id))} disabled={busy} onChange={e=>setSelectedIds(e.target.checked?binItems.slice(0,100).map(i=>i.id):[])}/>Select all (up to 100)</label><span>{selectedIds.length} selected</span><button className="today-btn" disabled={busy || !selectedIds.length} onClick={()=>void binAction('restore',selectedIds)}>Restore selected</button><button className="danger-btn" disabled={busy || !selectedIds.length} onClick={()=>void binAction('purge',selectedIds)}>Delete permanently</button></div>{error && <p role="alert" className="save-banner">{error}</p>}<p role="status">{busy?'Updating Bin...':notice}</p><div className="files-list">{binItems.map(item=><article className="document-row" key={item.id}>{selectBox({id:item.id,name:item.names.join(', ')})}<div className="document-info"><strong>{item.names.join(', ')}</strong><p className="quiet">{item.item_count} item(s) - Deleted {new Date(item.deleted_at).toLocaleString()} - {binDaysLeft(item.expires_at)} days left</p><button className="text-btn" disabled={busy} onClick={()=>void binAction('restore',[item.id])}>Restore</button></div></article>)}{!binItems.length && <p className="quiet">Bin is empty.</p>}</div></section></main>
   const folderModal=folderDraft && <FolderDialog key={folderDraft.id} folder={folderDraft} folders={state.folders} busy={busy} error={error} onClose={() => { setFolderDraft(null); setError('') }} onSave={async (folder) => { if (await persist({ ...state, folders: [...state.folders.filter((item) => item.id !== folder.id), folder] })) setFolderDraft(null) }} />
-  const notePane=(notesMode && (standaloneTodo || !fileDraft || isVisiblePlannerFile(fileDraft)))?<Suspense fallback={standaloneTodo?null:<p role="status">Opening Notes...</p>}><NotesWorkspace active={active} calendarEvents={calendarEvents} standalone={standaloneTodo} state={state} folderId={folderId} draft={fileDraft} busy={busy} dirty={dirty} error={error} notice={notice} onChange={setFileDraft} onSearch={search=>{if(standaloneTodo)return;if(mayLeaveEditor()){setNotesMode(false);setFileDraft(null);setQuery(search||'');requestAnimationFrame(()=>document.querySelector<HTMLInputElement>('.files-search input')?.focus())}}} onNew={()=>newFile(true)} onDelete={()=>void deleteFile()} onSave={()=>void saveFile()} onClose={()=>{if(mayLeaveEditor()){setNotesMode(false);setFileDraft(null)}}} onMove={id=>{setFolderId(id);setFileDraft(current=>current?{...current,folderId:id}:null)}}/></Suspense>:null
+  const notePane=(notesMode && (standaloneTodo || !fileDraft || isVisiblePlannerFile(fileDraft)))?<Suspense fallback={standaloneTodo?null:<p role="status">Opening Notes...</p>}><NotesWorkspace active={active} calendarEvents={calendarEvents} standalone={standaloneTodo} state={state} folderId={folderId} draft={fileDraft} busy={busy} dirty={dirty} error={error} notice={notice} onChange={(note,checkboxChanged)=>{if(checkboxChanged)pendingChecks.current.set(note.id,(pendingChecks.current.get(note.id)||0)+1);setFileDraft(note)}} onSearch={search=>{if(standaloneTodo)return;if(mayLeaveEditor()){setNotesMode(false);setFileDraft(null);setQuery(search||'');requestAnimationFrame(()=>document.querySelector<HTMLInputElement>('.files-search input')?.focus())}}} onNew={()=>newFile(true)} onDelete={()=>void deleteFile()} onSave={()=>void saveFile()} onClose={()=>{if(mayLeaveEditor()){setNotesMode(false);setFileDraft(null)}}} onMove={id=>{setFolderId(id);setFileDraft(current=>current?{...current,folderId:id}:null)}}/></Suspense>:null
   return <main className={"files-workspace"+(notePane?" unified-notes-workspace":"")}>
     {!standaloneTodo&&folderSidebar}
     {notePane}
@@ -362,7 +369,7 @@ export function FilesView({ preloadChecklist=false,calendarEvents=[], workMode =
         <div className={'files-list files-items-'+layout}>
           {searching && <p className="quiet files-result-count">{visibleFolders.length + visibleFiles.length + visibleDocuments.length} results across all folders <button type="button" className="text-btn" onClick={() => { setQuery(''); setLabelFilter('') }}>Clear search</button></p>}
           {visibleFolders.map((folder) => <article key={folder.id} className="folder-card" {...folderDrop(folder.id)} draggable={!busy} onDragStart={e=>dragItem(e,folder.id)}>{selecting && selectBox(folder)}<button type="button" className="folder-card-open" onClick={() => openFolder(folder.id)}><FolderChevron/><FolderIcon color={folder.color} size={36} /><div><strong>{folder.name}</strong><p className="quiet">{searching ? folderPath(state.folders, folder.parentId).map((part) => part.name).join(' / ') || 'All files' : `${state.folders.filter((item) => item.parentId === folder.id).length} folders · ${state.files.filter((file) => isVisiblePlannerFile(file) && file.folderId === folder.id).length + (state.documents ?? []).filter((document) => document.folderId === folder.id).length} items`}</p><div className="file-labels">{folder.labels.map((label) => <span className="file-label" key={label}>{label}</span>)}</div></div></button><button type="button" className="text-btn" aria-label={`Edit folder ${folder.name}`} disabled={busy} onClick={() => { setError(''); setFolderDraft(folder) }}>Edit</button><button type="button" className="text-btn" aria-label={'Rename folder '+folder.name} disabled={busy} onClick={()=>{if(mayLeaveEditor()){setError('');setRenameItem({...folder,kind:'folder'})}}}>Rename</button></article>)}
-          {visibleFiles.map((file) => <div key={file.id} className="files-selection-row" draggable={!busy} onDragStart={e=>dragItem(e,file.id)}>{selecting && selectBox(file)}<button type="button" className={`text-file-row ${fileDraft?.id === file.id ? 'is-active' : ''}`} onClick={() => openFile(file)}><FileTypeIcon note={file.format==='note'}/><div><strong>{file.name}</strong><p className="quiet">{searching ? folderPath(state.folders, file.folderId).map((part) => part.name).join(' / ') : new Date(file.updatedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</p><p className="file-preview">{file.content.slice(0, 120) || 'Empty text file'}</p></div></button><button type="button" className="text-btn" aria-label={'Rename '+file.name} disabled={busy} onClick={()=>{if(mayLeaveEditor()){setError('');setRenameItem({...file,kind:file.format==='note'?'rich-note':'note'})}}}>Rename</button></div>)}
+          {visibleFiles.map((file) => <div key={file.id} className="files-selection-row" draggable={!busy} onDragStart={e=>dragItem(e,file.id)}>{selecting && selectBox(file)}<button type="button" className={`text-file-row ${fileDraft?.id === file.id ? 'is-active' : ''}`} onClick={() => openFile(file)}><FileTypeIcon note={file.format==='note'}/><div><strong>{file.name}</strong><p className="quiet">{searching ? folderPath(state.folders, file.folderId).map((part) => part.name).join(' / ') : new Date(file.updatedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</p><p className="file-preview">{file.contentLoaded===false?'':file.content.slice(0, 120) || 'Empty text file'}</p></div></button><button type="button" className="text-btn" aria-label={'Rename '+file.name} disabled={busy} onClick={()=>{if(mayLeaveEditor()){setError('');setRenameItem({...file,kind:file.format==='note'?'rich-note':'note'})}}}>Rename</button></div>)}
           {visibleDocuments.map((document) => <article className="document-row" key={document.id} draggable={!busy} onDragStart={e=>dragItem(e,document.id)}>{selecting && selectBox(document)}<button type="button" className="document-open-icon" aria-label={`Open ${document.name}`} onClick={() => openDocument(document)}>{document.kind === 'pdf' ? active ? <PdfThumbnail id={document.id} /> : <span className="document-kind" aria-hidden="true">PDF</span> : <span className="document-kind" aria-hidden="true">{document.kind==='attachment'?document.name.split('.').at(-1)?.toUpperCase():'↗'}</span>}</button><div className="document-info"><button type="button" className="document-open-name" onClick={() => openDocument(document)}>{document.name}</button><p className="quiet">{document.kind === 'pdf' ? `${Math.max(1, Math.round((document.size ?? 0) / 1024)).toLocaleString()} KB · PDF document` : document.kind==='attachment'?`${Math.max(1,Math.round((document.size??0)/1024))} KB · File`:document.url}</p>{searching && <p className="quiet">{folderPath(state.folders, document.folderId).map((part) => part.name).join(' / ')}</p>}<div className="document-actions">{document.kind!=='link'&&<button type="button" className="text-btn" disabled={busy} onClick={()=>void exportDocument(document)}>Download</button>}<button type="button" className="text-btn" aria-label={`Edit ${document.name}`} disabled={busy} onClick={() => { setError(''); setDocumentDraft(document) }}>Edit / move</button><button type="button" className="text-btn" aria-label={'Rename '+document.name} disabled={busy} onClick={()=>{if(mayLeaveEditor()){setError('');setRenameItem({...document,kind:document.kind})}}}>Rename</button><button type="button" className="danger-btn" aria-label={`Delete ${document.name}`} disabled={busy} onClick={() => void deleteDocument(document)}><TrashIcon size={14} /></button></div></div></article>)}
           {!visibleFolders.length && !visibleFiles.length && !visibleDocuments.length && <div className="files-empty"><FolderIcon color={currentFolder?.color} size={56} /><h2>{searching ? 'No matches found' : currentFolder ? 'No files in this folder' : 'Your files start here'}</h2><p className="quiet">{searching ? 'Try a different search or label.' : folderId ? 'Create a text file, upload files, save a link, or add a subfolder.' : 'Create a text file, upload files, save a link, or add a folder.'}</p></div>}
         </div>

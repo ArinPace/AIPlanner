@@ -5,7 +5,7 @@ import {activateReplica,recordReplica,replicaContext,saveReplica,readReplica} fr
 import {isIPhoneApp,nativeRequest} from './platform'
 import type { StoredState } from '../types'
 import { DEFAULT_TAGS } from './storage'
-import {validateFilesState,type FilesState} from './files'
+import {validateFilesState,type FilesState,type PlannerTextFile} from './files'
 import {applyFilesPatch,filesPatches,type FilesManifest,type WorkspaceItem} from './filesTransfer'
 
 const TOKEN_KEY = 'ai-planner-token'
@@ -126,7 +126,7 @@ async function loadFilesParts():Promise<FilesState>{
  }
  const manifest=response as FilesManifest
  filesCheckedAt=Date.now()
- if(filesBase?.revision===manifest.revision){for(const entry of manifest.items){const item=(filesBase[entry.section]||[]).find(item=>item.id===entry.id);if(item)filesItems.set(entry.section+':'+entry.id,{etag:entry.etag,item})}return filesBase}
+ if(filesBase&&!filesBase.partial&&filesBase.revision===manifest.revision){for(const entry of manifest.items){const item=(filesBase[entry.section]||[]).find(item=>item.id===entry.id);if(item)filesItems.set(entry.section+':'+entry.id,{etag:entry.etag,item})}return filesBase}
  const state:FilesState={revision:manifest.revision,storageLimitBytes:manifest.storageLimitBytes,files:[],folders:[],documents:[]}
  const values=new Map<string,WorkspaceItem>(),missing:typeof manifest.items=[]
  for(const entry of manifest.items){const key=entry.section+':'+entry.id,cached=filesItems.get(key),item=entry.value??(cached?.etag===entry.etag?cached.item:undefined);if(item)values.set(entry.id,item);else missing.push(entry)}
@@ -144,20 +144,40 @@ async function loadFilesParts():Promise<FilesState>{
  void saveReplica('files',{...state,_manifest:manifest} as unknown as Record<string,unknown>,context)
  return state
 }
-export function loadFiles(options:{maxAge?:number}={}):Promise<FilesState>{
- if(peekFilesCache()&&Date.now()-filesCheckedAt<(options.maxAge||0))return Promise.resolve(filesBase!)
+// Browsing the library never fetches unopened note bodies.
+export async function loadFilesLabels(maxAge=0):Promise<FilesState>{
+ if(peekFilesCache()&&Date.now()-filesCheckedAt<maxAge)return filesBase!
+ const token=getToken();if(filesCacheToken!==token)clearFilesCache()
+ const metadata=await request<FilesState>('/api/files/metadata')
+ const previous=filesBase
+ const files=metadata.files.map(file=>{const cached=previous?.files.find(old=>old.id===file.id&&old.updatedAt===file.updatedAt&&old.contentLoaded!==false);return cached?{...cached,...file,format:file.format==='note'?'note' as const:undefined}:{...file,format:file.format==='note'?'note' as const:undefined,content:'',contentLoaded:false}})
+ if(token!==getToken())throw new Error('Your account changed. Reload your current files.')
+ filesBase={...metadata,files,partial:true};filesCheckedAt=Date.now();return filesBase
+}
+export async function loadOpenedFile(id:string){
+ const token=getToken(),result=await request<{revision:number;item:PlannerTextFile}>('/api/files/by-id?'+new URLSearchParams({id}))
+ if(token!==getToken())throw new Error('Your account changed. Reload your current files.')
+ const item={...result.item}
+ if(filesBase&&filesBase.revision===result.revision)filesBase={...filesBase,files:filesBase.files.map(file=>file.id===id?item:file)}
+ return {...result,item}
+}
+export function loadFiles(options:{maxAge?:number;contents?:boolean}={}):Promise<FilesState>{
+ if(!options.contents)return loadFilesLabels(options.maxAge||0)
+ if(peekFilesCache()&&!filesBase?.partial&&Date.now()-filesCheckedAt<(options.maxAge||0))return Promise.resolve(filesBase!)
  const token=getToken()
  if(filesLoading?.token===token)return filesLoading.promise
  const promise=loadFilesParts().catch(error=>{if(error instanceof Error&&error.message.startsWith('Files changed while loading'))return loadFilesParts();throw error}).finally(()=>{if(filesLoading?.promise===promise)filesLoading=null})
  filesLoading={token,promise};return promise
 }
-export async function saveFiles(state:FilesState){
+export async function saveFiles(state:FilesState,options:{syncCheckIds?:string[]}={}){
  const context=replicaContext(),token=getToken()
  const previous=filesBase??await loadFiles()
  if(previous.revision!==state.revision)throw new Error('Files changed. Reload the latest version before saving.')
  validateFilesState(state,state.storageLimitBytes)
  let completionChangedFiles=false,current=previous,saved:{ok:boolean;revision?:number;planningSyncError?:string;completionChangedFiles?:boolean}={ok:true,revision:previous.revision}
  for(const patch of filesPatches(previous,state)){
+  for(const file of patch.upserts?.files||[])if('contentLoaded' in file&&file.contentLoaded!==false)delete file.contentLoaded
+  if(patch.upserts?.files?.some(file=>options.syncCheckIds?.includes(file.id)))patch.syncChecks=true
   patch.revision=current.revision
   saved=await request('/api/files',{method:'PATCH',body:JSON.stringify(patch)})
   current={...applyFilesPatch(current,patch),revision:saved.revision??current.revision}
@@ -270,7 +290,7 @@ export function deviceCommandsRequest<T>(input:unknown){return request<T>('/api/
 
 export function cloudDNSRequest<T>(method='GET',input?:unknown){return request<T>('/api/screentime/dns',{method,...(input?{body:JSON.stringify(input)}:{})})}
 
-export function loadCanonicalNote(role:'todo'|'work'){return request<FilesState>('/api/files/system-note?role='+role)}
+export async function loadCanonicalNote(role:'todo'|'work'){const result=await request<FilesState>('/api/files/system-note?role='+role);if(filesBase&&filesBase.revision===result.revision)filesBase={...filesBase,files:[...filesBase.files.filter(file=>!result.files.some(note=>note.id===file.id)),...result.files]};return result}
 
 export async function completeCalendarBlock(input:{revision:number;eventId:string;occurrenceStart:string;checked?:boolean}){const result=await request<{saved:boolean;revision:number;progress:{checked:boolean;completed:number;total:number;recurring:boolean;blocked?:boolean}[]}>('/api/calendar/checklist-done',{method:'POST',body:JSON.stringify(input)});invalidateFilesCache();window.dispatchEvent(new Event('planner-files-refresh'));window.dispatchEvent(new Event('planner-preferences-refresh'));return result}
 

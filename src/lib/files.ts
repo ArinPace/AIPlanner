@@ -15,6 +15,7 @@ export interface PlannerFolder {
 }
 
 export interface PlannerTextFile {
+  contentLoaded?: boolean
   systemRole?: 'goals'|'todo'|'work'
   format?: 'note'
   richText?: string

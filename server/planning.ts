@@ -118,7 +118,7 @@ export async function changePlanning(username:string,input:{revision:number;patc
  return {...saved,startedAt:row.startedAt,saved:true,plan,replanError}
 }
 export async function handlePlanning(request:Request,username:string){
- if(request.method==='GET'){await syncTodoCompletion(username);return json(await readPlanning(username))}
+ if(request.method==='GET')return json(await readPlanning(username))
  if(request.method!=='POST')throw new ApiError(405,'Use GET or POST.')
  const input=await body(request)
  if(input.action==='start'){

@@ -18,7 +18,7 @@ export async function cloudFilesManifest(username:string):Promise<FilesManifest>
  return {...data,format:'files-manifest',storageLimitBytes:filesWorkspaceLimit(username)}
 }
 export async function readFilesMetadata(username:string){
- const metadata=storage(await db().rpc('planner_files_metadata',{p_username:username})) as {revision:number;folders:FilesState['folders'];files:Pick<FilesState['files'][number],'id'|'folderId'|'name'|'format'|'pinned'|'tags'|'updatedAt'>[];documents:FilesState['documents']}|null
+ const metadata=storage(await db().rpc('planner_files_metadata',{p_username:username})) as {revision:number;folders:FilesState['folders'];files:Pick<FilesState['files'][number],'id'|'folderId'|'name'|'format'|'pinned'|'tags'|'updatedAt'|'systemRole'>[];documents:FilesState['documents']}|null
  if(!metadata)throw new ApiError(404,'Files not found.')
  return metadata
 }

@@ -1,3 +1,4 @@
+import './build-local-calendar.mjs'
 import { readFile, readdir, mkdir, writeFile } from 'node:fs/promises'
 import { digest, dependencyDigest, normalize, releaseName } from '../worker/update-protocol.mjs'
 

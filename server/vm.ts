@@ -94,7 +94,7 @@ export async function handleVmWorker(request: Request, path: string) {
     if (!uuid(jobId) || !uuid(lease)) throw new ApiError(401, 'An active job lease is required.')
     const job = checked(await db().from('planner_vm_jobs').select('id').eq('id', jobId).eq('host_id', host.id).eq('username', host.username).eq('lease', lease).eq('status', 'running').gt('lease_until', new Date().toISOString()).maybeSingle())
     if (!job) throw new ApiError(409, 'The run was cancelled or expired.')
-    const server = createPlannerMcp(host.username, ['planner:read', 'planner:write'])
+    const server = createPlannerMcp(host.username, ['planner:read', 'planner:write'],true)
     const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true })
     await server.connect(transport)
     try { return await transport.handleRequest(request) } finally { await server.close() }

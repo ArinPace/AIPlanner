@@ -14,7 +14,7 @@ export function LocalCopySettings(){
   void update();window.addEventListener(REPLICA_CHANGED,update)
   return()=>{cancelled=true;window.removeEventListener(REPLICA_CHANGED,update)}
  },[])
- async function sync(){setBusy(true);setError('');try{await Promise.all([loadCalendar({adopt:false}),loadFiles()]);setCopy(await replicaStatus());if(isIPhoneApp()){await nativeRequest({action:'reloadWidgets'});const status=await nativeRequest<WidgetStatus>({action:'widgetStatus'});setWidget({...status,expired:status.validUntil<Date.now()/1000})}}catch(e){setError(e instanceof Error?e.message:String(e))}finally{setBusy(false)}}
+ async function sync(){setBusy(true);setError('');try{await Promise.all([loadCalendar({adopt:false}),loadFiles({contents:true})]);setCopy(await replicaStatus());if(isIPhoneApp()){await nativeRequest({action:'reloadWidgets'});const status=await nativeRequest<WidgetStatus>({action:'widgetStatus'});setWidget({...status,expired:status.validUntil<Date.now()/1000})}}catch(e){setError(e instanceof Error?e.message:String(e))}finally{setBusy(false)}}
  async function download(){setError('');try{const text=JSON.stringify(await readReplica(),null,2);if(isIPhoneApp()){await nativeRequest({action:'downloadText',name:'planner-local-copy.json',text});return}const url=URL.createObjectURL(new Blob([text],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='planner-local-copy.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}catch(e){setError(e instanceof Error?e.message:String(e))}}
  const stamp=(kind:string)=>{const part=copy?.parts.find(p=>p.kind===kind);return part?new Date(part.savedAt).toLocaleString():'Not synced yet'}
  return <section className="local-copy-settings" aria-label="Local copy and widgets">

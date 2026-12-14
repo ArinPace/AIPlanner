@@ -2,7 +2,7 @@ import type {FilesState,PlannerTextFile,PlannerFolder,PlannerDocument} from './f
 export type FilesSection='files'|'folders'|'documents'
 export type WorkspaceItem=PlannerTextFile|PlannerFolder|PlannerDocument
 export type FilesManifest={format:'files-manifest';revision:number;storageLimitBytes:number;items:{section:FilesSection;id:string;index:number;etag:string;bytes?:number;value?:WorkspaceItem}[]}
-export type FilesPatch={revision?:number;upserts?:Partial<Record<FilesSection,WorkspaceItem[]>>;removeIds?:string[]}
+export type FilesPatch={syncChecks?:boolean;revision?:number;upserts?:Partial<Record<FilesSection,WorkspaceItem[]>>;removeIds?:string[]}
 export function applyFilesPatch(previous:FilesState,patch:FilesPatch):FilesState {
  if(!patch||typeof patch!=='object'||(patch.upserts!==undefined&&(!patch.upserts||typeof patch.upserts!=='object'||Object.keys(patch.upserts).some(key=>!['files','folders','documents'].includes(key))))|| (patch.removeIds!==undefined&&(!Array.isArray(patch.removeIds)||patch.removeIds.some(id=>typeof id!=='string'))))throw new Error('Invalid Files patch.')
  const removed=new Set(patch.removeIds||[]),next={...previous,revision:patch.revision}

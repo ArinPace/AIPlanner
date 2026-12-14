@@ -43,6 +43,14 @@ test('staging is private to the owner, edits are isolated, conflicts require res
   throw Error('Unexpected request '+table)
  }
  try{
+  const local=await prepareCalendarStage('owner',true,true) as any
+  assert.equal(stage,null,'Preparing a VM-local draft must not write staging')
+  const localEdit=await editCalendarStage('owner',{id:local.id,version:1,events:[{id:'class',title:'Local-only edit'}]},local.localStage) as any
+  assert.equal(stage,null,'Editing a VM-local draft must not write staging')
+  assert.equal(localEdit.localStage.payload.calendar.events[0].title,'Local-only edit')
+  assert.equal(calendar.state.events[0].title,'Old location','VM drafts leave live state untouched')
+  const localRead=await readCalendarStage('owner','planner',0,10,local.id,localEdit.localStage) as any
+  assert.equal(localRead.items[0].title,'Local-only edit')
   const first=await prepareCalendarStage('owner')
   assert.equal(first.status,'draft');assert.equal(calendar.state.events[0].title,'Old location')
   assert.equal(('hasMore' in (await readCalendarStage('owner','google',0,1))),true)

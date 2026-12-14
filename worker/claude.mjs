@@ -71,7 +71,7 @@ export async function claudeChat({ dataDir, job, remote, origin, token, instruct
   const key = job.chat_id || job.id, existing = sessions[key]
   const sessionId = existing || randomUUID()
   const mcp = { mcpServers: {
-    planner: { type: 'http', url: new URL('/api/agent/vm/worker/mcp', origin).href, headers: { Authorization: 'Bearer ' + token, 'X-Planner-Job': job.id, 'X-Planner-Lease': job.lease } },
+    planner: {command:process.execPath,args:[path.join(root,'planner-proxy.mjs')],env:{PLANNER_DATA_DIR:dataDir,PLANNER_ORIGIN:origin.href,PLANNER_JOB_ID:job.id,PLANNER_JOB_LEASE:job.lease,PLANNER_CHAT_ID:job.chat_id||job.id,PLANNER_WORKER_TOKEN:token}},
     browser: { command: process.execPath, args: [path.join(root, 'browser-tools.mjs')], env: { ...browserRuntimeEnv(dataDir), PLANNER_BROWSER_CONTROL:remote.browserControlEnabled===true?'1':'0', PLANNER_JOB_ID:job.id, PLANNER_JOB_LEASE:job.lease, PLANNER_ENABLED_SOURCES: JSON.stringify(remote.sources), PLANNER_ORIGIN: origin.href, PLANNER_WORKER_TOKEN: token } },
   } }
   // Lease headers are transient and never written into the native credential store.
