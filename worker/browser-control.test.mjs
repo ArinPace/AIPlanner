@@ -25,6 +25,7 @@ test('scheduled browser grants are exact URLs, isolated to one instance and expi
  assert.throws(()=>new InteractiveBrowser(options).allowed(task.urls[0]))
  const expired=new InteractiveBrowser({...options,browserTask:{...task,endsAt:'2000-01-01T00:00:00Z'}})
  assert.throws(()=>expired.action({tabId:'x',action:'click'}),/authorized time window/)
+ assert.throws(()=>expired.waitForChange({tabId:'x',fingerprint:'0'.repeat(64)}),/authorized time window/)
  const future=new InteractiveBrowser({...options,browserTask:{...task,startsAt:'2999-01-01T00:00:00Z',endsAt:'2999-01-02T00:00:00Z'}})
  assert.throws(()=>future.action({tabId:'x',action:'click'}),/authorized time window/)
 })
@@ -58,10 +59,13 @@ test('real Chromium MCP flow keeps tabs, clicks Sleep, hovers canvas, captures p
  const call=async(name,args)=>{const r=await client.callTool({name,arguments:args});assert(!r.isError,JSON.stringify(r));return r.content[0].type==='text'?JSON.parse(r.content[0].text):r}
  const find=(state,name)=>state.frames.flatMap(f=>f.elements).find(e=>e.name===name)?.ref
  try{
-  const tools=await client.listTools();assert.deepEqual(tools.tools.map(t=>t.name).sort(),['browser_action','browser_albert_watch_inspect','browser_albert_watch_test','browser_navigate','browser_screenshot','browser_snapshot','browser_tabs'].sort())
+  const tools=await client.listTools();assert.deepEqual(tools.tools.map(t=>t.name).sort(),['browser_action','browser_albert_watch_inspect','browser_albert_watch_test','browser_navigate','browser_screenshot','browser_snapshot','browser_wait_for_change','browser_tabs'].sort())
   assert.equal(tools.tools.find(t=>t.name==='browser_action').annotations.readOnlyHint,false)
   let state=await call('browser_navigate',{url:sources.whoop}),tabId=state.tabId
   assert(!JSON.stringify(state).includes('fixture-secret'))
+  const unchanged=await call('browser_wait_for_change',{tabId,fingerprint:state.watchFingerprint,timeoutSeconds:1});assert.equal(unchanged.changed,false)
+  await context.pages().find(page=>page.url()===sources.whoop).evaluate(()=>setTimeout(()=>{const p=document.createElement('p');p.textContent='New practice question';document.body.append(p)},100))
+  const waitingAt=Date.now();state=await call('browser_wait_for_change',{tabId,fingerprint:unchanged.watchFingerprint,timeoutSeconds:5});assert.equal(state.changed,true);assert(Date.now()-waitingAt<2000);assert(state.frames[0].text.includes('New practice question'))
   state=await call('browser_action',{tabId,action:'click',ref:find(state,'Sleep')});assert(state.frames[0].text.includes('actual sleep 7h 09m'))
   const stale=find(state,'Sleep')
   state=await call('browser_action',{tabId,action:'hover',ref:find(state,'Sleep chart')});assert(state.frames[0].text.includes('Wake 7:02 AM'))

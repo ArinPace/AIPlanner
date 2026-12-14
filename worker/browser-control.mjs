@@ -1,6 +1,6 @@
 import {persistCapture} from './browser-artifacts.mjs'
 import {BROWSER_SIGNIN_RULE} from './browser-signin-instructions.mjs'
-import {randomUUID} from 'node:crypto'
+import {randomUUID,createHash} from 'node:crypto'
 import {realpath,mkdir} from 'node:fs/promises'
 import path from 'node:path'
 import {z} from 'zod'
@@ -14,6 +14,9 @@ export function publicBrowserUrl(value){
  const u=new URL(value),h=u.hostname.toLowerCase()
  if(u.protocol!=='https:'||u.username||u.password||u.port||h==='localhost'||h.endsWith('.localhost')||h.endsWith('.local')||h.endsWith('.internal')||!h.includes('.')||/^[\d.]+$/.test(h)||h.includes(':'))throw Error('Choose a public HTTPS website, not a local address or credential URL.')
  return u.href
+}
+export function watchFingerprint(state){
+ return createHash('sha256').update(JSON.stringify([state.url,state.frames.map(frame=>[frame.url,frame.text,(frame.elements||[]).map(({ref,box,scroll,...element})=>element)])])).digest('hex')
 }
 export function enabledBrowserUrl(value,enabled,sources){
  const href=publicBrowserUrl(value),u=new URL(href)
@@ -104,7 +107,7 @@ export class InteractiveBrowser {
  }
  async snapshotPage(page,entry,tabId,options={}){
   for(let attempt=0;attempt<3;attempt++){
-   try{return await this.snapshotPageOnce(page,entry,tabId,options)}
+   try{const state=await this.snapshotPageOnce(page,entry,tabId,options);return {...state,watchFingerprint:watchFingerprint(state)}}
    catch(error){
     if(page.isClosed()||attempt===2||!/Execution context was destroyed|Cannot find context|Frame was detached|navigation/i.test(error.message||''))throw error
     // Read-only capture may race a site's redirect. Never repeat the action
@@ -143,6 +146,21 @@ export class InteractiveBrowser {
   return {tabId,url:page.url(),title:await page.title(),browserTimezone:await page.evaluate(()=>Intl.DateTimeFormat().resolvedOptions().timeZone),viewport:page.viewportSize()||await page.evaluate(()=>({width:innerWidth,height:innerHeight})),frames,elementOffset,totalElements:total,hasMoreElements:elementOffset+250<total}
  }
  snapshot(args){return this.use(args.tabId,(page,entry)=>this.snapshotPage(page,entry,args.tabId,args))}
+ waitForChange({tabId,fingerprint,timeoutSeconds=60}){
+  this.assertTaskWindow()
+  return this.use(tabId,async(page,entry)=>{
+   const deadline=Math.min(Date.now()+timeoutSeconds*1000,this.browserTask?Date.parse(this.browserTask.endsAt):Infinity)
+   let state
+   do{
+    if(Date.now()>=deadline)break
+    this.assertTaskWindow()
+    state=await this.snapshotPage(page,entry,tabId)
+    if(state.watchFingerprint!==fingerprint)return {...state,changed:true}
+    await page.waitForTimeout(Math.min(500,Math.max(0,deadline-Date.now())))
+   }while(Date.now()<deadline)
+   return {...state,changed:false,sessionEnded:Boolean(this.browserTask&&Date.now()>=Date.parse(this.browserTask.endsAt))}
+  })
+ }
  screenshot(args){return this.use(args.tabId,async(page)=>{
   const mask=[];for(const frame of page.frames())mask.push(frame.locator('input[type=password]'))
   // SPAs often keep the document at viewport height and scroll an inner panel.
@@ -234,6 +252,7 @@ export function registerBrowserControl(server,{queued,...options}){
  add('browser_navigate','Open a real persistent browser tab on an enabled website or an observed link. Reuse tabId to navigate the same tab. Returns visible text and interactive refs including frames.',{url:z.string().url().max(4000),tabId:tab.optional()},a=>browser.navigate(a))
  add('browser_tabs','List existing enabled-site browser tabs and their IDs. Does not close tabs.',{},()=>browser.tabsList(),true)
  add('browser_snapshot','Inspect the actual current rendered page, buttons, forms, links and iframe content. Paginate text/controls if needed. Refs remain valid until the next snapshot/action on this tab.',{tabId:tab,offset:z.number().int().min(0).optional(),elementOffset:z.number().int().min(0).optional()},a=>browser.snapshot(a),true)
+ add('browser_wait_for_change','Keep watching the existing tab locally every half second for up to 60 seconds, returning immediately when rendered text or control state changes. Pass watchFingerprint from the latest snapshot/action. Returns fresh refs; unchanged waits should be repeated during an authorized continuous session. Stops at the scheduled browser deadline. Does not reload, answer, or submit.',{tabId:tab,fingerprint:z.string().regex(/^[a-f0-9]{64}$/),timeoutSeconds:z.number().int().min(1).max(60).optional()},a=>browser.waitForChange(a),true)
  add('browser_screenshot','Capture the actual viewport or full page, including canvas/SVG charts and tooltips. For inner scrolling app panels, fullPage returns ordered viewport tiles and restores the scroll position; inspect all tiles and check truncated. Captures are also saved as PNG files under browser-screenshots; returned captures.localFile can be passed to browser_save_file to archive and share. Password inputs are masked. Coordinate clicks use viewport CSS pixels.',{tabId:tab,fullPage:z.boolean().optional()},a=>browser.screenshot(a),true)
  add('browser_action','Operate the actual browser: click, hover, fill, keypress, dropdown, checkbox, scroll, drag, navigation, upload, close. Actions can submit forms and send messages as requested. Use refs or viewport x/y. waitForDownload saves a clicked download in the working folder. accept controls JavaScript confirmation dialogs triggered by the action; omitted/false dismisses them. Returns fresh page state and newly opened tabs.',browserActionSchema,a=>browser.action(a))
  return browser
