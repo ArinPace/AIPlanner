@@ -147,7 +147,7 @@ declare stamp text=floor(extract(epoch from clock_timestamp())*1000)::bigint::te
 begin
  select decrypted_secret into secret from vault.decrypted_secrets where name='planner_agent_cron_secret';
  if secret is null then raise exception 'Planner scheduler secret is not provisioned';end if;
- select net.http_post(url:='https://aiplanner-ten.vercel.app/api/agent/review-triggers/tick',headers:=jsonb_build_object('Content-Type','application/json','X-Planner-Timestamp',stamp,'X-Planner-Signature',encode(extensions.hmac(stamp,secret,'sha256'),'hex')),body:='{}'::jsonb,timeout_milliseconds:=60000) into request_id;
+ select net.http_post(url:='https://flowgetapp.vercel.app/api/agent/review-triggers/tick',headers:=jsonb_build_object('Content-Type','application/json','X-Planner-Timestamp',stamp,'X-Planner-Signature',encode(extensions.hmac(stamp,secret,'sha256'),'hex')),body:='{}'::jsonb,timeout_milliseconds:=60000) into request_id;
  return request_id;
 end $$;
 revoke all on function public.planner_review_tick() from public,anon,authenticated;

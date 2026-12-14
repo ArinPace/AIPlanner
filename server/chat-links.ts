@@ -25,7 +25,7 @@ export async function handleChatLinks(request: Request, path: string, username: 
       db().from('planner_agent_settings').select('profile_id,schedule_enabled').eq('username', username).maybeSingle(),
     ])
     if (chats.error || grants.error || browser.error) throw new ApiError(503, 'Could not load chats.')
-    return json({ chats: chats.data, connected: Boolean(grants.data?.length), browserSaved: Boolean(browser.data?.profile_id), browserScheduleEnabled: Boolean(browser.data?.schedule_enabled), mcpUrl: `${process.env.APP_ORIGIN || 'https://aiplanner-ten.vercel.app'}/api/mcp` })
+    return json({ chats: chats.data, connected: Boolean(grants.data?.length), browserSaved: Boolean(browser.data?.profile_id), browserScheduleEnabled: Boolean(browser.data?.schedule_enabled), mcpUrl: `${process.env.APP_ORIGIN || 'https://flowgetapp.vercel.app'}/api/mcp` })
   }
   if (request.method !== 'POST') throw new ApiError(405, 'Use POST for this action.')
   const input = await body(request)

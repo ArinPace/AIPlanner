@@ -2,7 +2,7 @@
 
 A React + TypeScript planner with Calendar and Files workspaces, deployed on Vercel with private Supabase storage.
 
-Live app: https://aiplanner-ten.vercel.app/
+Live app: https://flowgetapp.vercel.app/
 
 ## Hosted storage
 
@@ -45,7 +45,7 @@ Files endpoints require the existing signed-in session. Uploading, downloading, 
 
 The hosted **Agent** tab provides in-planner conversations with a collapsible vertical chat sidebar. Saved external ChatGPT conversation links remain available under Settings → Advanced; these links open the real ChatGPT conversation, and removing a link does not delete it.
 
-The authenticated MCP endpoint is `https://aiplanner-ten.vercel.app/api/mcp`. In ChatGPT Plugins, choose **Add custom MCP server**, name it AI Planner, enter that endpoint, select OAuth, and authorize with your planner account. The Agent page includes the URL, a starter check-and-schedule prompt, connection status, and a disconnect button. Authorization is separate from ChatGPT plan billing. The connector uses the official MCP SDK with stateless Streamable HTTP and JSON responses; OAuth discovery is published under `/.well-known/`.
+The authenticated MCP endpoint is `https://flowgetapp.vercel.app/api/mcp`. In ChatGPT Plugins, choose **Add custom MCP server**, name it AI Planner, enter that endpoint, select OAuth, and authorize with your planner account. The Agent page includes the URL, a starter check-and-schedule prompt, connection status, and a disconnect button. Authorization is separate from ChatGPT plan billing. The connector uses the official MCP SDK with stateless Streamable HTTP and JSON responses; OAuth discovery is published under `/.well-known/`.
 
 OAuth uses dynamic public-client registration, exact registered OpenAI/loopback callbacks, S256 PKCE, one-use browser-bound consent requests and authorization codes, resource binding, scoped opaque access tokens, atomic refresh-token rotation and revocation. Only token hashes are stored. MCP tables have RLS enabled and deny direct browser-role access. Every tool is scoped to the authenticated planner account; write and browser tools require their corresponding grant.
 

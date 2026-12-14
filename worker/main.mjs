@@ -1,3 +1,4 @@
+import {canonicalWorkerOrigin} from './canonical-origin.mjs'
 import {recoverChrome} from './browser-recovery.mjs'
 import {disconnectGoogleBrowser,googleBrowser} from './google-browser.mjs'
 import {diagnoseTerminal} from './terminal-diagnostics.mjs'
@@ -167,6 +168,12 @@ for (;;) {
   preflightDeadline.unref()
   try {
     const remote = await api('config')
+    const nextOrigin=canonicalWorkerOrigin(origin.href,remote.canonicalOrigin)
+    if(nextOrigin!==origin.href){
+      config.origin=nextOrigin
+      const filename=path.join(dataDir,'worker.json');await writeFile(filename+'.tmp',JSON.stringify(config),{mode:0o600});await rename(filename+'.tmp',filename)
+      origin.href=nextOrigin
+    }
     // This is before claiming any work, never during a job or private browser.
     if (workerReady && await checkForUpdate({ busy: liveBrowserOpen()||albertChecking }).catch(error => { console.error('Worker update deferred: ' + error.message); return false })) {
       await shutdownBrowser()
@@ -186,7 +193,7 @@ for (;;) {
     signedIn = Boolean(auth); identity = auth?.identity || null
     await refreshModels(auth).catch(()=>{runtimeModels=[]})
     pendingSites = { ...pendingSites, ...await observeSignIn(dataDir).catch(() => ({})) }
-    ;({ job } = await api('claim', { signedIn, identity, workerStartedAt, workerRevision:process.env.PLANNER_WORKER_REVISION, observedSites: pendingSites, modelCatalog:runtimeModels, runtime: remote.aiProvider === 'claude_code' ? 'claude' : 'codex', chatgptConnected: Boolean(nativeChatGpt), claudeConnected: Boolean(nativeClaude), activateClaude, version: '0.3.2' }))
+    ;({ job } = await api('claim', { signedIn, identity, workerStartedAt, workerRevision:process.env.PLANNER_WORKER_REVISION, workerOrigin:origin.origin, observedSites: pendingSites, modelCatalog:runtimeModels, runtime: remote.aiProvider === 'claude_code' ? 'claude' : 'codex', chatgptConnected: Boolean(nativeChatGpt), claudeConnected: Boolean(nativeClaude), activateClaude, version: '0.3.2' }))
     clearTimeout(preflightDeadline)
     process.send?.({ type: 'ready' })
     workerReady = true

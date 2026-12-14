@@ -7,7 +7,7 @@ import {sealVmCredential,openVmCredential} from './vm-vault.js'
 const API='https://api.prod.whoop.com/developer/v2'
 const AUTH='https://api.prod.whoop.com/oauth/oauth2/'
 export const WHOOP_SCOPES='offline read:profile read:sleep read:recovery read:cycles read:workout read:body_measurement'
-const origin=()=>process.env.APP_ORIGIN||'https://aiplanner-ten.vercel.app'
+const origin=()=>process.env.APP_ORIGIN||'https://flowgetapp.vercel.app'
 const sha=(value:string)=>createHash('sha256').update(value).digest('hex')
 const callback=()=>origin()+'/api/whoop/callback'
 const uuid=z.string().uuid()

@@ -3,7 +3,7 @@ import {ApiError,body,db,json} from './cloud.js'
 import {storage} from './mcp-auth.js'
 import {sealVmCredential,openVmCredential} from './vm-vault.js'
 import {tokenHash} from './auth.js'
-const ORIGIN=process.env.APP_ORIGIN||'https://aiplanner-ten.vercel.app'
+const ORIGIN=process.env.APP_ORIGIN||'https://flowgetapp.vercel.app'
 export type NativeContext={challenge:string;state:string}
 export function nativeContext(url:URL):NativeContext {
  const challenge=url.searchParams.get('challenge')||'',state=url.searchParams.get('state')||''

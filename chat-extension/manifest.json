@@ -7,7 +7,7 @@
  "host_permissions":["https://chatgpt.com/*"],
  "background":{"service_worker":"background.js"},
  "content_scripts":[
-  {"matches":["https://aiplanner-ten.vercel.app/*"],"js":["planner.js"],"run_at":"document_start"},
+  {"matches":["https://flowgetapp.vercel.app/*"],"js":["planner.js"],"run_at":"document_start"},
   {"matches":["https://chatgpt.com/*"],"js":["chatgpt.js"],"run_at":"document_idle"}
  ]
 }

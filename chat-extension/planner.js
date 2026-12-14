@@ -1,5 +1,5 @@
 (()=>{
- const origin='https://aiplanner-ten.vercel.app'
+ const origin='https://flowgetapp.vercel.app'
  if(location.origin!==origin)return
  let port
  function connect(){

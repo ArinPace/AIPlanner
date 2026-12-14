@@ -1,6 +1,6 @@
 # Direct ChatGPT web control through Planner MCP
 
-Priority: validate the remote MCP at `https://aiplanner-ten.vercel.app/api/mcp` directly from ChatGPT web. Native relay embedding and subject-population runs are separate work, not prerequisites. The MCP shares the account-scoped backend tool registry with the Agent and retains revision checks, histories, planning gates and device acknowledgements.
+Priority: validate the remote MCP at `https://flowgetapp.vercel.app/api/mcp` directly from ChatGPT web. Native relay embedding and subject-population runs are separate work, not prerequisites. The MCP shares the account-scoped backend tool registry with the Agent and retains revision checks, histories, planning gates and device acknowledgements.
 
 ## Current coverage and acceptance gates
 

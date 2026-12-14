@@ -1,7 +1,7 @@
 param(
   [ValidatePattern('^[a-z0-9_]{3,24}$')][string]$Username = 'arin',
   [string]$PairingCode,
-  [string]$PlannerOrigin = 'https://aiplanner-ten.vercel.app'
+  [string]$PlannerOrigin = 'https://flowgetapp.vercel.app'
 )
 $ErrorActionPreference = 'Stop'
 if (!$PairingCode) { $PairingCode = [Console]::ReadLine() }

@@ -2,8 +2,9 @@ import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypt
 import { ApiError, body, db, json } from './cloud.js'
 import { normalizeUsername, tokenHash, verifyPassword } from './auth.js'
 
-export const MCP_ORIGIN = process.env.APP_ORIGIN || 'https://aiplanner-ten.vercel.app'
+export const MCP_ORIGIN = process.env.APP_ORIGIN || 'https://flowgetapp.vercel.app'
 export const MCP_RESOURCE = `${MCP_ORIGIN}/api/mcp`
+function matchesResource(request:Request,resource:string|null){const url=new URL(request.url);return resource===MCP_RESOURCE||url.protocol==='https:'&&resource===url.origin+'/api/mcp'}
 export const MCP_SCOPES = ['planner:read', 'planner:write', 'browser:read']
 export function storage<T>({ data, error }: { data: T; error: { code?: string } | null }): NonNullable<T> {
   if (error) { console.error('MCP storage failed', { code: error.code }); throw new ApiError(503, error.code==='57014'?'Planner database request timed out. Read back current state before retrying changes.':'Could not access planner connection storage.') }
@@ -36,7 +37,7 @@ export async function oauthRoute(request: Request, path: string): Promise<Respon
     const client = storage(await db().from('planner_mcp_clients').select('*').eq('id',p.get('client_id') || '').maybeSingle())
     const redirect = p.get('redirect_uri') || '', state = p.get('state') || '', challenge = p.get('code_challenge') || ''
     const scope = (p.get('scope') || MCP_SCOPES.join(' ')).split(' ').filter(Boolean)
-    if (!client || !client.redirect_uris.includes(redirect) || !validRedirect(redirect) || p.get('response_type') !== 'code' || p.get('code_challenge_method') !== 'S256' || !/^[A-Za-z0-9_-]{43}$/.test(challenge) || !state || state.length > 2000 || p.get('resource') !== MCP_RESOURCE || !scope.length || scope.some(s => !MCP_SCOPES.includes(s))) throw new ApiError(400, 'Invalid OAuth authorization request.')
+    if (!client || !client.redirect_uris.includes(redirect) || !validRedirect(redirect) || p.get('response_type') !== 'code' || p.get('code_challenge_method') !== 'S256' || !/^[A-Za-z0-9_-]{43}$/.test(challenge) || !state || state.length > 2000 || !matchesResource(request,p.get('resource')) || !scope.length || scope.some(s => !MCP_SCOPES.includes(s))) throw new ApiError(400, 'Invalid OAuth authorization request.')
     const browserToken = secret(), expires = new Date(Date.now()+600000).toISOString()
     const row = storage(await db().from('planner_mcp_requests').insert({ client_id:client.id, redirect_uri:redirect, state, challenge, scope:[...new Set(scope)].join(' '), browser_hash:tokenHash(browserToken), expires_at:expires }).select('id').single())
     const response = formPage(row.id,client.name,scope.join(' '))
@@ -70,7 +71,7 @@ export async function oauthRoute(request: Request, path: string): Promise<Respon
     const raw = await request.text()
     if (raw.length > 8192) throw new ApiError(413,'Invalid token request.')
     const p = new URLSearchParams(raw), access = secret(), refresh = secret()
-    if (p.get('resource') !== MCP_RESOURCE) return json({error:'invalid_target'},400)
+    if (!matchesResource(request,p.get('resource'))) return json({error:'invalid_target'},400)
     let rows: {username:string;scope:string}[]
     if (p.get('grant_type') === 'authorization_code') {
       const verifier = p.get('code_verifier') || ''

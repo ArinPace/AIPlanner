@@ -5,10 +5,10 @@ Planner uses WHOOP OAuth v2 and signed webhooks on Vercel. No browser screenshot
 ## One-time setup
 
 1. Sign into https://developer-dashboard.whoop.com and create a developer app. Follow WHOOP's app requirements, including its privacy-policy and allowed-user requirements. Development apps may be limited to approved test users.
-2. Set the privacy-policy URL to `https://aiplanner-ten.vercel.app/privacy.html`. Register this exact redirect URL:
-   `https://aiplanner-ten.vercel.app/api/whoop/callback`
+2. Set the privacy-policy URL to `https://flowgetapp.vercel.app/privacy.html`. Register this exact redirect URL:
+   `https://flowgetapp.vercel.app/api/whoop/callback`
 3. Register this webhook URL and select **v2** model:
-   `https://aiplanner-ten.vercel.app/api/whoop/webhook`
+   `https://flowgetapp.vercel.app/api/whoop/webhook`
 4. Enable read-only scopes: `read:profile`, `read:body_measurement`, `read:cycles`, `read:workout`, `read:sleep`, `read:recovery`, and `offline`. Planner does not request permission to edit health records.
 5. In the Vercel project's production environment, save **WHOOP_CLIENT_ID** and **WHOOP_CLIENT_SECRET** from the developer dashboard, then redeploy. Never put these in `VITE_*` variables or paste the secret into chat. The existing **CONNECTION_ENCRYPTION_KEY** encrypts OAuth tokens; **CRON_SECRET** protects quiet reconciliation.
 6. Open **Add sites → Health → WHOOP → Connect**, authorize your own WHOOP account, then return to Planner. On iPhone authorization opens in Safari; return to the existing app after consent. The connection status refreshes when the app regains focus. The server callback verifies the account and imports recent data.

@@ -1,6 +1,6 @@
 param(
   [ValidatePattern('^[a-z0-9_]{3,24}$')][string]$Username = 'arin',
-  [string]$PlannerOrigin = 'https://aiplanner-ten.vercel.app',
+  [string]$PlannerOrigin = 'https://flowgetapp.vercel.app',
   [string]$SessionFile,
   [switch]$RepairSandboxOnly
 )

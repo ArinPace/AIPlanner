@@ -82,7 +82,7 @@
 - Current MVP uses one persistent Hyper-V VM per account, on the Windows host.
 - VMs wake for queued work and scheduled checks, then shut down when idle.
 - Keep VM-only for testing; do not replace it with a local companion.
-- Production: https://aiplanner-ten.vercel.app; repository: ArinPace/AIPlanner.
+- Production: https://flowgetapp.vercel.app; repository: ArinPace/AIPlanner.
 - Testing account is arin. Never commit credentials or browser session data.
 - Recordings are disabled; explicit permission is required to enable them.
 - Push completed, verified changes to main as requested by the owner.

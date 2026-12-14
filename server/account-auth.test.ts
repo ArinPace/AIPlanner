@@ -41,7 +41,7 @@ test('email and original username authenticate the same existing account; unveri
   // Wake requests are unrelated to identity and may be retried.
   return Response.json(null)
  }
- const req=(action:string,data:unknown={})=>new Request('https://aiplanner-ten.vercel.app/api/auth/google/'+action,{method:'POST',headers:{cookie:'planner-account-ticket='+token,origin:'https://aiplanner-ten.vercel.app'},body:JSON.stringify(data)})
+ const req=(action:string,data:unknown={})=>new Request('https://flowgetapp.vercel.app/api/auth/google/'+action,{method:'POST',headers:{cookie:'planner-account-ticket='+token,origin:'https://flowgetapp.vercel.app'},body:JSON.stringify(data)})
  try{
   assert.equal((await passwordAccount('arin','test-password-only'))?.username,'arin')
   assert.equal((await passwordAccount('arin@example.com','test-password-only'))?.username,'arin')

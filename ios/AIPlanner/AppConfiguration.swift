@@ -2,7 +2,7 @@ import Foundation
 
 struct AppConfiguration {
     static let callbackScheme = "aiplanner"
-    static let production = URL(string: "https://aiplanner-ten.vercel.app")!
+    static let production = URL(string: "https://flowgetapp.vercel.app")!
     static var origin: URL {
         #if DEBUG
         if let value = ProcessInfo.processInfo.environment["AI_PLANNER_TEST_ORIGIN"],

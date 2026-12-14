@@ -13,7 +13,7 @@ import { expireMcpBrowsers } from './mcp-browser.js'
 
 const SOURCES = ['brightspace', 'gradescope', 'gmail', 'calendar', 'drive', 'slack', 'instagram', 'x', 'albert', 'whatsapp', 'linkedin', 'whoop', 'teams', 'discord'] as const
 const BASE = 'https://api.browser-use.com/api/v4'
-const ORIGIN = process.env.APP_ORIGIN || 'https://aiplanner-ten.vercel.app'
+const ORIGIN = process.env.APP_ORIGIN || 'https://flowgetapp.vercel.app'
 const sha = (value: string) => createHash('sha256').update(value).digest('hex')
 function check<T>({ data, error }: { data: T; error: { code?: string } | null }): NonNullable<T> {
   if (error) { console.error('Agent storage failed', { code: error.code }); throw new ApiError(error.code === '23505' ? 409 : 503, error.code === '23505' ? 'An agent run is already active. Check its status before launching again.' : 'Could not access agent storage.') }

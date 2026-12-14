@@ -16,7 +16,7 @@ Xcode 27 uses Device Hub for simulator windows; the launch script supports Devic
 
 This is a native SwiftUI/WebKit container for the existing, mobile-responsive Planner frontend. It uses the same hosted application and backend, rather than a separate database or rewritten calendar. Calendar, Files, To-do, Work, Agent, note/calendar history, recurring folders, tags, attachments, planning settings and staged Google sync use the existing account and permissions. The experimental extension-based **Chat** tab is neither shown nor mounted in the iPhone app; the ordinary Agent conversation remains available.
 
-The app requires an internet connection. The interface is loaded from `https://aiplanner-ten.vercel.app`; web and server updates reach the app without copying the frontend into a second project. Email/username login uses the existing account, password and data. No API key or backend secret is embedded in the application.
+The app requires an internet connection. The interface is loaded from `https://flowgetapp.vercel.app`; web and server updates reach the app without copying the frontend into a second project. Email/username login uses the existing account, password and data. No API key or backend secret is embedded in the application.
 
 Native integration includes:
 

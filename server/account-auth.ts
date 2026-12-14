@@ -6,7 +6,7 @@ import {hashPassword,verifyPassword,normalizeUsername,createToken,tokenHash} fro
 import {sealVmCredential,openVmCredential} from './vm-vault.js'
 import {DEFAULT_CALENDAR,EMPTY_FILES} from './defaults.js'
 import {queuePersonalVm} from './vm-host.js'
-const ORIGIN=process.env.APP_ORIGIN||'https://aiplanner-ten.vercel.app'
+const ORIGIN=process.env.APP_ORIGIN||'https://flowgetapp.vercel.app'
 const CALLBACK='/api/agent/oauth/callback/google'
 const STATE_COOKIE='planner-account-oauth',TICKET_COOKIE='planner-account-ticket'
 const jwks=createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2/v3/certs'))

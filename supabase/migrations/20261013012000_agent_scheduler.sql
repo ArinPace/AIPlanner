@@ -12,7 +12,7 @@ begin
   select decrypted_secret into secret from vault.decrypted_secrets where name='planner_agent_cron_secret';
   if secret is null then raise exception 'planner scheduler secret is not provisioned'; end if;
   select net.http_post(
-    url:='https://aiplanner-ten.vercel.app/api/agent/cron',
+    url:='https://flowgetapp.vercel.app/api/agent/cron',
     headers:=jsonb_build_object('Content-Type','application/json','X-Planner-Timestamp',stamp,'X-Planner-Signature',encode(extensions.hmac(stamp,secret,'sha256'),'hex')),
     body:='{}'::jsonb,
     timeout_milliseconds:=60000

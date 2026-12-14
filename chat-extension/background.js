@@ -1,4 +1,4 @@
-const plannerOrigin='https://aiplanner-ten.vercel.app'
+const plannerOrigin='https://flowgetapp.vercel.app'
 const validChat=url=>{try{return new URL(url).origin==='https://chatgpt.com'}catch{return false}}
 const chatLocation=url=>{const u=new URL(url);return u.origin+u.pathname}
 const chatIdentity=url=>{const path=new URL(url).pathname;return path.match(/\/c\/([a-z0-9-]+)/i)?.[1]||path.replace(/(\/g\/g-p-[a-f0-9]{32})[^/]+/i,'$1')}
