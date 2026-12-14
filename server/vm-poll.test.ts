@@ -20,3 +20,19 @@ test('regular chat polling is read-only and avoids Files, note reconciliation an
  }
  try{const r=await handleVmRequest(new Request('https://planner.test/api/agent/vm?poll=1'),'/api/agent/vm','owner');const result=await r.json() as any;assert.equal(result.queue.active.id,'job');assert.equal(result.planning.ready,true);assert.equal(result.planning.revision,3)}finally{globalThis.fetch=originalFetch}
 })
+
+test('initial Agent status does not scan or reconcile the Files workspace',async()=>{
+ const old=globalThis.fetch
+ globalThis.fetch=async(input,init)=>{
+  const req=new Request(input,init),url=new URL(req.url),table=url.pathname.split('/').at(-1)
+  if(table==='planner_ensure_main_chat')return Response.json('main')
+  if(table==='planner_vm_settings'&&req.method==='POST')return Response.json(null)
+  assert.equal(req.method,'GET');assert(!table?.includes('files'));assert(!url.pathname.includes('/rpc/'))
+  if(table==='planner_vm_settings')return Response.json({ai_provider:'codex',sources:[],sites:{}})
+  if(table==='planner_vm_hosts'||table==='planner_vm_jobs'||table==='planner_browser_accounts'||table==='planner_google_accounts')return Response.json([])
+  if(table==='planner_vm_chats')return Response.json([{id:'main',title:'Main Chat',is_main:true}])
+  if(table==='planner_vm_provisioning'||table==='planner_planning')return Response.json(null)
+  throw Error('Initial status touched unexpected table '+table)
+ }
+ try{const r=await handleVmRequest(new Request('https://planner.test/api/agent/vm'),'/api/agent/vm','owner');assert.equal(r.status,200)}finally{globalThis.fetch=old}
+})

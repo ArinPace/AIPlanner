@@ -18,6 +18,7 @@ import { VM_SOURCES,type VmJob } from '../src/lib/vm.js'
 import { googleCalendarStatus, readGoogleCalendar, startGoogleCalendar, selectGoogleAccount, removeGoogleAccount, setGoogleReadEnabled } from './agent.js'
 import { observeAccounts, editBrowserAccount } from './browser-accounts.js'
 import { bulkManageChats,ensureMainChat,ensureMainWelcome } from './vm-chats.js'
+import {workerHeartbeatPatch} from './vm-heartbeat.js'
 import { workerApproval, answerApproval, rememberedBrowserTools } from './vm-approvals.js'
 import {validateAttachments,attachmentSummaries} from './chat-attachments.js'
 import {readAgentInstructions} from './agent-instructions.js'
@@ -46,7 +47,7 @@ const personalChatGptAllowed = (username: string) => (process.env.PLANNER_PERSON
 export async function workerIdentity(request: Request) {
   const token = request.headers.get('authorization')?.replace(/^Bearer /, '') || ''
   if (!/^pvm_[A-Za-z0-9_-]{43}$/.test(token)) throw new ApiError(401, 'Worker authorization required.')
-  const host = checked(await db().from('planner_vm_hosts').select('id,username,capabilities').eq('token_hash', vmHash(token)).is('revoked_at', null).maybeSingle())
+  const host = checked(await db().from('planner_vm_hosts').select('id,username,heartbeat_at,capabilities').eq('token_hash', vmHash(token)).is('revoked_at', null).maybeSingle())
   if (!host) throw new ApiError(401, 'Worker authorization expired. Pair the VM again.')
   return host
 }
@@ -107,7 +108,8 @@ export async function handleVmWorker(request: Request, path: string) {
       checked(await db().from('planner_vm_jobs').update({ result: { interrupted: true } }).eq('username', host.username).eq('host_id', host.id).eq('kind','browser_login').eq('status','completed').lt('finished_at',capabilities.workerStartedAt).not('result->liveUrl','is',null))
     }
     if (input.activateClaude === true && input.claudeConnected === true) checked(await db().from('planner_vm_settings').update({ ai_provider: 'claude_code', credential: null }).eq('username', host.username))
-    checked(await db().from('planner_vm_hosts').update({ heartbeat_at: new Date().toISOString(), capabilities }).eq('id', host.id).is('revoked_at', null))
+    const heartbeat=workerHeartbeatPatch(host,capabilities)
+    if(heartbeat)checked(await db().from('planner_vm_hosts').update(heartbeat).eq('id', host.id).is('revoked_at', null))
     // Once authorized, remove the spent device code and its keep-awake window.
     // The user must retain no live sign-in secret just to keep chatting.
     if (input.signedIn === true) checked(await db().from('planner_vm_jobs').update({ result: {} }).eq('username', host.username).eq('kind', 'browser_login').eq('message', 'chatgpt_device').eq('status', 'completed').not('result->deviceCode', 'is', null))
@@ -198,7 +200,8 @@ export async function handleVmRequest(request: Request, path: string, username: 
     const polling=url.searchParams.get('poll')==='1'
     const mainId=polling?null:await ensureMainChat(username)
     let tutorError:string|null=null
-    if(!polling){try{await (await import('./vm-tutor.js')).syncTutorChats(username)}catch{tutorError='Tutor subjects could not sync. Use Refresh subjects to retry.'}}
+    // Folder writes already synchronize Tutor chats; explicit Refresh subjects
+    // remains available. Opening a status view must not scan the Files blob.
     if(!polling)checked(await db().from('planner_vm_settings').upsert({ username }, { onConflict: 'username', ignoreDuplicates: true }))
     const [hosts, chats, settings, runs, provisioning, accounts, deletedChats, queue] = await Promise.all([
       db().from('planner_vm_hosts').select(publicHost).eq('username', username).is('revoked_at', null).order('created_at', { ascending: false }),
@@ -219,7 +222,7 @@ export async function handleVmRequest(request: Request, path: string, username: 
     const controller=Array.isArray(machine?.controller)?machine.controller[0]:machine?.controller
     const {power,hostController}=vmAvailability({hasHosts:connectedHosts.length>0,workerOnline:connectedHosts.some(h=>h.online),wantsWake,powerState:machine?.power_state,powerUpdatedAt:machine?.power_updated_at,controller})
     const bin=checked(deletedChats),removed=new Set(bin.map(c=>c.id))
-    if(!polling)await (await import('./planning.js')).syncTodoCompletion(username)
+    // Checklist writes synchronize completion at their write endpoints.
     const planning=checked(await db().from('planner_planning').select('started_at,revision,onboarded:state->onboarded').eq('username',username).maybeSingle())
     return json({ tutorError,planning:{startedAt:planning?.started_at||null,ready:planning?.onboarded===true,revision:Number(planning?.revision||0)},queue:{active:checked(queue).find(job=>job.status==='running')||null,queuedIds:checked(queue).filter(job=>['queued','waiting'].includes(job.status)).map(job=>job.id)}, hosts: connectedHosts, power, hostController, accounts:checked(accounts), google:await googleCalendarStatus(username), chats: checked(chats), deletedChats:bin, settings: checked(settings), runs: checked(runs).filter(r=>!removed.has(r.chat_id)).map(r=>({...r,message:'',reply:''})), provisioning: machine, personalChatGptAvailable: personalChatGptAllowed(username), hostedChatGptAvailable: false, recordings: false })
   }

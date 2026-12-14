@@ -30,18 +30,18 @@ export async function handleVmPool(request: Request, path: string) {
   if (request.method !== 'POST') throw new ApiError(405, 'Use POST.')
   const token = request.headers.get('authorization')?.replace(/^Bearer /, '') || ''
   if (!/^ppool_[A-Za-z0-9_-]{43}$/.test(token)) throw new ApiError(401, 'Host authorization required.')
-  const pool = checked(await db().from('planner_vm_pools').select('id,max_vms').eq('token_hash', vmHash(token)).is('revoked_at', null).maybeSingle())
+  const pool = checked(await db().from('planner_vm_pools').select('id,max_vms,heartbeat_at').eq('token_hash', vmHash(token)).is('revoked_at', null).maybeSingle())
   if (!pool) throw new ApiError(401, 'Host registration was revoked.')
   const input = await body(request)
-  checked(await db().from('planner_vm_pools').update({ heartbeat_at: new Date().toISOString() }).eq('id', pool.id))
+  if(!pool.heartbeat_at||Date.now()-Date.parse(pool.heartbeat_at)>=15000)checked(await db().from('planner_vm_pools').update({ heartbeat_at: new Date().toISOString() }).eq('id', pool.id))
   if (path.endsWith('/status')) {
     if (!Array.isArray(input.guests) || input.guests.length > 100) throw new ApiError(400, 'Report VM states.')
-    const computers = checked(await db().from('planner_vm_provisioning').select('username').eq('pool_id', pool.id))
+    const computers = checked(await db().from('planner_vm_provisioning').select('username,power_state,power_updated_at').eq('pool_id', pool.id))
     for (const computer of computers) {
       const name = 'planner-' + computer.username.replaceAll('_', '-')
       const guest = input.guests.find((g: { name?: string; state?: string }) => g?.name === name)
       if (!guest || !['Running','Off','Starting','Stopping','Saved','Paused'].includes(guest.state)) continue
-      checked(await db().from('planner_vm_provisioning').update({ power_state: guest.state, power_updated_at: new Date().toISOString() }).eq('username', computer.username).eq('pool_id', pool.id))
+      if(computer.power_state!==guest.state||!computer.power_updated_at||Date.now()-Date.parse(computer.power_updated_at)>=15000)checked(await db().from('planner_vm_provisioning').update({ power_state: guest.state, power_updated_at: new Date().toISOString() }).eq('username', computer.username).eq('pool_id', pool.id))
     }
     return json({ ok: true })
   }
