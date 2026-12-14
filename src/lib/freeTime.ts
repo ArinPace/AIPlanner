@@ -32,6 +32,6 @@ export function freeTimeGaps(busy: Occurrence[], start: Date, end: Date): Schedu
 }
 
 export function withFreeTime(visible: Occurrence[], busy: Occurrence[], start: Date, end: Date): ScheduleRow[] {
-  return [...visible, ...freeTimeGaps(busy, start, end)].sort((a, b) =>
+  return [...visible.filter(item=>!item.event.completedStarts?.some(value=>Date.parse(value)===item.start.getTime())), ...freeTimeGaps(busy, start, end)].sort((a, b) =>
     Number(b.event.allDay) - Number(a.event.allDay) || a.start.getTime() - b.start.getTime())
 }

@@ -187,6 +187,7 @@ function CalendarApp({ username, onLogout }: { username: string; onLogout: () =>
   const [sidebarOpen, setSidebarOpen] = useState(() => window.matchMedia('(min-width: 861px)').matches)
   useEffect(()=>{const media=matchMedia('(min-width:700px) and (any-hover:hover) and (any-pointer:fine)'),show=()=>{if(media.matches&&!isIPhoneApp())setSidebarOpen(true)};show();media.addEventListener('change',show);return()=>media.removeEventListener('change',show)},[])
   const [events, setEvents] = useState<CalendarEvent[]>([])
+  const [pendingCompletions,setPendingCompletions]=useState<Map<string,boolean>>(()=>new Map())
   const [tags, setTags] = useState<Tag[]>([])
   const [hiddenTagIds, setHiddenTagIds] = useState<string[]>([])
   const [hiddenTypes,setHiddenTypes]=useState<ScheduleType[]>(()=>{try{return JSON.parse(localStorage.getItem('planner-event-types:'+username)||'[]').filter((type:unknown)=>type==='fixed'||type==='planned')}catch{return []}})
@@ -328,12 +329,14 @@ function CalendarApp({ username, onLogout }: { username: string; onLogout: () =>
 
   function markCalendarDone(event: CalendarEvent, start: Date, checked=true): Promise<string> {
     const token = getToken()
+    const key=event.id+'@'+start.toISOString()
+    setPendingCompletions(current=>new Map(current).set(key,checked))
     const queued = saveQueue.current.catch(() => {}).then(() => {
       if (token !== getToken()) throw new Error('Your account changed. Open your current calendar.')
       return saveCalendarDone(event, start, checked)
     })
     saveQueue.current = queued
-    return queued
+    return queued.catch(error=>{setSaveError(error instanceof Error?error.message:'Could not save completion.');throw error}).finally(()=>setPendingCompletions(current=>{const next=new Map(current);next.delete(key);return next}))
   }
 
   async function saveCalendarDone(event:CalendarEvent,start:Date,checked=true){
@@ -420,8 +423,14 @@ function CalendarApp({ username, onLogout }: { username: string; onLogout: () =>
   const range = useMemo(() => view==='day'&&agendaWindow?.anchor===cursor.toISOString()?{start:agendaWindow.start,end:agendaWindow.end}:view==='day'?{start:visibleRange(addDays(cursor,-21),'day').start,end:visibleRange(addDays(cursor,21),'day').end}:view==='week'?{start:visibleRange(cursor,'day').start,end:visibleRange(addDays(cursor,6),'day').end}:visibleRange(cursor, view), [cursor, view,agendaWindow])
   const busyOccurrences = useMemo(() => {
     if (view === 'month' || view === 'year') return []
-    return expandEvents(events, range.start, range.end)
-  }, [events, view, range.end, range.start])
+    return expandEvents(events, range.start, range.end).map(item=>{
+      const checked=pendingCompletions.get(item.event.id+'@'+item.start.toISOString())
+      if(checked===undefined)return item
+      const completedStarts=(item.event.completedStarts||[]).filter(value=>Date.parse(value)!==item.start.getTime())
+      if(checked)completedStarts.push(item.start.toISOString())
+      return {...item,event:{...item.event,completedStarts}}
+    })
+  }, [events, view, range.end, range.start,pendingCompletions])
   const occurrences=useMemo(()=>busyOccurrences.filter(({event})=>visibleEventIds.has(event.id)),[busyOccurrences,visibleEventIds])
 
   function navigate(direction: -1 | 1) {
