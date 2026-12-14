@@ -120,12 +120,13 @@ test('hidden Work remains protected and addressable after moving under Agent',()
 test('content-only note patches read one note and its manifest, preserving revision checks',async()=>{
  const {commitExistingNotePatch}=await import('./files-transfer.js'),originalFetch=globalThis.fetch
  const env={url:process.env.SUPABASE_URL,key:process.env.SUPABASE_SERVICE_ROLE_KEY};process.env.SUPABASE_URL='https://transfer.test';process.env.SUPABASE_SERVICE_ROLE_KEY='test'
- const item=note(0,'Original'),next={...item,content:'Checked task',updatedAt:'2026-12-14T21:00:00Z'}
+ const item={...note(0,'Original'),name:'Work',systemRole:'work' as const},next={...item,content:'Checked task',updatedAt:'2026-12-14T21:00:00Z'}
  let revision=7,writes=0;const calls:string[]=[]
  globalThis.fetch=async(input,init)=>{
   const req=new Request(input,init),name=new URL(req.url).pathname.split('/').at(-1)!,args=await req.json() as any;calls.push(name);assert.equal(args.p_username,'arin')
   if(name==='planner_read_file_item')return Response.json({section:'files',revision,item})
   if(name==='planner_files_manifest')return Response.json({revision,items:[{section:'files',id:item.id,index:0,bytes:JSON.stringify(item).length,etag:'test'}]})
+  if(name==='planner_save_user_file_item'){writes++;assert.equal(args.p_review_source,'work');assert.equal(args.p_revision,7);return Response.json({revision:8})}
   if(name==='planner_save_file_item'){writes++;assert.equal(args.p_revision,7);assert.deepEqual(args.p_item,next);return Response.json({revision:8})}
   throw Error('Must not read full workspace: '+name)
  }
@@ -133,5 +134,6 @@ test('content-only note patches read one note and its manifest, preserving revis
   assert.deepEqual(await commitExistingNotePatch('arin',{revision:7,upserts:{files:[next]}}),{revision:8});assert.equal(writes,1)
   revision=8;await assert.rejects(()=>commitExistingNotePatch('arin',{revision:7,upserts:{files:[next]}}),/changed/);assert.equal(writes,1)
   revision=7;assert.equal(await commitExistingNotePatch('arin',{revision:7,upserts:{files:[{...next,name:'Renamed'}]}}),null);assert.equal(writes,1)
+  assert.deepEqual(await commitExistingNotePatch('arin',{revision:7,upserts:{files:[next]}},true),{revision:8});assert.equal(writes,2);assert.equal(calls.at(-1),'planner_save_user_file_item')
  }finally{globalThis.fetch=originalFetch;if(env.url===undefined)delete process.env.SUPABASE_URL;else process.env.SUPABASE_URL=env.url;if(env.key===undefined)delete process.env.SUPABASE_SERVICE_ROLE_KEY;else process.env.SUPABASE_SERVICE_ROLE_KEY=env.key}
 })

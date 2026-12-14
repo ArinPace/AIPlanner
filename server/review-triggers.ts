@@ -1,0 +1,31 @@
+import {createHash,createHmac,timingSafeEqual} from 'node:crypto'
+import {z} from 'zod'
+import {ApiError,db,json,body} from './cloud.js'
+import {storage} from './mcp-auth.js'
+import type {FilesState,PlannerTextFile} from '../src/lib/files.js'
+export function taskListReviewSource(before:PlannerTextFile|undefined,after:PlannerTextFile):'task'|'work'|null{
+ if(before?.content===after.content)return null
+ if(after.systemRole==='work'||after.name==='Work'&&after.folderId===null)return 'work'
+ if(after.systemRole==='todo'||after.format==='note'&&/^to[ -]?do(?: list)?$/i.test(after.name.trim()))return 'task'
+ return null
+}
+export function workspaceReviewEvents(before:FilesState,after:FilesState){return after.files.flatMap(file=>{const source=taskListReviewSource(before.files.find(old=>old.id===file.id),file);return source?[{source,noteId:file.id}]:[]})}
+export function authorizeReviewTick(request:Request){
+ const secret=process.env.CRON_SECRET||'',stamp=request.headers.get('x-planner-timestamp')||'',signature=request.headers.get('x-planner-signature')||''
+ const hash=(value:string)=>createHash('sha256').update(value).digest()
+ const bearer=secret&&timingSafeEqual(hash(request.headers.get('authorization')||''),hash('Bearer '+secret))
+ const signed=secret&&/^\d{13}$/.test(stamp)&&Math.abs(Date.now()-Number(stamp))<120000&&timingSafeEqual(hash(signature),hash(createHmac('sha256',secret).update(stamp).digest('hex')))
+ if(!bearer&&!signed)throw new ApiError(401,'Unauthorized.')
+}
+export async function reviewTriggerSettings(username:string,input?:unknown){
+ if(input!==undefined){const settings=z.object({taskUpdates:z.boolean().optional(),gmail:z.boolean().optional()}).strict().parse(input);storage(await db().from('planner_review_triggers').upsert({username,...(settings.taskUpdates===undefined?{}:{task_updates:settings.taskUpdates}),...(settings.gmail===undefined?{}:{gmail:settings.gmail}),updated_at:new Date().toISOString()},{onConflict:'username'}))}
+ const row=storage(await db().from('planner_review_triggers').select('task_updates,gmail,sequence,dispatched_sequence,ready_at,last_job_id').eq('username',username).maybeSingle())
+ const gmail=storage(await db().from('planner_gmail_cursors').select('account_id,history_id,next_check_at,error,updated_at').eq('username',username))
+ return {taskUpdates:row?.task_updates===true,gmail:row?.gmail===true,pending:!!row&&row.sequence>row.dispatched_sequence,readyAt:row?.ready_at||null,lastJobId:row?.last_job_id||null,gmailMode:'history-api',checkIntervalSeconds:60,mailboxes:gmail}
+}
+export async function runReviewTriggerTick(username?:string){
+ const mail=await (await import('./gmail-listener.js')).checkEnabledGmail(username)
+ const dispatched=storage(await db().rpc('planner_dispatch_review_events',username?{p_username:username}:{}))
+ return {mail,dispatched}
+}
+export async function handleReviewTriggers(request:Request,username:string){if(!['GET','POST'].includes(request.method))throw new ApiError(405,'Use GET or POST.');return json(await reviewTriggerSettings(username,request.method==='POST'?await body(request):undefined))}

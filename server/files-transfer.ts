@@ -1,3 +1,4 @@
+import {taskListReviewSource} from './review-triggers.js'
 import {z} from 'zod'
 import {createHash} from 'node:crypto'
 import {filesWorkspaceLimit,validateFilesState,type PlannerTextFile,type FilesState} from '../src/lib/files.js'
@@ -42,13 +43,13 @@ export function singleFilePatch(patch:import('../src/lib/filesTransfer.js').File
  if(patch.removeIds?.length||patch.upserts?.folders?.length||patch.upserts?.documents?.length||patch.upserts?.files?.length!==1)return null
  return state.files.find(file=>file.id===patch.upserts!.files![0].id)||null
 }
-export async function commitFileItem(username:string,revision:number,file:PlannerTextFile){
- const {data,error}=await db().rpc('planner_save_file_item',{p_username:username,p_revision:revision,p_item:file})
+export async function commitFileItem(username:string,revision:number,file:PlannerTextFile,reviewSource?:'task'|'work'|null){
+ const {data,error}=await db().rpc(reviewSource?'planner_save_user_file_item':'planner_save_file_item',{p_username:username,p_revision:revision,p_item:file,...(reviewSource?{p_review_source:reviewSource}:{})})
  if(error){console.error('File item commit failed',{code:error.code});throw new ApiError(error.code==='P0001'?409:503,error.code==='P0001'?'Files changed. Read the latest revision before saving.':'Could not save this file. Read it back before retrying.')}
  return data as {revision:number}
 }
 // Content-only edits need the old note and its manifest, not every note body.
-export async function commitExistingNotePatch(username:string,patch:import('../src/lib/filesTransfer.js').FilesPatch){
+export async function commitExistingNotePatch(username:string,patch:import('../src/lib/filesTransfer.js').FilesPatch,userInitiated=false){
  if(patch.removeIds?.length||patch.upserts?.folders?.length||patch.upserts?.documents?.length||patch.upserts?.files?.length!==1||!Number.isSafeInteger(patch.revision))return null
  const file=patch.upserts.files[0] as PlannerTextFile
  if(!file||typeof file.id!=='string')return null
@@ -64,7 +65,7 @@ export async function commitExistingNotePatch(username:string,patch:import('../s
  if(manifest.items.some(item=>!Number.isSafeInteger(item.bytes)||(item.bytes??-1)<0))return null
  const upperBytes=manifest.items.reduce((sum,item)=>sum+item.bytes!,0)-entry.bytes!+Buffer.byteLength(JSON.stringify(file))+manifest.items.length*4+10000
  if(upperBytes>filesWorkspaceLimit(username))return null // Full validation near the quota boundary.
- return commitFileItem(username,patch.revision!,file)
+ return commitFileItem(username,patch.revision!,file,userInitiated?taskListReviewSource(old.item as PlannerTextFile,file):null)
 }
 
 export function workspaceDelta(previous:FilesState,next:FilesState):import('../src/lib/filesTransfer.js').FilesPatch{
@@ -76,8 +77,8 @@ export function workspaceDelta(previous:FilesState,next:FilesState):import('../s
  }
  return {upserts,removeIds:[...previous.folders,...previous.files,...(previous.documents||[])].filter(item=>!keep.has(item.id)).map(item=>item.id)}
 }
-export async function commitWorkspaceDelta(username:string,revision:number,patch:import('../src/lib/filesTransfer.js').FilesPatch,bin:{add?:unknown;remove?:string[];restore?:boolean}={}){
- const {data,error}=await db().rpc('planner_workspace_delta_commit',{p_username:username,p_revision:revision,p_upserts:patch.upserts||{},p_remove_ids:patch.removeIds||[],p_bin_add:bin.add??null,p_bin_remove:bin.remove||[],p_restore:bin.restore!==false})
+export async function commitWorkspaceDelta(username:string,revision:number,patch:import('../src/lib/filesTransfer.js').FilesPatch,bin:{add?:unknown;remove?:string[];restore?:boolean;reviewEvents?:{source:string;noteId:string}[]}={}){
+ const {data,error}=await db().rpc(bin.reviewEvents?.length?'planner_workspace_user_delta_commit':'planner_workspace_delta_commit',{p_username:username,p_revision:revision,p_upserts:patch.upserts||{},p_remove_ids:patch.removeIds||[],p_bin_add:bin.add??null,p_bin_remove:bin.remove||[],p_restore:bin.restore!==false,...(bin.reviewEvents?.length?{p_review_events:bin.reviewEvents}:{})})
  if(error){console.error('Workspace delta commit failed',{code:error.code});throw new ApiError(error.code==='P0001'?409:503,error.code==='P0001'?'Files or Bin changed. Read the latest revision before retrying.':'Could not commit this workspace change. Read current state before retrying.')}
  return data as {revision:number;binId?:string|null}
 }

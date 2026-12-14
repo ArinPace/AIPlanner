@@ -1,3 +1,4 @@
+import {taskListReviewSource,workspaceReviewEvents} from './review-triggers.js'
 import {ApiError} from './api-error.js'
 export {ApiError} from './api-error.js'
 import {validateCalendarEdits} from '../src/lib/calendarEditRules.js'
@@ -84,7 +85,7 @@ async function filesFor(username: string): Promise<FilesState> {
 async function setFiles(username: string, next: FilesState, previous: FilesState): Promise<FilesState> {
   validateFilesState(next,filesWorkspaceLimit(username))
   const { revision: _revision, storageLimitBytes:_quota, ...state } = next
-  const rows = [await commitWorkspaceDelta(username,previous.revision!,workspaceDelta(previous,state))]
+  const rows = [await commitWorkspaceDelta(username,previous.revision!,workspaceDelta(previous,state),{reviewEvents:workspaceReviewEvents(previous,next)})]
   if (!rows.length) throw new ApiError(409, 'Files changed in another tab. Reload to see the latest version before saving again.')
   return { ...state, revision: rows[0].revision, storageLimitBytes:filesWorkspaceLimit(username) }
 }
@@ -107,6 +108,7 @@ export async function handleCloudRequest(request: Request): Promise<Response> {
   const path = url.searchParams.get('route') ? `/api/${url.searchParams.get('route')}` : url.pathname.replace(/\/$/, '')
   const method = request.method
   try {
+    if(path==='/api/agent/review-triggers/tick'){const triggers=await import('./review-triggers.js');triggers.authorizeReviewTick(request);return json(await triggers.runReviewTriggerTick())}
     if(path.startsWith('/api/whoop/'))return await (await import('./whoop-api.js')).handleWhoopPublic(request,path)
     if(path.startsWith('/api/auth/') || (path==='/api/agent/oauth/callback/google' && url.searchParams.get('state')?.startsWith('login_'))){
       const response=await (await import('./account-auth.js')).handleAccountAuth(request,path)
@@ -151,6 +153,8 @@ export async function handleCloudRequest(request: Request): Promise<Response> {
     }
     const username = await sessionUser(request)
     if (!username) throw new ApiError(401, 'Please sign in.')
+    if(path==='/api/agent/review-triggers/check'&&method==='POST')return json(await (await import('./review-triggers.js')).runReviewTriggerTick(username))
+    if(path==='/api/agent/review-triggers')return await (await import('./review-triggers.js')).handleReviewTriggers(request,username)
     if (path === '/api/widget/feedback' || path === '/api/widget/snapshot') return await (await import('./widget-background.js')).handleWidgetBackground(request,path,username)
     if(path==='/api/agent/subject-rollover'&&['GET','POST'].includes(method)){const handler=await import('./subject-rollover.js');return json(method==='GET'?await handler.readSubjectRollover(username):await handler.scheduleSubjectRollover(username,await body(request)))}
     if(path==='/api/agent/notifications')return await (await import('./notification-inbox.js')).notificationInbox(request,username)
@@ -168,7 +172,7 @@ export async function handleCloudRequest(request: Request): Promise<Response> {
     if(path==='/api/subscription-chat')return await (await import('./subscription-chat.js')).handleSubscriptionChat(request,username)
     if(path==='/api/sources/status'&&method==='GET')return json(await (await import('./source-health.js')).sourceHealthStatus(username))
     if(path==='/api/notifications'&&['GET','PUT'].includes(method)){const {taskNotificationSettings}=await import('./task-notifications.js');return json(await taskNotificationSettings(username,method==='PUT'?await body(request):undefined))}
-    if(path==='/api/calendar/checklist-done'&&method==='POST')return json(await (await import('./event-checklist.js')).completeEventChecklist(username,await body(request)))
+    if(path==='/api/calendar/checklist-done'&&method==='POST')return json(await (await import('./event-checklist.js')).completeEventChecklist(username,await body(request),undefined,true))
     if (path === '/api/planning') return await handlePlanning(request,username)
     if(path==='/api/agent/instructions'){
       if(method==='GET')return json(await readAgentInstructions(username))
@@ -238,7 +242,7 @@ export async function handleCloudRequest(request: Request): Promise<Response> {
     }
     if (path === '/api/files' && (method === 'PUT'||method === 'PATCH')) {
       const payload = await body(request)
-      const noteSaved=method==='PATCH'?await commitExistingNotePatch(username,payload as FilesPatch):null
+      const noteSaved=method==='PATCH'?await commitExistingNotePatch(username,payload as FilesPatch,true):null
       if(noteSaved){
         let planningSyncError:string|undefined,completion:Awaited<ReturnType<typeof import('./planning.js').syncTodoCompletion>>
         try{if(payload.syncChecks===true)completion=await (await import('./planning.js')).syncTodoCompletion(username)}catch{planningSyncError='Checkbox saved; linked calendar updates could not finish.'}
@@ -257,7 +261,7 @@ export async function handleCloudRequest(request: Request): Promise<Response> {
       }
       await (await import('./subscription-files.js')).assertRelayFileReferences(username,(input.documents??[]).filter(item=>item.kind==='attachment'))
       const file=method==='PATCH'?singleFilePatch(payload as FilesPatch,input as FilesState):null
-      const saved = await preserveRemovedFiles(username,input,previous) || (file?await commitFileItem(username,previous.revision!,file):await setFiles(username, input, previous))
+      const saved = await preserveRemovedFiles(username,input,previous) || (file?await commitFileItem(username,previous.revision!,file,taskListReviewSource(previous.files.find(old=>old.id===file.id),file)):await setFiles(username, input, previous))
       await cleanupUploads(username)
       let planningSyncError:string|undefined,completion:Awaited<ReturnType<typeof import('./planning.js').syncTodoCompletion>>
       try{if(payload.syncChecks===true)completion=await (await import('./planning.js')).syncTodoCompletion(username)}catch{planningSyncError='Checkbox saved; linked calendar updates could not finish.'}

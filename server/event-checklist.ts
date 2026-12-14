@@ -91,12 +91,12 @@ async function context(username:string){
  return {calendar:row.calendar,planning:{rawState:row.planning.state,profile:{...structuredClone(DEFAULT_PLANNING),...row.planning.state},revision:Number(row.planning.revision)},filesRevision:row.filesRevision,notes:row.notes}
 }
 
-async function commit(username:string,c:Awaited<ReturnType<typeof context>>,calendar:StoredState,notes:PlannerTextFile[],syncTasks=false,reopenTaskIds:string[]=[]){
+async function commit(username:string,c:Awaited<ReturnType<typeof context>>,calendar:StoredState,notes:PlannerTextFile[],syncTasks=false,reopenTaskIds:string[]=[],userInitiated=false){
  const files={folders:[],files:c.notes.map(n=>notes.find(v=>v.id===n.id)||n)}
  const profile=structuredClone(c.planning.profile),stored=structuredClone(c.planning.rawState)
  if(syncTasks){const done=completedTodoTasks(files,profile.tasks),before=completedTodoTasks({folders:[],files:c.notes},profile.tasks);for(const task of profile.tasks){if(done.has(task.id))task.status='done';else if(reopenTaskIds.includes(task.id)||before.has(task.id))task.status='todo'}}
  if(syncTasks&&JSON.stringify(profile.tasks)!==JSON.stringify(c.planning.profile.tasks))stored.tasks=profile.tasks
- const {data,error}=await db().rpc('planner_commit_event_checks',{p_username:username,p_calendar_revision:c.calendar.revision,p_files_revision:c.filesRevision,p_planning_revision:c.planning.revision,p_calendar:calendar,p_notes:notes,p_planning:stored})
+ const {data,error}=await db().rpc(userInitiated&&notes.length?'planner_commit_user_event_checks':'planner_commit_event_checks',{p_username:username,p_calendar_revision:c.calendar.revision,p_files_revision:c.filesRevision,p_planning_revision:c.planning.revision,p_calendar:calendar,p_notes:notes,p_planning:stored})
  if(error){console.error('Checklist transaction failed',{code:error.code});throw new ApiError(error.code==='P0001'?409:503,error.code==='P0001'?'Your calendar or checklist changed. Refresh and retry.':error.code==='57014'?'Saving this batch timed out. Read current state and retry with fewer event IDs.':'Could not save completion. Read current state before retrying.'+(error.code&&/^[A-Z0-9]{5,8}$/.test(error.code)?' ['+error.code+']':''))}
  return data as {calendarRevision:number;filesRevision:number}
 }
@@ -111,6 +111,7 @@ export async function completeEventChecklist(
  username: string,
  input: unknown,
  widget?: {feedbackId: string; expectedEnd: number},
+ userInitiated=false,
 ) {
  const args = doneArgs.parse(input)
  for (let attempt = 0; attempt < 4; attempt++) {
@@ -149,7 +150,7 @@ export async function completeEventChecklist(
   }
   if (!result.changed) return {saved: true, duplicate: true, revision: c.calendar.revision, progress: result.progress}
   try {
-   const saved = await commit(username, c, result.calendar, result.notes, true,args.checked===false?leaves.flatMap(leaf=>leaf.event.planning?.taskId?[leaf.event.planning.taskId]:[]):[])
+   const saved = await commit(username, c, result.calendar, result.notes, true,args.checked===false?leaves.flatMap(leaf=>leaf.event.planning?.taskId?[leaf.event.planning.taskId]:[]):[],userInitiated||!!widget)
    return {saved: true, revision: saved.calendarRevision, progress: result.progress, blocks: result.blocks}
   } catch (error) {
    if (!(error instanceof ApiError) || error.status !== 409 || attempt === 3) throw error

@@ -132,6 +132,7 @@ export async function handleVmWorker(request: Request, path: string) {
     if (settings.schedule_enabled && settings.sources.includes('whoop')) {
       checked(await db().rpc('planner_queue_whoop_review',{p_username:host.username,p_host:host.id,p_message:whoopRetryMessage()}))
     }
+    checked(await db().rpc('planner_dispatch_review_events',{p_username:host.username}))
     const job = checked(await db().rpc('planner_vm_claim', { p_host: host.id }))
     if(job?.kind==='chat'&&job.chat_id){
       const context=await db().from('planner_vm_chats').select('title,tutor_subject_id').eq('username',host.username).eq('id',job.chat_id).maybeSingle()
