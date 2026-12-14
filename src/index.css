@@ -3679,3 +3679,8 @@ html:not([data-iphone-app=true]) .app-header .calendar-date-navigation .today-bt
 .week-event-card.is-list-slice { height:calc(24px * var(--week-density,1)); min-height:calc(24px * var(--week-density,1)); align-self:flex-start; padding-block:2px; gap:0; border-radius:5px; }
 .week-event-card.is-list-slice .week-card-title { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; -webkit-line-clamp:1; }
 .week-event-card.is-list-slice .week-card-meta { display:none; }
+
+/* Shrink the list wrapper too, so a slice cannot reserve a full event row. */
+.week-column-list-item:has(> .day-clock-card.is-list-slice) { height:calc(24px * var(--week-density,1)); min-height:0; flex:none; }
+
+.week-column-list-item.is-joined-slice { margin-bottom:-6px; }
