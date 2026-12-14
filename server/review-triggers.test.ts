@@ -20,3 +20,11 @@ test('review tick accepts only the scheduler secret or a fresh signed timestamp'
   assert.throws(()=>authorizeReviewTick(new Request('https://test',{headers:{'x-planner-timestamp':'0','x-planner-signature':signature}})),/Unauthorized/)
  }finally{if(previous===undefined)delete process.env.CRON_SECRET;else process.env.CRON_SECRET=previous}
 })
+
+test('unfinished new task rows do not use agent runs until Enter submits them',()=>{
+ const existing={type:'taskItem',attrs:{entryDraft:false},content:[{type:'paragraph',content:[{type:'text',text:'Task'}]}]}
+ const content='- [ ] Task\n- [ ] Still typing',draft={...note,content,richTextSource:content,richText:JSON.stringify({type:'doc',content:[{type:'taskList',content:[existing,{...existing,attrs:{entryDraft:true}}]}]})}
+ assert.equal(taskListReviewSource(note,draft),null)
+ const submitted={...draft,richText:draft.richText.replace('"entryDraft":true','"entryDraft":false')}
+ assert.equal(taskListReviewSource(draft,submitted),'task')
+})

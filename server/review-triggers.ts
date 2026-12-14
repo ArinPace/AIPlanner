@@ -1,13 +1,26 @@
+import {checklistItems} from '../src/lib/checklistItems.js'
 import {createHash,createHmac,timingSafeEqual} from 'node:crypto'
 import {z} from 'zod'
 import {ApiError,db,json,body} from './cloud.js'
 import {storage} from './mcp-auth.js'
 import type {FilesState,PlannerTextFile} from '../src/lib/files.js'
+function reviewableListContent(file:PlannerTextFile){
+ if(!file.richText||file.richTextSource!==file.content)return file.content.trim()
+ try{
+  const drafts:boolean[]=[]
+  const visit=(node:any,parentDraft=false)=>{const draft=parentDraft||node.attrs?.entryDraft===true;if(node.type==='taskItem')drafts.push(draft);for(const child of node.content||[])visit(child,draft)}
+  visit(JSON.parse(file.richText))
+  const rows=checklistItems(file.content)
+  if(drafts.length!==rows.length)return file.content.trim()
+  const omitted=new Set(rows.filter((_,index)=>drafts[index]).map(row=>row.line))
+  return file.content.split('\n').filter((_,index)=>!omitted.has(index)).join('\n').trim()
+ }catch{return file.content.trim()}
+}
 export function taskListReviewSource(before:PlannerTextFile|undefined,after:PlannerTextFile):'task'|'work'|null{
- if(before?.content===after.content)return null
- if(after.systemRole==='work'||after.name==='Work'&&after.folderId===null)return 'work'
- if(after.systemRole==='todo'||after.format==='note'&&/^to[ -]?do(?: list)?$/i.test(after.name.trim()))return 'task'
- return null
+ const source=after.systemRole==='work'||after.name==='Work'&&after.folderId===null?'work':after.systemRole==='todo'||after.format==='note'&&/^to[ -]?do(?: list)?$/i.test(after.name.trim())?'task':null
+ if(!source)return null
+ if((before?reviewableListContent(before):'')===reviewableListContent(after))return null
+ return source
 }
 export function workspaceReviewEvents(before:FilesState,after:FilesState){return after.files.flatMap(file=>{const source=taskListReviewSource(before.files.find(old=>old.id===file.id),file);return source?[{source,noteId:file.id}]:[]})}
 export function authorizeReviewTick(request:Request){

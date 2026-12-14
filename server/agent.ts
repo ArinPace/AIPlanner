@@ -58,29 +58,37 @@ const oauthConfig = (provider: string) => provider === 'google' ? {
 export const GOOGLE_CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar.readonly'
 export const GOOGLE_CALENDAR_WRITE_SCOPE = 'https://www.googleapis.com/auth/calendar.events'
 export const GOOGLE_MAIL_READ_SCOPE='https://www.googleapis.com/auth/gmail.readonly'
-export function startGoogleCalendar(username: string,mail=false,readOnly=false) { return oauthStart(username,'google',`openid email ${GOOGLE_CALENDAR_SCOPE}${readOnly?'':' '+GOOGLE_CALENDAR_WRITE_SCOPE}${mail?' '+GOOGLE_MAIL_READ_SCOPE:''}`) }
-async function oauthStart(username: string, provider: string, requestedScopes?: string) {
+export function startGoogleCalendar(username: string,mail=false,readOnly=false,origin?:string) { return oauthStart(username,'google',`openid email ${GOOGLE_CALENDAR_SCOPE}${readOnly?'':' '+GOOGLE_CALENDAR_WRITE_SCOPE}${mail?' '+GOOGLE_MAIL_READ_SCOPE:''}`,origin) }
+function connectionOrigin(origin?:string){
+ const value=origin||ORIGIN
+ if(![ORIGIN,'https://flowgetapp.vercel.app'].includes(value))throw new ApiError(400,'Start the connection from the Planner website.')
+ return value
+}
+async function oauthStart(username: string, provider: string, requestedScopes?: string, origin?:string) {
+  const redirectOrigin=connectionOrigin(origin)
   const config = oauthConfig(provider)
   if (!config.clientId || (provider === 'google' && !config.secret)) throw new ApiError(503, provider === 'google' ? 'Google OAuth needs a registered Google Cloud client. Your Google connections in this chat do not authorize the hosted planner.' : 'Hosted Continue with ChatGPT requires an approved OpenAI client ID. Chat remains available through the planner’s AI connection.')
   const state = randomBytes(32).toString('hex'), verifier = randomBytes(32).toString('base64url'), nonce = randomBytes(24).toString('hex'), browserToken = randomBytes(32).toString('hex')
   const scopes = requestedScopes || config.scopes
   check(await db().from('planner_oauth_attempts').insert({ username, provider, requested_scopes:scopes, state_hash: sha(state), verifier, nonce, browser_hash: sha(browserToken), expires_at: new Date(Date.now() + 600000).toISOString() }))
   const url = new URL(config.authorize)
-  url.search = new URLSearchParams({ client_id: config.clientId, redirect_uri: `${ORIGIN}/api/agent/oauth/callback/${provider}`, response_type: 'code', scope: scopes, state, nonce, code_challenge: createHash('sha256').update(verifier).digest('base64url'), code_challenge_method: 'S256', ...(provider === 'google' ? { access_type: 'offline', prompt: 'select_account consent', include_granted_scopes:'true' } : {}) }).toString()
+  url.search = new URLSearchParams({ client_id: config.clientId, redirect_uri: `${redirectOrigin}/api/agent/oauth/callback/${provider}`, response_type: 'code', scope: scopes, state, nonce, code_challenge: createHash('sha256').update(verifier).digest('base64url'), code_challenge_method: 'S256', ...(provider === 'google' ? { access_type: 'offline', prompt: 'select_account consent', include_granted_scopes:'true' } : {}) }).toString()
   const response = json({ url: url.toString() })
   response.headers.set('Set-Cookie', `planner-oauth=${browserToken}; HttpOnly; Secure; SameSite=Lax; Path=/api/agent/oauth; Max-Age=600`)
   return response
 }
 async function oauthCallback(request: Request, provider: string) {
-  const url = new URL(request.url), state = url.searchParams.get('state') || ''
+  const url = new URL(request.url), redirectOrigin=connectionOrigin(url.origin),state = url.searchParams.get('state') || ''
   const cookie = request.headers.get('cookie')?.split(';').map(x=>x.trim()).find(x=>x.startsWith('planner-oauth='))?.slice(14) || ''
-  const attempt = check(await db().from('planner_oauth_attempts').delete().eq('state_hash', sha(state)).eq('provider', provider).gt('expires_at', new Date().toISOString()).select('*').maybeSingle())
+  const attempt = check(await db().from('planner_oauth_attempts').select('*').eq('state_hash', sha(state)).eq('provider', provider).gt('expires_at', new Date().toISOString()).maybeSingle())
   if (!attempt || !cookie || sha(cookie) !== attempt.browser_hash) throw new ApiError(400, 'This connection attempt expired or belongs to a different browser. Start again from the planner.')
-  if (url.searchParams.has('error')) return nativeConnectionReturn(request,'cancelled')||Response.redirect(`${ORIGIN}/?connection=cancelled`, 303)
+  const consumed=check(await db().from('planner_oauth_attempts').delete().eq('state_hash',sha(state)).eq('provider',provider).eq('browser_hash',sha(cookie)).gt('expires_at',new Date().toISOString()).select('state_hash').maybeSingle())
+  if(!consumed)throw new ApiError(400,'This connection attempt was already completed or expired. Start again from the planner.')
+  if (url.searchParams.has('error')) return nativeConnectionReturn(request,'cancelled')||Response.redirect(`${redirectOrigin}/?connection=cancelled`, 303)
   const code = url.searchParams.get('code'); if (!code) throw new ApiError(400, 'The provider did not return an authorization code.')
   const config = oauthConfig(provider)
   const headers: Record<string, string> = { 'Content-Type': 'application/x-www-form-urlencoded' }
-  const form = new URLSearchParams({ grant_type: 'authorization_code', code, client_id: config.clientId!, code_verifier: attempt.verifier, redirect_uri: `${ORIGIN}/api/agent/oauth/callback/${provider}` })
+  const form = new URLSearchParams({ grant_type: 'authorization_code', code, client_id: config.clientId!, code_verifier: attempt.verifier, redirect_uri: `${redirectOrigin}/api/agent/oauth/callback/${provider}` })
   if (config.secret) {
     if (provider === 'google') form.set('client_secret', config.secret)
     else headers.Authorization = `Basic ${Buffer.from(`${encodeURIComponent(config.clientId!)}:${encodeURIComponent(config.secret)}`).toString('base64')}`
@@ -104,8 +112,9 @@ async function oauthCallback(request: Request, provider: string) {
     const existing=check(await db().from('planner_vm_settings').select('google_account_id').eq('username',attempt.username).maybeSingle())
     if(!existing?.google_account_id)check(await db().from('planner_vm_settings').upsert({username:attempt.username,google_account_id:account.id},{onConflict:'username'}))
     await (await import('./google-fixed-sync.js')).enqueueFixedSync(attempt.username)
+    if(String(tokens.scope||attempt.requested_scopes||'').split(' ').includes(GOOGLE_MAIL_READ_SCOPE))check(await db().from('planner_gmail_cursors').update({next_check_at:new Date().toISOString(),failures:0,error:null}).eq('username',attempt.username).eq('account_id',account.id))
   } else check(await db().from('planner_connections').upsert({ username: attempt.username, provider, identity, credentials, updated_at: new Date().toISOString() }))
-  return nativeConnectionReturn(request,'connected')||new Response(null, { status: 303, headers: { Location: `${ORIGIN}/?connection=connected`, 'Set-Cookie': 'planner-oauth=; HttpOnly; Secure; SameSite=Lax; Path=/api/agent/oauth; Max-Age=0', 'Cache-Control': 'no-store' } })
+  return nativeConnectionReturn(request,'connected')||new Response(null, { status: 303, headers: { Location: `${redirectOrigin}/?connection=connected`, 'Set-Cookie': 'planner-oauth=; HttpOnly; Secure; SameSite=Lax; Path=/api/agent/oauth; Max-Age=0', 'Cache-Control': 'no-store' } })
 }
 async function googleTokens(username: string) {
   const connection = check(await db().from('planner_connections').select('*').eq('username', username).eq('provider', 'google').maybeSingle())
@@ -436,7 +445,7 @@ export async function handleAgentRequest(request: Request,path: string,username:
   if (path==='/api/agent/chat') return chat(username,typeof input.content==='string' ? input.content : '')
   if (path==='/api/agent/oauth/start') {
     if (!['google','openai'].includes(String(input.provider))) throw new ApiError(400,'Unknown provider.')
-    return oauthStart(username,String(input.provider))
+    return oauthStart(username,String(input.provider),undefined,new URL(request.url).origin)
   }
   throw new ApiError(404,'Unknown agent action.')
 }

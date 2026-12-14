@@ -279,7 +279,7 @@ export async function handleVmRequest(request: Request, path: string, username: 
     if(!rows.length)throw new ApiError(409,'Settings changed. Refresh and try again.')
     return json({ok:true})
   }
-  if (path === '/api/agent/vm/google/connect') return startGoogleCalendar(username,input.mail===true,input.readOnly===true)
+  if (path === '/api/agent/vm/google/connect') return startGoogleCalendar(username,input.mail===true,input.readOnly===true,input.native===true?undefined:new URL(request.url).origin)
   if (path === '/api/agent/vm/browser/accounts') {
     if (!uuid(input.id)) throw new ApiError(400,'Choose an account.')
     await editBrowserAccount(username,input)

@@ -47,7 +47,7 @@ export async function checkGmailAccount(username:string,accountId:string){
   const result=await gmailChanges(session.tokens.access_token,claim)
   storage(await db().rpc('planner_finish_gmail_check',{p_username:username,p_account:accountId,p_lease:claim.lease,p_history_id:result.historyId,p_message_ids:result.messageIds,p_error:null}))
   return {accountId,newMessages:result.messageIds.length,baseline:result.baseline===true,resynced:result.resynced===true}
- }catch(error){const message=error instanceof Error?error.message:'Email listener failed.';storage(await db().rpc('planner_finish_gmail_check',{p_username:username,p_account:accountId,p_lease:claim.lease,p_history_id:claim.history_id,p_message_ids:[],p_error:message}));return {accountId,error:message}}
+ }catch(error){const message=error instanceof Error?error.message.replace('Reconnect this Google account to renew Calendar access.','Reconnect this Google account in Add sites > Connect email + calendar to renew email access.'):'Email listener failed.';storage(await db().rpc('planner_finish_gmail_check',{p_username:username,p_account:accountId,p_lease:claim.lease,p_history_id:claim.history_id,p_message_ids:[],p_error:message}));return {accountId,error:message}}
 }
 export async function checkEnabledGmail(username?:string){
  const query=db().from('planner_review_triggers').select('username').eq('gmail',true).limit(20)
