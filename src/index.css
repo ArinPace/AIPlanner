@@ -3657,3 +3657,25 @@ html:not([data-iphone-app=true]) .app-header .calendar-date-navigation .today-bt
 .assistant-site-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 .assistant-site-actions .assistant-site-check { display: grid; place-items: center; width: 32px; height: 32px; min-width: 32px; padding: 0; border-radius: 8px; }
 @media (max-width: 400px) { .assistant-site-actions { margin-left: 28px; } }
+
+/* Five-minute list activities use one title line; timelines retain their scale. */
+.week-column-list .day-clock-card.is-list-slice,
+.week-column-list-item > .day-clock-card.is-list-slice,
+.week-column-list-contents > div:has(> .day-clock-card.is-list-slice) {
+ height:calc(24px * var(--week-density,1)); min-height:calc(24px * var(--week-density,1));
+}
+.day-clock-card.is-list-slice { align-items:center; border-radius:5px; }
+.day-clock-card.is-list-slice > .day-clock-card-main { justify-content:center; gap:0; padding-block:0; }
+.day-clock-card.is-list-slice > .day-clock-card-main strong { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; line-height:1.2; }
+.day-clock-card.is-list-slice > .day-clock-card-main small { display:none; }
+.agenda-grid-row.is-list-slice { min-height:calc(24px * var(--visual-zoom,1)); }
+.mobile-week .agenda-grid-row.is-list-slice > .mobile-week-event { display:flex; align-items:center; min-height:0; padding-block:0; gap:4px; }
+.agenda-grid-row.is-list-slice .event-title { display:block; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; line-height:1.2; }
+.agenda-grid-row.is-list-slice .mobile-week-time,
+.agenda-grid-row.is-list-slice .folder-event-count { display:none; }
+.agenda-grid-row.is-list-slice .calendar-done-button,
+.agenda-grid-row.is-list-slice .folder-pencil,
+.agenda-grid-row.is-list-slice .agenda-disclosure { width:20px; height:20px; min-width:0; min-height:0; padding:1px; }
+.week-event-card.is-list-slice { height:calc(24px * var(--week-density,1)); min-height:calc(24px * var(--week-density,1)); align-self:flex-start; padding-block:2px; gap:0; border-radius:5px; }
+.week-event-card.is-list-slice .week-card-title { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; -webkit-line-clamp:1; }
+.week-event-card.is-list-slice .week-card-meta { display:none; }
