@@ -1,3 +1,4 @@
+import {mergeNote} from '../lib/mergeNote'
 import {FlowLoading} from './FlowLoading'
 import type {CalendarEvent} from '../types'
 import {FolderChevron} from './FolderChevron'
@@ -7,7 +8,7 @@ import {PdfPreview} from './PdfPreview'
 import {openPlannerLink} from '../lib/linkPreference'
 import { PlannerDate as Date } from '../lib/timezone.js'
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent, type DragEvent } from 'react'
-import { loadChecklistFiles, peekChecklistCache, loadOpenedFile, loadFiles, peekFilesCache, saveFiles, downloadPdf, uploadPdf, loadFileBin, fileBinAction, type FileBinEntry } from '../lib/api'
+import { loadChecklistFiles, peekChecklistCache, loadOpenedFile, loadFiles, peekFilesCache, saveFiles, saveNoteVersion, downloadPdf, uploadPdf, loadFileBin, fileBinAction, type FileBinEntry } from '../lib/api'
 import { TAG_COLORS } from '../lib/colors'
 import { descendantIds, folderPath, validateFilesState, isVisiblePlannerFile, isPermanentPlannerNote, type FilesState, type PlannerFolder, type PlannerTextFile, type PlannerDocument } from '../lib/files'
 import { CloseIcon, TrashIcon } from './Icons'
@@ -148,9 +149,11 @@ export function FilesView({ preloadChecklist=false,calendarEvents=[], workMode =
     if(window.innerWidth<=600)setSidebar(false)
   },[canonicalReady,active,preloadChecklist,state,todoRequest,busy,dirty,fileDraft,setSidebar,workMode])
 
+  const failedSave=useRef<string|null>(null)
+  const noteSignature=(note:PlannerTextFile)=>JSON.stringify([note.id,note.name,note.content,note.richText,note.folderId,note.pinned])
   const saveNoteRef=useRef(saveFile)
   useEffect(()=>{saveNoteRef.current=saveFile})
-  useEffect(()=>{if(!notesMode || !fileDraft?.name.trim() || !dirty || busy)return;const timer=window.setTimeout(()=>void saveNoteRef.current(),1200);return()=>window.clearTimeout(timer)},[notesMode,fileDraft,dirty,busy])
+  useEffect(()=>{if(!notesMode || !fileDraft?.name.trim() || !dirty || busy||failedSave.current===noteSignature(fileDraft))return;const timer=window.setTimeout(()=>void saveNoteRef.current(),1200);return()=>window.clearTimeout(timer)},[notesMode,fileDraft,dirty,busy])
 
   useEffect(() => { onUnsavedChange(unsaved) }, [unsaved, onUnsavedChange])
   useEffect(() => {
@@ -191,23 +194,24 @@ export function FilesView({ preloadChecklist=false,calendarEvents=[], workMode =
     return()=>{cancelled=true;window.clearInterval(timer);window.removeEventListener('focus',resume);document.removeEventListener('visibilitychange',resume);window.removeEventListener('planner-files-refresh',resume)}
   }, [active, unsaved,bin,standaloneTodo,preloadChecklist])
 
-  async function persist(next: FilesState): Promise<boolean> {
-    if (saving.current) return false
+  async function persist(next: FilesState,noteBase?:PlannerTextFile): Promise<FilesState|null> {
+    if (saving.current) return null
     setError('')
     setNotice('')
-    try { validateFilesState(next,next.storageLimitBytes) } catch (err) { setError(err instanceof Error ? err.message : 'Invalid files data.'); return false }
+    try { validateFilesState(next,next.storageLimitBytes) } catch (err) { setError(err instanceof Error ? err.message : 'Invalid files data.'); return null }
     saving.current = true
     setBusy(true)
     try {
       const checks=new Map(pendingChecks.current)
-      const saved = await saveFiles(next,{syncCheckIds:[...checks.keys()]})
+      const saved=noteBase?await saveNoteVersion(noteBase,next.files.find(file=>file.id===noteBase.id)!,{syncChecks:checks.has(noteBase.id)}):await saveFiles(next,{syncCheckIds:[...checks.keys()]})
       for(const [id,version] of checks)if(pendingChecks.current.get(id)===version)pendingChecks.current.delete(id)
-      setState(saved.completionChangedFiles?(peekFilesCache()??{...next,revision:saved.revision??next.revision}):{ ...next, revision: saved.revision ?? next.revision })
-      setNotice(saved.planningSyncError || 'All changes saved')
-      return true
+      const stored='state' in saved?saved.state:saved.completionChangedFiles?(peekFilesCache()??{...next,revision:saved.revision??next.revision}):{...next,revision:saved.revision??next.revision}
+      setState(stored)
+      setNotice(saved.planningSyncError||('conflicts' in saved&&saved.conflicts?'Saved your edit. The other version is preserved in Version History.':'All changes saved'))
+      return stored
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not save. Please try again.')
-      return false
+      return null
     } finally { saving.current = false; setBusy(false) }
   }
 
@@ -234,11 +238,12 @@ export function FilesView({ preloadChecklist=false,calendarEvents=[], workMode =
   async function saveFile(event?: FormEvent) {
     event?.preventDefault()
     if (!state || !fileDraft) return
-    let base=state
-    if(fileDraft.format==='note'){try{const latest=standaloneTodo?(peekChecklistCache()??await loadChecklistFiles()):await loadFiles({maxAge:5000});const before=state.files.find(f=>f.id===fileDraft.id);const opened=before?(standaloneTodo?{revision:latest.revision,item:latest.files.find(file=>file.id===fileDraft.id)}:await loadOpenedFile(fileDraft.id)):null,remote=opened?.item;if(opened&&opened.revision!==latest.revision)throw new Error('Files changed while loading. Please retry.');if(remote)latest.files=latest.files.map(file=>file.id===remote.id?remote:file);if(before && (!remote || remote.content!==before.content || remote.richText!==before.richText || remote.name!==before.name || remote.folderId!==before.folderId)){setError('This note changed elsewhere. Your local writing is preserved; copy it before reopening the latest version.');return}base=latest}catch(err){setError(err instanceof Error?err.message:'Could not load the latest notes.');return}}
+    const before=state.files.find(file=>file.id===fileDraft.id)
     const file = { ...fileDraft,...(fileDraft.format==='note'?{tags:[...new Set([...fileDraft.content.matchAll(/(?:^|\s)#([\p{L}\p{N}_-]{1,40})/gu)].map(m=>m[1]))].slice(0,20)}:{}), name: fileDraft.format==='note' ? fileDraft.name.trim() : fileDraft.name.trim().replace(/\.txt$/i, '') + '.txt', updatedAt: new Date().toISOString() }
     if (!fileDraft.name.trim() || file.name === '.txt') { setError('Enter a file name.'); return }
-    if (await persist({ ...base, files: [...base.files.filter((item) => item.id !== file.id), file] })) setFileDraft(current=>current?.id===file.id && current.content===file.content && current.name===fileDraft.name && current.richText===file.richText?{...current,name:file.name,updatedAt:file.updatedAt,tags:file.tags}:current)
+    const stored=await persist({...state,files:[...state.files.filter(item=>item.id!==file.id),file]},before)
+    failedSave.current=stored?null:noteSignature(fileDraft)
+    if(stored){const saved=stored.files.find(item=>item.id===file.id)!;setFileDraft(current=>current?.id!==file.id?current:current.content===fileDraft.content&&current.name===fileDraft.name&&current.richText===fileDraft.richText?saved:mergeNote(fileDraft,current,saved).item)}
   }
   async function deleteFile() {
     if (!fileDraft)return

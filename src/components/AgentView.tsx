@@ -1,3 +1,4 @@
+import {invalidateFilesCache} from '../lib/api'
 import {ChatFilePreview} from './ChatFilePreview'
 import {FolderChevron} from './FolderChevron'
 import {peekChatCache,readChatCache,writeChatCache} from '../lib/chatCache'
@@ -92,6 +93,7 @@ export function AgentView({ active, sidebar, setSidebar, username,initialChatId 
   const initialized=useRef(false)
   const metadata=useRef<{at:number;value:VmState}|null>(null)
   const lastPoll=useRef(0)
+  const seenJobStatus=useRef(new Map((cachedMain?.jobs||[]).map(job=>[job.id,job.status])))
   const activeRun=useRef(false)
   activeRun.current=jobs.some(job=>pending(job))
   const refresh = useCallback((background=false) => {
@@ -109,6 +111,9 @@ export function AgentView({ active, sidebar, setSidebar, username,initialChatId 
     if (id) {
       const result = await agentRequest<{ jobs: VmJob[];hasMore:boolean }>('vm/messages?chat=' + encodeURIComponent(id)+'&limit=8&compact=1')
       if (selectedChat.current === id) {
+        const completed=result.jobs.some(job=>['chat','sync'].includes(job.kind)&&job.status==='completed'&&seenJobStatus.current.has(job.id)&&seenJobStatus.current.get(job.id)!=='completed')
+        seenJobStatus.current=new Map(result.jobs.map(job=>[job.id,job.status]))
+        if(completed){invalidateFilesCache();window.dispatchEvent(new Event('planner-files-refresh'))}
         setJobs(previous=>{const latest=new Set(result.jobs.map(job=>job.id));return [...previous.filter(job=>!latest.has(job.id)&&job.created_at<(result.jobs[0]?.created_at||'')),...result.jobs]})
         setHasOlder(previous=>jobsLoadedOlder.current?previous:result.hasMore)
         const main=next.chats.find(c=>c.id===id&&c.is_main);if(main)writeChatCache(username,'agent-main',{chat:main,chats:next.chats,jobs:displayJobs(result.jobs),hasMore:result.hasMore})

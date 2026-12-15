@@ -12,6 +12,7 @@ try{
  await page.route('**/api/files**',async route=>{
   const req=route.request(),url=new URL(req.url());calls.push(req.method()+' '+url.pathname+url.search)
   if(url.pathname==='/api/files/metadata')return route.fulfill({json:{revision,folders:[],documents:[],files:notes.map(({content,richText,richTextSource,...n})=>n)}})
+  if(url.pathname==='/api/files/by-id'){const item=notes.find(n=>n.id===url.searchParams.get('id'));assert(item?.systemRole,'Only a checklist may be reread on save');return route.fulfill({json:{revision,item}})}
   if(url.pathname==='/api/files/system-note')return route.fulfill({json:{revision,folders:[],documents:[],files:notes.filter(n=>n.systemRole===url.searchParams.get('role'))}})
   if(url.pathname==='/api/files'&&req.method()==='PATCH'){
    const patch=req.postDataJSON();patches.push(patch);assert(!patch.removeIds?.length,'A partial checklist save must never remove other files')
@@ -37,15 +38,15 @@ try{
  await page.getByRole('checkbox',{name:/Complete Task from Tasks/}).check()
  await page.waitForFunction(()=>window.api.peekChecklistCache().revision===8)
  assert.equal(patches.length,1);assert.equal(patches[0].syncChecks,true)
- assert.equal(calls.length,4,'Completion adds one write and no full-workspace download')
+ assert.equal(calls.length,5,'Completion reads only its current note, then writes it')
  assert(notes.find(n=>n.id==='todo').content.includes('[x]'))
  assert.equal(notes.find(n=>n.id==='private').content,'MUST NOT DOWNLOAD')
  completionChangedFiles=true
  await page.getByRole('checkbox',{name:/Complete Assignment from Work/}).check()
  await page.waitForFunction(()=>window.api.peekChecklistCache()?.revision===9)
- assert.equal(calls.filter(c=>c.startsWith('GET ')).length,6,'Completion reconciliation reloads only metadata and the two canonical notes once')
+ assert.equal(calls.filter(c=>c.startsWith('GET ')).length,8,'Completion reconciliation reloads only metadata and the two canonical notes once')
  assert.equal(patches.at(-1).syncChecks,true)
- assert(!calls.some(c=>c.includes('/batch')||c.includes('/by-id')||c.includes('manifest=1')))
+ assert(!calls.some(c=>c.includes('/batch')||c.includes('manifest=1')))
  await page.evaluate(()=>window.api.setToken('different-account'))
  assert.equal(await page.evaluate(()=>window.api.peekChecklistCache()),null,'Account changes clear the checklist cache')
  console.log('PASS: one startup load for Tasks/Work, cached Combined, no other note bodies, no tab/focus/timer reloads, isolated checkbox save, account isolation')

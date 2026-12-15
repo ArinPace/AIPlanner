@@ -1,3 +1,4 @@
+import {mergeNote} from './mergeNote'
 import {clearChatCache} from './chatCache'
 import type {SourceAlert} from './sourceAlerts'
 import type {TaskNotificationSettings} from './taskNotifications'
@@ -220,6 +221,25 @@ export async function saveFiles(state:FilesState,options:{syncCheckIds?:string[]
  if(hadChecklist){checklistCache={token,state:current};window.dispatchEvent(new Event('planner-checklists-changed'))}
  window.dispatchEvent(new Event('planner-calendar-refresh'))
  return {...saved,completionChangedFiles}
+}
+export async function saveNoteVersion(base:PlannerTextFile,local:PlannerTextFile,{syncChecks=false}:{syncChecks?:boolean}={}){
+ const token=getToken(),context=replicaContext(),hadChecklist=!!peekChecklistCache()
+ for(let attempt=0;attempt<3;attempt++){
+  const remote=await loadOpenedFile(local.id)
+  const {item,conflicts}=mergeNote(base,local,remote.item)
+  try{
+   const saved=await request<{ok:boolean;revision:number;planningSyncError?:string;completionChangedFiles?:boolean}>('/api/files',{method:'PATCH',body:JSON.stringify({revision:remote.revision,upserts:{files:[item]},...(syncChecks?{syncChecks:true}:{})})})
+   if(token!==getToken())throw Error('Your account changed. Reload your current files.')
+   const current=filesBase??await loadFiles()
+   filesBase={...current,revision:saved.revision,files:current.files.some(file=>file.id===item.id)?current.files.map(file=>file.id===item.id?item:file):[...current.files,item]}
+   if(saved.completionChangedFiles){clearFilesCache();filesBase=hadChecklist?await loadChecklistFiles({refresh:true}):await loadFiles()}
+   if(hadChecklist){checklistCache={token,state:filesBase};window.dispatchEvent(new Event('planner-checklists-changed'))}
+   void saveReplica('files',filesBase as unknown as Record<string,unknown>,context)
+   window.dispatchEvent(new Event('planner-calendar-refresh'))
+   return {...saved,state:filesBase,conflicts}
+  }catch(error){if(!(error instanceof Error)||!('status' in error)||error.status!==409||attempt===2)throw error}
+ }
+ throw Error('The note is still changing. Your edit is kept here; try saving again.')
 }
 export interface FileBinEntry {id:string;names:string[];item_count:number;deleted_at:string;expires_at:string}
 export function loadFileBin(){return request<{items:FileBinEntry[]}>('/api/files/bin')}

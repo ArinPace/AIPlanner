@@ -1,3 +1,4 @@
+import {saveAgentNote} from './note-reconcile.js'
 import {gmailAccountSchema,readGmailAccounts,reportGmailAccount} from './chat-app-accounts.js'
 import {readPlanning} from './planning.js'
 import {calendarIntensity} from '../src/lib/dayIntensity.js'
@@ -131,7 +132,6 @@ export function createPlannerMcp(username: string, scopes: string[],vmLocalDraft
   })
   add('planner_update_item','Partially edit an internal Planner item: rename/move any item; folder labels/color; Markdown note content, pin and tags; link URL. format note converts a text file to a real Note in place; format text converts back. Optional richText is a complete Tiptap JSON document. Omitted fields and PDF bytes remain unchanged. Read current Files revision first.',{id,revision:z.number().int().nonnegative(),name:title.optional(),folderId:id.nullable().optional(),parentId:id.nullable().optional(),color:color.optional(),labels:labels.optional(),content:z.string().max(1000000).optional(),format:z.enum(['note','text']).optional(),pinned:z.boolean().optional(),tags:z.array(z.string().min(1).max(40)).max(20).optional(),richText:z.string().max(1000000).optional(),url:z.string().url().max(4000).optional()},'planner:write',false,async args=>{
     const row=await filesRow(username)
-    if(row.revision!==args.revision)throw new ApiError(409,'Read the latest Files revision before saving.')
     const folder=row.state.folders.find((f:any)=>f.id===args.id),note=row.state.files.find((f:any)=>f.id===args.id),document=(row.state.documents || []).find((f:any)=>f.id===args.id)
     const item=folder || note || document
     if(!item)throw new ApiError(404,'Item not found.')
@@ -140,7 +140,8 @@ export function createPlannerMcp(username: string, scopes: string[],vmLocalDraft
       if(!allowed.includes(key))throw new ApiError(400,'That field does not apply to this item type.')
       if(!note)item[key]=value
     }
-    if(note){const {id:_id,revision:_revision,...patch}=args;const next=patchPlannerNote(note,patch);for(const key of Object.keys(note))delete note[key];Object.assign(note,next)}
+    if(note){const {id:_id,revision:_revision,...patch}=args;return saveAgentNote(username,note.id,args.revision,patch,row)}
+    if(row.revision!==args.revision)throw new ApiError(409,'Read the latest Files revision before saving.')
     item.updatedAt=new Date().toISOString()
     return {...await saveFiles(username,row.state,row.revision,note||undefined,note?undefined:{upserts:{[folder?'folders':'documents']:[item]}}),item}
   })
@@ -173,6 +174,7 @@ export function createPlannerMcp(username: string, scopes: string[],vmLocalDraft
   })
   const textSchema={id:id.optional(),folderId:id.nullable(),name:title,content:z.string().max(1000000),revision:z.number().int().nonnegative()}
   async function saveText(args:any,format:'note'|'text'){
+    if(args.id){const {id:_id,revision:_revision,...patch}=args;const saved=await saveAgentNote(username,args.id,args.revision,{...patch,format});return {...saved,format:saved.file.format||'text'}}
     const row=await filesRow(username)
     if(row.revision!==args.revision)throw new ApiError(409,'Read the latest Files revision before saving.')
     const old=args.id?row.state.files.find((file:any)=>file.id===args.id):null
@@ -183,7 +185,7 @@ export function createPlannerMcp(username: string, scopes: string[],vmLocalDraft
     row.state.files=row.state.files.filter((item:any)=>item.id!==fileId).concat(file)
     return {...await saveFiles(username,row.state,row.revision,file),fileId,format:file.format||'text',file}
   }
-  add('planner_save_note','Create/update a real rich Note that opens in the Notes editor. This defaults to Note format, not a plain text file. Content is Markdown: headings, bullets, numbered lists, - [ ] checklists, links and tables. Reuse an existing ID to convert a text file in place. Existing pin/tags/rich formatting are preserved unless changed. New agent-created notes belong inside Agent; preserve the location of an existing user note. Read latest Files revision first.',{...textSchema,format:z.literal('note').optional(),pinned:z.boolean().optional(),tags:z.array(z.string().min(1).max(40)).max(20).optional(),richText:z.string().max(1000000).optional()},'planner:write',false,args=>saveText(args,'note'))
+  add('planner_save_note','Create/update a real rich Note that opens in the Notes editor. This defaults to Note format, not a plain text file. Content is Markdown: headings, bullets, numbered lists, - [ ] checklists, links and tables. Reuse an existing ID to convert a text file in place. Existing pin/tags/rich formatting are preserved unless changed. New agent-created notes belong inside Agent; preserve the location of an existing user note. Writes commit immediately and preserve note Version History. Complete and save each edited note before continuing other work. Concurrent edits reconcile against its prior version; current user changes win same-field collisions. Read back the returned saved file.',{...textSchema,format:z.literal('note').optional(),pinned:z.boolean().optional(),tags:z.array(z.string().min(1).max(40)).max(20).optional(),richText:z.string().max(1000000).optional()},'planner:write',false,args=>saveText(args,'note'))
   add('planner_save_text_file','Create/update an explicitly requested plain text file. For notes, checklists or formatted documents use planner_save_note instead. Updating an existing Note through this tool converts it to plain text and removes its rich formatting. Read latest Files revision first.',textSchema,'planner:write',false,args=>saveText(args,'text'))
   add('planner_pdf_upload_start','Create an owner-scoped signed upload ticket for real PDF bytes (maximum 50 MB). Supply actual byte size, a .pdf name and destination folderId. Upload bytes with PUT to the returned uploadUrl, then call planner_pdf_upload_finish with the ticket id. For authenticated website downloads use the private browser_import_pdf tool, which performs this flow without exposing cookies. A saved link is not an uploaded PDF.',{folderId:id.nullable(),name:title.regex(/\.pdf$/i),size:z.number().int().min(1).max(PDF_MAX_BYTES)},'planner:write',false,async args=>(await handlePdfUpload(new Request(MCP_ORIGIN+'/api/files/upload/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(args)}),'/api/files/upload/start',username)).json())
   add('planner_pdf_upload_finish','Verify uploaded PDF bytes and register the file in Files; rejects expired, invalid, missing or size-mismatched uploads. Call only after the signed PUT succeeds. Returns the saved document and Files revision; read it via planner_read_file page pagination.',{id},'planner:write',false,async args=>{const result:any=await (await handlePdfUpload(new Request(MCP_ORIGIN+'/api/files/upload/finish',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(args)}),'/api/files/upload/finish',username)).json();return {document:result.documents?.find((item:any)=>item.id===args.id),revision:result.revision}})
