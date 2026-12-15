@@ -32,7 +32,7 @@ import { MonthView } from './components/MonthView'
 import { Sidebar } from './components/Sidebar'
 import { TimeGridView } from './components/TimeGridView'
 import { YearView } from './components/YearView'
-import { adoptCalendarRevision, emptyCalendar, getSession, getToken, loadCalendar, logout, saveCalendar, setToken } from './lib/api'
+import { adoptCalendarRevision, emptyCalendar, getSession, getToken, loadCalendar, loadCalendarUpdate, logout, saveCalendar, setToken } from './lib/api'
 import { isEventVisible } from './lib/colors'
 import {eventType,type ScheduleType} from './lib/eventType'
 import {saveEventGroup,removeEventSeries,removeTaggedEvents,detachEventOccurrence} from './lib/eventFolders'
@@ -309,8 +309,8 @@ function CalendarApp({ username, onLogout }: { username: string; onLogout: () =>
       try {
         await saveQueue.current
         if (cancelled || persistedCalendar.current !== fingerprint) return
-        const remote = await loadCalendar({ adopt: false })
-        if (cancelled) return
+        const remote = await loadCalendarUpdate()
+        if (cancelled || !remote) return
         // Never advance the write revision for a discarded refresh. A local
         // edit cancels this effect and keeps optimistic concurrency intact.
         adoptCalendarRevision(remote.revision)

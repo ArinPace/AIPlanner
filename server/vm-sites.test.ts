@@ -23,6 +23,7 @@ test('observed connections merge atomically instead of overwriting a stale sites
    return Response.json(null)
   }
   if(url.pathname==='/rest/v1/rpc/planner_queue_subject_rollover')return Response.json(null)
+  if(url.pathname==='/rest/v1/rpc/planner_dispatch_review_events')return Response.json(0)
   if(url.pathname==='/rest/v1/rpc/planner_vm_claim')return Response.json(null)
   throw Error('Unexpected connection test route: '+url.pathname)
  }

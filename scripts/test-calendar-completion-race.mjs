@@ -13,10 +13,10 @@ try{
  await page.locator('[aria-label="Mark done: Race block 0"]:visible').waitFor({timeout:8000}).catch(async e=>{console.log((await page.locator('body').innerText()).slice(0,2500));throw e})
  // Change zoom then tap during the 250 ms persistence debounce.
  await page.keyboard.press('Control+=')
- for(let i=0;i<3;i++){await page.locator('[aria-label="Mark done: Race block '+i+'"]:visible').click();assert.equal(await page.locator('[aria-label="Undo completion: Race block '+i+'"]:visible').count(),1,'UI updates immediately while the write is pending')}
+ for(let i=0;i<3;i++){await page.locator('[aria-label="Mark done: Race block '+i+'"]:visible').click();await page.locator('[aria-label="Mark done: Race block '+i+'"]:visible').waitFor({state:'hidden',timeout:250})}
  await page.waitForFunction(()=>window.completionCalls===3)
  await page.waitForTimeout(900)
- assert.equal(await page.locator('[aria-label^="Undo completion: Race block"]:visible').count(),3)
+ assert.equal(await page.locator('[aria-label^="Mark done: Race block"]:visible').count(),0,'Completed blocks stay released as free time')
  const saved=await page.evaluate(async()=>await (await fetch('/api/calendar')).json());assert.equal(saved.events.filter(e=>e.completedStarts?.length).length,3,'All completions persisted through queued writes')
  assert.equal(await page.locator('.has-sync-error').count(),0)
  assert.equal(await page.getByText('Calendar changes are still saving.',{exact:false}).count(),0)

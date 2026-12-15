@@ -1,3 +1,4 @@
+import {readCalendarSnapshot,readIntensitySettings} from './display-metadata.js'
 import {taskListReviewSource,workspaceReviewEvents} from './review-triggers.js'
 import {ApiError} from './api-error.js'
 export {ApiError} from './api-error.js'
@@ -173,6 +174,7 @@ export async function handleCloudRequest(request: Request): Promise<Response> {
     if(path==='/api/sources/status'&&method==='GET')return json(await (await import('./source-health.js')).sourceHealthStatus(username))
     if(path==='/api/notifications'&&['GET','PUT'].includes(method)){const {taskNotificationSettings}=await import('./task-notifications.js');return json(await taskNotificationSettings(username,method==='PUT'?await body(request):undefined))}
     if(path==='/api/calendar/checklist-done'&&method==='POST')return json(await (await import('./event-checklist.js')).completeEventChecklist(username,await body(request),undefined,true))
+    if(path==='/api/planning/intensity'&&method==='GET')return json(await readIntensitySettings(username))
     if (path === '/api/planning') return await handlePlanning(request,username)
     if(path==='/api/agent/instructions'){
       if(method==='GET')return json(await readAgentInstructions(username))
@@ -208,8 +210,7 @@ export async function handleCloudRequest(request: Request): Promise<Response> {
     }
     if(path==='/api/calendar/restore'&&method==='POST')return json(await restoreCalendarEvent(username,z.object({versionId:z.number().int().positive(),revision:z.number().int().nonnegative(),side:z.enum(['before','after']),overwrite:z.boolean().optional()}).parse(await body(request))))
     if (path === '/api/calendar' && method === 'GET') {
-      const row = dataResult(await db().from('planner_calendars').select('state,revision').eq('username', username).single())
-      return json({ ...row.state,events:normalizeEventFolders(row.state.events), revision: row.revision })
+      return json(await readCalendarSnapshot(username,url.searchParams.get('since')))
     }
     if (['/api/files/bin','/api/files/trash','/api/files/restore','/api/files/purge'].includes(path))return await handleFilesBin(request,path,username)
     if (path === '/api/calendar' && method === 'PUT') {
