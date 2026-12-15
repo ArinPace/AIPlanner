@@ -1,18 +1,20 @@
 -- Execute in a transaction: the live worker cannot see these test jobs.
 begin;
 do $$
-declare marked boolean; queued integer; state public.planner_review_triggers; account uuid; claim jsonb; second_claim jsonb; checkpoint timestamptz;
+declare marked boolean; queued integer; state public.planner_review_triggers; account uuid; claim jsonb; second_claim jsonb; checkpoint timestamptz; baseline bigint;
 begin
  if exists(select 1 from public.planner_vm_jobs where username='arin' and chat_id=(select id from public.planner_vm_chats where username='arin' and is_main) and status in ('queued','running','waiting','paused')) then raise exception 'Wait until Main Chat is idle before testing dispatch';end if;
  insert into public.planner_review_triggers(username,task_updates,gmail) values('arin',true,true)
- on conflict(username) do update set task_updates=true,gmail=true,pending='{}',last_keys='{}',sequence=0,dispatched_sequence=0,ready_at=null,first_pending_at=null;
+ on conflict(username) do update set task_updates=true,gmail=true,pending='{}',last_keys='{}',ready_at=null,first_pending_at=null;
+ select sequence into baseline from public.planner_review_triggers where username='arin';
+ update public.planner_review_triggers set dispatched_sequence=baseline where username='arin';
  marked=public.planner_mark_review_event('arin','task','test-revision-1','{"noteId":"test-todo","revision":1}');
  if not marked then raise exception 'First task change was not recorded';end if;
  marked=public.planner_mark_review_event('arin','task','test-revision-1','{"noteId":"test-todo","revision":1}');
  if marked then raise exception 'Duplicate save triggered another review';end if;
  perform public.planner_mark_review_event('arin','work','test-revision-2','{"noteId":"test-work","revision":2}');
  select * into state from public.planner_review_triggers where username='arin';
- if state.sequence<>2 or (select count(*) from jsonb_object_keys(state.pending))<>2 then raise exception 'Task/Work edits were not coalesced';end if;
+ if state.sequence<>baseline+2 or (select count(*) from jsonb_object_keys(state.pending))<>2 then raise exception 'Task/Work edits were not coalesced';end if;
  queued=public.planner_dispatch_review_events('arin');
  if queued<>0 then raise exception 'Review started before the quiet period';end if;
  update public.planner_review_triggers set ready_at=now()-interval '1 second' where username='arin';
