@@ -90,9 +90,13 @@ export function AgentView({ active, sidebar, setSidebar, username,initialChatId 
   const closePanel = useCallback(() => setPanel(null), [])
   const refreshing=useRef<Promise<void>|null>(null)
   const initialized=useRef(false)
+  const lastPoll=useRef(0)
+  const activeRun=useRef(false)
+  activeRun.current=jobs.some(job=>pending(job))
   const refresh = useCallback(() => {
     if(refreshing.current)return refreshing.current
     const pending=(async()=>{
+    lastPoll.current=Date.now()
     const next = await agentRequest<VmState>(initialized.current?'vm?poll=1':'vm'); initialized.current=true; setState(next); setNow(Date.now())
     let id = selectedChat.current
     if (!id && openMainOnLoad.current) {
@@ -167,7 +171,7 @@ export function AgentView({ active, sidebar, setSidebar, username,initialChatId 
       if(initialChatId)void refresh().catch(e=>setError(e.message)).finally(()=>setLoadingChat(false))
       else void openMainChat().catch(e=>setError(e.message))
     }, 0)
-    const timer = window.setInterval(() => void refresh().catch(e => setError(e.message)), 4000)
+    const timer = window.setInterval(() => {if(document.visibilityState==='visible'&&Date.now()-lastPoll.current>=(activeRun.current?3500:30000))void refresh().catch(e => setError(e.message))}, 4000)
     return () => { window.clearTimeout(initial); window.clearInterval(timer) }
   }, [active, refresh, username,selectDraft,initialChatId])
   useEffect(()=>{

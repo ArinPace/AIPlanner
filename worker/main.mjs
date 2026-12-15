@@ -1,3 +1,4 @@
+import {cachedWorkerConfig} from './polling-policy.mjs'
 import {canonicalWorkerOrigin} from './canonical-origin.mjs'
 import {recoverChrome} from './browser-recovery.mjs'
 import {disconnectGoogleBrowser,googleBrowser} from './google-browser.mjs'
@@ -145,12 +146,14 @@ async function chat(job, auth, remote) {
     return { reply, threadId }
   } finally { stopMonitor(); rpc.close() }
 }
+const readRemoteConfig=cachedWorkerConfig(()=>api('config'))
+let albertMonitorEnabled=false
 let signedIn = false, identity = null, pendingSites = {}, workerReady = false
 const claudePending = path.join(dataDir, 'claude-login-pending')
 // Dedicated single-flight checker continues while the AI handles another task.
 let albertChecking=false,recoveringBrowser=false,nextBrowserHealth=0
 const monitorTimer=setInterval(async()=>{
- if(albertChecking||recoveringBrowser)return
+ if(!albertMonitorEnabled||albertChecking||recoveringBrowser)return
  albertChecking=true
  // The claim RPC already checks the enabled Albert source and watch.
  try{await runAlbertMonitor({api,dataDir})}catch{}finally{albertChecking=false}
@@ -167,7 +170,8 @@ for (;;) {
   }, 180000)
   preflightDeadline.unref()
   try {
-    const remote = await api('config')
+    const remote = await readRemoteConfig()
+    albertMonitorEnabled=remote.albertMonitorEnabled===true
     const nextOrigin=canonicalWorkerOrigin(origin.href,remote.canonicalOrigin)
     if(nextOrigin!==origin.href){
       config.origin=nextOrigin
@@ -250,5 +254,5 @@ for (;;) {
     if (error.status === 401) { console.error('VM pairing was revoked. Stopping.'); process.exit(1) }
     console.error('Worker connection needs attention; retrying.')
   } finally { clearTimeout(preflightDeadline) }
-  await new Promise(resolve => setTimeout(resolve, job ? 1000 : 5000))
+  await new Promise(resolve => setTimeout(resolve, job ? 1000 : 15000))
 }
