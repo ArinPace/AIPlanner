@@ -110,8 +110,11 @@ export function emptyCalendar(): StoredState {
 let filesCacheToken:string|null=null,filesBase:FilesState|null=null,filesCheckedAt=0
 let filesLoading:{token:string|null;promise:Promise<FilesState>}|null=null
 const filesItems=new Map<string,{etag:string;item:WorkspaceItem}>()
-function clearFilesCache(){filesCheckedAt=0;filesBase=null;filesItems.clear();filesLoading=null;filesCacheToken=getToken()}
-export function invalidateFilesCache(){filesCheckedAt=0}
+let checklistCache:{token:string|null;state:FilesState}|null=null
+let checklistLoading:{token:string|null;promise:Promise<FilesState>}|null=null
+export function peekChecklistCache(){return checklistCache?.token===getToken()?checklistCache.state:null}
+function clearFilesCache(){checklistCache=null;checklistLoading=null;filesCheckedAt=0;filesBase=null;filesItems.clear();filesLoading=null;filesCacheToken=getToken()}
+export function invalidateFilesCache(){filesCheckedAt=0;checklistCache=null}
 export function peekFilesCache(){return filesCacheToken===getToken()?filesBase:null}
 export async function warmFilesCache(username:string){
  const token=getToken();if(filesCacheToken!==token)clearFilesCache()
@@ -178,8 +181,27 @@ export function loadFiles(options:{maxAge?:number;contents?:boolean}={}):Promise
  const promise=loadFilesParts().catch(error=>{if(error instanceof Error&&error.message.startsWith('Files changed while loading'))return loadFilesParts();throw error}).finally(()=>{if(filesLoading?.promise===promise)filesLoading=null})
  filesLoading={token,promise};return promise
 }
+export function loadChecklistFiles({refresh=false}:{refresh?:boolean}={}):Promise<FilesState>{
+ const token=getToken()
+ if(checklistLoading?.token===token)return checklistLoading.promise
+ const cached=peekChecklistCache();if(cached&&!refresh)return Promise.resolve(cached)
+ const promise=(async()=>{
+  for(let attempt=0;attempt<2;attempt++){
+   const metadata=await loadFiles({maxAge:refresh||attempt?0:30000})
+   const notes=await Promise.all((['todo','work'] as const).map(role=>loadCanonicalNote(role).catch(error=>{if(error?.status===404)return null;throw error})))
+   if(notes.some(note=>note&&note.revision!==metadata.revision)){if(!attempt)continue;throw Error('Checklists changed while opening. Please retry.')}
+   if(token!==getToken())throw Error('Your account changed. Reload your checklists.')
+   const loaded=notes.flatMap(note=>note?.files||[])
+   const state={...metadata,files:metadata.files.map(file=>loaded.find(note=>note.id===file.id)||file)}
+   filesBase=state;checklistCache={token,state};window.dispatchEvent(new Event('planner-checklists-changed'));return state
+  }
+  throw Error('Could not load checklists.')
+ })().finally(()=>{if(checklistLoading?.promise===promise)checklistLoading=null})
+ checklistLoading={token,promise};return promise
+}
 export async function saveFiles(state:FilesState,options:{syncCheckIds?:string[]}={}){
  const context=replicaContext(),token=getToken()
+ const hadChecklist=!!peekChecklistCache()
  const previous=filesBase??await loadFiles()
  if(previous.revision!==state.revision)throw new Error('Files changed. Reload the latest version before saving.')
  validateFilesState(state,state.storageLimitBytes)
@@ -192,9 +214,10 @@ export async function saveFiles(state:FilesState,options:{syncCheckIds?:string[]
   current={...applyFilesPatch(current,patch),revision:saved.revision??current.revision}
   if(token!==getToken())throw new Error('Your account changed. Reload your current files.')
   filesBase=current
-  if(saved.completionChangedFiles){completionChangedFiles=true;clearFilesCache();current=await loadFiles({maxAge:0});saved.revision=current.revision}
+  if(saved.completionChangedFiles){completionChangedFiles=true;clearFilesCache();current=hadChecklist?await loadChecklistFiles({refresh:true}):await loadFiles({maxAge:0});saved.revision=current.revision}
   void saveReplica('files',current as unknown as Record<string,unknown>,context)
  }
+ if(hadChecklist){checklistCache={token,state:current};window.dispatchEvent(new Event('planner-checklists-changed'))}
  window.dispatchEvent(new Event('planner-calendar-refresh'))
  return {...saved,completionChangedFiles}
 }

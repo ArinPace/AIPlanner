@@ -7,7 +7,7 @@ import {PdfPreview} from './PdfPreview'
 import {openPlannerLink} from '../lib/linkPreference'
 import { PlannerDate as Date } from '../lib/timezone.js'
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent, type DragEvent } from 'react'
-import { loadCanonicalNote, loadOpenedFile, loadFiles, peekFilesCache, saveFiles, downloadPdf, uploadPdf, loadFileBin, fileBinAction, type FileBinEntry } from '../lib/api'
+import { loadChecklistFiles, peekChecklistCache, loadOpenedFile, loadFiles, peekFilesCache, saveFiles, downloadPdf, uploadPdf, loadFileBin, fileBinAction, type FileBinEntry } from '../lib/api'
 import { TAG_COLORS } from '../lib/colors'
 import { descendantIds, folderPath, validateFilesState, isVisiblePlannerFile, isPermanentPlannerNote, type FilesState, type PlannerFolder, type PlannerTextFile, type PlannerDocument } from '../lib/files'
 import { CloseIcon, TrashIcon } from './Icons'
@@ -20,7 +20,8 @@ import { binDaysLeft } from '../lib/bin'
 import {FilesAddMenu} from './FilesAddMenu'
 import {FileTypeIcon} from './FileTypeIcon'
 
-const NotesWorkspace=lazy(()=>import('./NotesWorkspace').then(module=>({default:module.NotesWorkspace})))
+const loadNotesWorkspace=()=>import('./NotesWorkspace').then(module=>({default:module.NotesWorkspace}))
+const NotesWorkspace=lazy(loadNotesWorkspace)
 
 function FolderIcon({ color = '#1a73e8', size = 28 }: { color?: string; size?: number }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" fill={color} opacity=".16" /><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" stroke={color} strokeWidth="1.6" /></svg>
@@ -87,9 +88,10 @@ function DocumentDialog({ document, folders, busy, error, onClose, onSave }: {
 }
 
 export function FilesView({ preloadChecklist=false,calendarEvents=[], workMode = false, standaloneTodo = false, todoRequest = 0, active, username, sidebar, setSidebar, onUnsavedChange }: { preloadChecklist?:boolean;calendarEvents?:CalendarEvent[];workMode?: boolean; standaloneTodo?: boolean; todoRequest?: number; active: boolean; username: string; sidebar: boolean; setSidebar: (open:boolean)=>void; onUnsavedChange: (unsaved: boolean) => void }) {
-  const [state, setState] = useState<FilesState | null>(()=>peekFilesCache())
+  const [state, setState] = useState<FilesState | null>(()=>standaloneTodo?peekChecklistCache():peekFilesCache())
 
   const [canonicalReady,setCanonicalReady]=useState(!standaloneTodo)
+  useEffect(()=>{if(preloadChecklist)void loadNotesWorkspace().catch(()=>{})},[preloadChecklist])
 
   const [loadError, setLoadError] = useState('')
   const [error, setError] = useState('')
@@ -135,7 +137,7 @@ export function FilesView({ preloadChecklist=false,calendarEvents=[], workMode =
 
   const handledTodoRequest=useRef(0)
   useEffect(()=>{
-    if(!canonicalReady || (!active&&!(preloadChecklist&&!fileDraft)) || !state || !todoRequest || handledTodoRequest.current===todoRequest || busy)return
+    if(!canonicalReady || !active || !state || !todoRequest || handledTodoRequest.current===todoRequest || busy)return
     handledTodoRequest.current=todoRequest
     const note=workMode ? state.files.find(file=>file.format==='note' && (file.systemRole==='work'||file.folderId===null&&file.name==='Work')) ?? {id:crypto.randomUUID(),folderId:null,format:'note' as const,name:'Work',content:'# Work\n\nUpcoming assignments, homework, tests and quizzes for the next three weeks.\n\nAwaiting the first agent review of your course materials and connected sources.',updatedAt:new Date().toISOString()} : state.files.find(file=>file.systemRole==='todo') ?? state.files.find(file=>file.format==='note' && /^to[ -]?do(?: list)?$/i.test(file.name.trim()))
     if(!note){setError('Your To-do note could not be found in Files.');return}
@@ -158,14 +160,14 @@ export function FilesView({ preloadChecklist=false,calendarEvents=[], workMode =
     return () => window.removeEventListener('beforeunload', onUnload)
   }, [unsaved])
   useEffect(() => {
-    if (!active || unsaved) return
+    if ((!active&&!(standaloneTodo&&preloadChecklist)) || unsaved) return
     let cancelled = false, refreshing = false
-    async function refresh() {
-      if (refreshing || document.visibilityState === 'hidden') return
+    async function refresh(reload=false) {
+      if (refreshing || (!standaloneTodo&&document.visibilityState === 'hidden')) return
       refreshing = true
       try {
-        let data=await loadFiles({maxAge:30000}); validateFilesState(data,data.storageLimitBytes)
-        if(standaloneTodo){const canonical=await loadCanonicalNote(workMode?'work':'todo');if(canonical.revision!==data.revision)throw new Error('Files changed while opening the checklist. Please reopen it.');data={...data,files:[...data.files.filter(file=>!canonical.files.some(note=>note.id===file.id)),...canonical.files]};setCanonicalReady(true)}else if(openedFile.current&&data.files.find(file=>file.id===openedFile.current)?.contentLoaded===false){const opened=await loadOpenedFile(openedFile.current);if(opened.revision===data.revision)data={...data,files:data.files.map(file=>file.id===opened.item.id?opened.item:file)}}
+        let data=standaloneTodo?await loadChecklistFiles({refresh:reload}):await loadFiles({maxAge:30000}); validateFilesState(data,data.storageLimitBytes)
+        if(standaloneTodo)setCanonicalReady(true);else if(openedFile.current&&data.files.find(item=>item.id===openedFile.current)?.contentLoaded===false){const opened=await loadOpenedFile(openedFile.current);if(opened.revision===data.revision)data={...data,files:data.files.map(item=>item.id===opened.item.id?opened.item:item)}}
         if (cancelled) return
         setState(current => current && !current.partial && current.revision !== undefined && current.revision === data.revision ? current : data)
         setFileDraft(current => current ? ((data.files.find(file => file.id === current.id)?.contentLoaded===false)?current:data.files.find(file=>file.id===current.id)??null) : null)
@@ -176,13 +178,18 @@ export function FilesView({ preloadChecklist=false,calendarEvents=[], workMode =
       finally { refreshing = false }
     }
     void refresh()
+    if(standaloneTodo){
+      const cached=()=>void refresh(),changed=()=>void refresh(true)
+      window.addEventListener('planner-checklists-changed',cached);window.addEventListener('planner-files-refresh',changed)
+      return()=>{cancelled=true;window.removeEventListener('planner-checklists-changed',cached);window.removeEventListener('planner-files-refresh',changed)}
+    }
     const timer = window.setInterval(() => void refresh(), 60000)
     const resume=()=>{if(document.visibilityState==='visible')void refresh()}
-    window.addEventListener('focus', refresh)
+    window.addEventListener('focus', resume)
     document.addEventListener('visibilitychange',resume)
-    window.addEventListener('planner-files-refresh',refresh)
-    return()=>{cancelled=true;window.clearInterval(timer);window.removeEventListener('focus',refresh);document.removeEventListener('visibilitychange',resume);window.removeEventListener('planner-files-refresh',refresh)}
-  }, [active, unsaved,bin])
+    window.addEventListener('planner-files-refresh',resume)
+    return()=>{cancelled=true;window.clearInterval(timer);window.removeEventListener('focus',resume);document.removeEventListener('visibilitychange',resume);window.removeEventListener('planner-files-refresh',resume)}
+  }, [active, unsaved,bin,standaloneTodo,preloadChecklist])
 
   async function persist(next: FilesState): Promise<boolean> {
     if (saving.current) return false
@@ -228,7 +235,7 @@ export function FilesView({ preloadChecklist=false,calendarEvents=[], workMode =
     event?.preventDefault()
     if (!state || !fileDraft) return
     let base=state
-    if(fileDraft.format==='note'){try{const latest=await loadFiles({maxAge:5000});const before=state.files.find(f=>f.id===fileDraft.id);const opened=before?await loadOpenedFile(fileDraft.id):null,remote=opened?.item;if(opened&&opened.revision!==latest.revision)throw new Error('Files changed while loading. Please retry.');if(remote)latest.files=latest.files.map(file=>file.id===remote.id?remote:file);if(before && (!remote || remote.content!==before.content || remote.richText!==before.richText || remote.name!==before.name || remote.folderId!==before.folderId)){setError('This note changed elsewhere. Your local writing is preserved; copy it before reopening the latest version.');return}base=latest}catch(err){setError(err instanceof Error?err.message:'Could not load the latest notes.');return}}
+    if(fileDraft.format==='note'){try{const latest=standaloneTodo?(peekChecklistCache()??await loadChecklistFiles()):await loadFiles({maxAge:5000});const before=state.files.find(f=>f.id===fileDraft.id);const opened=before?(standaloneTodo?{revision:latest.revision,item:latest.files.find(file=>file.id===fileDraft.id)}:await loadOpenedFile(fileDraft.id)):null,remote=opened?.item;if(opened&&opened.revision!==latest.revision)throw new Error('Files changed while loading. Please retry.');if(remote)latest.files=latest.files.map(file=>file.id===remote.id?remote:file);if(before && (!remote || remote.content!==before.content || remote.richText!==before.richText || remote.name!==before.name || remote.folderId!==before.folderId)){setError('This note changed elsewhere. Your local writing is preserved; copy it before reopening the latest version.');return}base=latest}catch(err){setError(err instanceof Error?err.message:'Could not load the latest notes.');return}}
     const file = { ...fileDraft,...(fileDraft.format==='note'?{tags:[...new Set([...fileDraft.content.matchAll(/(?:^|\s)#([\p{L}\p{N}_-]{1,40})/gu)].map(m=>m[1]))].slice(0,20)}:{}), name: fileDraft.format==='note' ? fileDraft.name.trim() : fileDraft.name.trim().replace(/\.txt$/i, '') + '.txt', updatedAt: new Date().toISOString() }
     if (!fileDraft.name.trim() || file.name === '.txt') { setError('Enter a file name.'); return }
     if (await persist({ ...base, files: [...base.files.filter((item) => item.id !== file.id), file] })) setFileDraft(current=>current?.id===file.id && current.content===file.content && current.name===fileDraft.name && current.richText===file.richText?{...current,name:file.name,updatedAt:file.updatedAt,tags:file.tags}:current)
