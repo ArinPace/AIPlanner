@@ -3683,4 +3683,3 @@ html:not([data-iphone-app=true]) .app-header .calendar-date-navigation .today-bt
 /* Shrink the list wrapper too, so a slice cannot reserve a full event row. */
 .week-column-list-item:has(> .day-clock-card.is-list-slice) { height:calc(24px * var(--week-density,1)); min-height:0; flex:none; }
 
-.week-column-list-item.is-joined-slice { margin-bottom:-6px; }
