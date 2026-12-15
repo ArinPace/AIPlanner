@@ -120,7 +120,7 @@ test('hidden Work remains protected and addressable after moving under Agent',()
 test('content-only note patches read one note and its manifest, preserving revision checks',async()=>{
  const {commitExistingNotePatch}=await import('./files-transfer.js'),originalFetch=globalThis.fetch
  const env={url:process.env.SUPABASE_URL,key:process.env.SUPABASE_SERVICE_ROLE_KEY};process.env.SUPABASE_URL='https://transfer.test';process.env.SUPABASE_SERVICE_ROLE_KEY='test'
- const item={...note(0,'Original'),name:'Work',systemRole:'work' as const},next={...item,content:'Checked task',updatedAt:'2026-12-14T21:00:00Z'}
+ const item={...note(0,'Original'),folderId:'agent',name:'Work',systemRole:'work' as const},next={...item,content:'Checked task',updatedAt:'2026-12-14T21:00:00Z'}
  let revision=7,writes=0;const calls:string[]=[]
  globalThis.fetch=async(input,init)=>{
   const req=new Request(input,init),name=new URL(req.url).pathname.split('/').at(-1)!,args=await req.json() as any;calls.push(name);assert.equal(args.p_username,'arin')

@@ -59,7 +59,7 @@ export async function commitExistingNotePatch(username:string,patch:import('../s
  const metadata=(value:unknown)=>JSON.stringify(Object.entries(value as Record<string,unknown>).filter(([key])=>!['content','richText','richTextSource','updatedAt'].includes(key)).sort(([a],[b])=>a.localeCompare(b)))
  if(old.section!=='files'||(old.item as PlannerTextFile).format!=='note'||file.format!=='note'||metadata(old.item)!==metadata(file))return null
  // Folder/name/role are unchanged and were verified against the stored item.
- validateFilesState({folders:file.folderId?[{id:file.folderId,name:'Parent',parentId:null,color:'#000000',updatedAt:file.updatedAt}]:[],files:[file],documents:[]},filesWorkspaceLimit(username))
+ validateFilesState({folders:file.folderId?[{id:file.folderId,name:'Parent',parentId:null,color:'#000000',labels:[],updatedAt:file.updatedAt}]:[],files:[file],documents:[]},filesWorkspaceLimit(username))
  const manifest=await cloudFilesManifest(username),entry=manifest.items.find(item=>item.section==='files'&&item.id===file.id)
  if(manifest.revision!==patch.revision||!entry)throw new ApiError(409,'Files changed in another tab. Reload before saving again.')
  if(manifest.items.some(item=>!Number.isSafeInteger(item.bytes)||(item.bytes??-1)<0))return null
