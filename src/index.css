@@ -3506,7 +3506,7 @@ html:not([data-iphone-app=true]) .app-header .calendar-date-navigation .today-bt
 .free-time-block:is(:hover,:focus-visible) { border-color:var(--blue); background:color-mix(in srgb,var(--blue) 5%,transparent); outline:none; }
 .free-time-block:is(:hover,:focus-visible) .free-gap-plus { display:inline; }
 .day-clock-item.is-available .free-time-block { pointer-events:auto; }
-.agenda-free-gap { height:40px; margin:4px 12px; }
+.agenda-free-gap { height:40px; margin:4px 0; min-width:0; }
 .month-view .event-chip.free-time-block { display:flex; justify-content:center; background:transparent; border:1px solid transparent; min-height:20px; color:var(--blue); }
 .month-view .event-chip.free-time-block:is(:hover,:focus-visible) { border-color:var(--blue); }
 
