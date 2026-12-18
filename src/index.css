@@ -3744,3 +3744,24 @@ html body .checklist-sheet.is-fullscreen[open] { inset:0; width:100vw; height:10
  html:not([data-iphone-app=true]) .checklist-sheet .checklist-sheet-handle { display:none; }
  html:not([data-iphone-app=true]) .checklist-sheet > header { padding-top:8px; }
 }
+
+/* Respond to the list's remaining width, including when its sidebar is open. */
+.checklist-pages-viewport { container:checklist-list / inline-size; }
+@container checklist-list (max-width:420px) {
+ .checklist-sheet .apple-note-document li[data-checked],
+ .checklist-sheet .combined-checklist-row { display:grid; grid-template-columns:18px 32px minmax(0,1fr); column-gap:9px; row-gap:4px; align-items:start; }
+ .checklist-sheet .apple-note-document li[data-checked] > label,
+ .checklist-sheet .combined-checklist-row > input[type=checkbox] { grid-column:1; grid-row:1; }
+ .checklist-sheet .apple-note-document li[data-checked] > input.task-urgency,
+ .checklist-sheet .combined-urgency-editor { grid-column:2; grid-row:1; }
+ .checklist-sheet .apple-note-document li[data-checked] > div { grid-column:3; grid-row:1 / span 2; }
+ .checklist-sheet .combined-row-editor { display:contents; }
+ .checklist-sheet .combined-title-editor { grid-column:3; grid-row:1 / span 2; }
+ .checklist-sheet .checklist-time-link,
+ .checklist-sheet li[data-scheduled-label]:not(.has-time-link)::after { grid-column:1 / span 2; grid-row:2; justify-self:start; max-width:59px; min-width:0; margin:0; box-sizing:border-box; font-size:10px; padding:3px 4px; overflow-wrap:anywhere; }
+ .checklist-sheet .combined-time { margin-left:0; }
+}
+@media(max-width:600px) {
+ .checklist-sheet { --checklist-sidebar-width:136px; }
+ .checklist-sheet .checklist-notes-sidebar button { font-size:14px; white-space:nowrap; }
+}
