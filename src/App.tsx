@@ -1,3 +1,4 @@
+import {previewCompletes} from './lib/checklistPreview'
 import {useLatestCallback} from './lib/useLatestCallback'
 import {isIPhoneApp} from './lib/platform'
 import {mergeCalendarCompletion} from './lib/mergeCalendarCompletion'
@@ -187,6 +188,18 @@ function CalendarApp({ username, onLogout }: { username: string; onLogout: () =>
   const [sidebarOpen, setSidebarOpen] = useState(() => window.matchMedia('(min-width: 861px)').matches)
   useEffect(()=>{const media=matchMedia('(min-width:700px) and (any-hover:hover) and (any-pointer:fine)'),show=()=>{if(media.matches&&!isIPhoneApp())setSidebarOpen(true)};show();media.addEventListener('change',show);return()=>media.removeEventListener('change',show)},[])
   const [events, setEvents] = useState<CalendarEvent[]>([])
+  const [checklistPreviews,setChecklistPreviews]=useState<Map<string,string[]>>(()=>new Map())
+  useEffect(()=>{
+    const preview=(event:Event)=>{const {noteId,itemIds}=(event as CustomEvent<{noteId:string;itemIds:string[]}>).detail;setChecklistPreviews(current=>{const next=new Map(current);if(itemIds.length)next.set(noteId,itemIds);else next.delete(noteId);return next})}
+    window.addEventListener('planner-checklist-preview',preview)
+    return()=>window.removeEventListener('planner-checklist-preview',preview)
+  },[])
+  useEffect(()=>{setChecklistPreviews(current=>{
+    if(!current.size)return current
+    const next=new Map(current)
+    for(const [noteId,itemIds] of current){const outstanding=itemIds.filter(itemId=>events.some(event=>previewCompletes(event,events,new Map([[noteId,[itemId]]]))&&!occurrenceChecked(event,new Date(event.start))));if(outstanding.length)next.set(noteId,outstanding);else next.delete(noteId)}
+    return next
+  })},[events])
   const [pendingCompletions,setPendingCompletions]=useState<Map<string,boolean>>(()=>new Map())
   const [tags, setTags] = useState<Tag[]>([])
   const [hiddenTagIds, setHiddenTagIds] = useState<string[]>([])
@@ -412,13 +425,13 @@ function CalendarApp({ username, onLogout }: { username: string; onLogout: () =>
   const busyOccurrences = useMemo(() => {
     if (view === 'month' || view === 'year') return []
     return expandEvents(events, range.start, range.end).map(item=>{
-      const checked=pendingCompletions.get(item.event.id+'@'+item.start.toISOString())
+      const checked=pendingCompletions.get(item.event.id+'@'+item.start.toISOString())??(previewCompletes(item.event,events,checklistPreviews)?true:undefined)
       if(checked===undefined)return item
       const completedStarts=(item.event.completedStarts||[]).filter(value=>Date.parse(value)!==item.start.getTime())
       if(checked)completedStarts.push(item.start.toISOString())
       return {...item,event:{...item.event,completedStarts}}
     })
-  }, [events, view, range.end, range.start,pendingCompletions])
+  }, [events, view, range.end, range.start,pendingCompletions,checklistPreviews])
   const occurrences=useMemo(()=>busyOccurrences.filter(({event})=>visibleEventIds.has(event.id)),[busyOccurrences,visibleEventIds])
 
   function navigate(direction: -1 | 1) {

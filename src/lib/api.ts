@@ -1,3 +1,4 @@
+import {clearChecklistPreview} from './checklistPreview'
 import {mergeNote} from './mergeNote'
 import {clearChatCache} from './chatCache'
 import type {SourceAlert} from './sourceAlerts'
@@ -230,6 +231,7 @@ export async function saveNoteVersion(base:PlannerTextFile,local:PlannerTextFile
   try{
    const saved=await request<{ok:boolean;revision:number;planningSyncError?:string;completionChangedFiles?:boolean}>('/api/files',{method:'PATCH',body:JSON.stringify({revision:remote.revision,upserts:{files:[item]},...(syncChecks?{syncChecks:true}:{})})})
    if(token!==getToken())throw Error('Your account changed. Reload your current files.')
+   if(saved.planningSyncError)clearChecklistPreview(local.id)
    const current=filesBase??await loadFiles()
    filesBase={...current,revision:saved.revision,files:current.files.some(file=>file.id===item.id)?current.files.map(file=>file.id===item.id?item:file):[...current.files,item]}
    if(saved.completionChangedFiles){clearFilesCache();filesBase=hadChecklist?await loadChecklistFiles({refresh:true}):await loadFiles()}
