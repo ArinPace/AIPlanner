@@ -3717,3 +3717,10 @@ html body .checklist-sheet.is-fullscreen[open] { inset:0; width:100vw; height:10
 :root { --control-hover:rgb(128 128 128 / 14%); }
 .checklist-sheet .checklist-notes-sidebar { background:var(--bg); }
 .checklist-sheet .icon-btn:hover { background:var(--control-hover); }
+
+.checklist-sort-control { position:relative; display:flex; }
+.checklist-sort-control > .icon-btn { width:30px; min-width:30px; height:32px; padding:0; }
+.checklist-sort-menu { position:absolute; top:calc(100% + 6px); right:0; width:172px; padding:6px; border:1px solid var(--line); border-radius:12px; background:var(--bg); color:var(--text); box-shadow:var(--shadow-lg); z-index:10; touch-action:auto; }
+.checklist-sort-menu button { display:flex; align-items:center; justify-content:space-between; width:100%; border:0; border-radius:7px; padding:10px; background:transparent; color:inherit; font:inherit; text-align:left; cursor:pointer; }
+.checklist-sort-menu button:hover { background:var(--control-hover); }
+.checklist-sort-menu button[aria-checked=true] { color:var(--blue); }

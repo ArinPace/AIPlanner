@@ -1,4 +1,4 @@
-import {readChecklistSort} from './checklistSortMode'
+import {readChecklistSort,taskLengthMinutes} from './checklistSortMode'
 import { Fragment } from '@tiptap/pm/model'
 import { Plugin, TextSelection } from '@tiptap/pm/state'
 
@@ -86,7 +86,7 @@ export function checklistSortPlugin() {
     if (!list) continue
     const items: { node: typeof list; offset: number }[] = []
     list.forEach((node, offset) => items.push({node, offset}))
-    const movable = items.filter(item=>!item.node.attrs.entryDraft).sort((a,b) => Number(Boolean(a.node.attrs.checked))-Number(Boolean(b.node.attrs.checked)) || (readChecklistSort()==='time'?((Number(document.querySelector(`[data-checklist-id="${a.node.attrs.checklistId}"]`)?.getAttribute('data-scheduled-time')||'')||Infinity)-(Number(document.querySelector(`[data-checklist-id="${b.node.attrs.checklistId}"]`)?.getAttribute('data-scheduled-time')||'')||Infinity)):(b.node.attrs.urgency ?? -1) - (a.node.attrs.urgency ?? -1)))
+    const movable = items.filter(item=>!item.node.attrs.entryDraft).sort((a,b) => Number(Boolean(a.node.attrs.checked))-Number(Boolean(b.node.attrs.checked)) || (readChecklistSort()==='length'?taskLengthMinutes(a.node.textContent,Number(document.querySelector(`[data-checklist-id="${a.node.attrs.checklistId}"]`)?.getAttribute('data-task-length')||'')||undefined)-taskLengthMinutes(b.node.textContent,Number(document.querySelector(`[data-checklist-id="${b.node.attrs.checklistId}"]`)?.getAttribute('data-task-length')||'')||undefined):readChecklistSort()==='time'?((Number(document.querySelector(`[data-checklist-id="${a.node.attrs.checklistId}"]`)?.getAttribute('data-scheduled-time')||'')||Infinity)-(Number(document.querySelector(`[data-checklist-id="${b.node.attrs.checklistId}"]`)?.getAttribute('data-scheduled-time')||'')||Infinity)):(b.node.attrs.urgency ?? -1) - (a.node.attrs.urgency ?? -1)))
     let movableIndex=0
     const sorted=items.map(item=>item.node.attrs.entryDraft?item:movable[movableIndex++])
     if (sorted.every((item, index) => item === items[index])) continue
