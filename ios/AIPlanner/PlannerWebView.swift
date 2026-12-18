@@ -662,14 +662,16 @@ struct PlannerWebView: UIViewRepresentable {
       const clear=()=>{for(const name of marks)document.querySelectorAll('['+attr+name+']').forEach(n=>n.removeAttribute(attr+name))};
       const label=n=>(n.getAttribute('aria-label')||n.textContent||'').trim();
       const headings=n=>[...n.querySelectorAll('h1,h2,h3,h4,legend,p,strong,[role=heading]')].map(n=>n.textContent||'').join('\n');
-      const currentNode=n=>!!n?.isConnected&&!!n.getClientRects().length&&!n.closest('[hidden],[inert],[aria-hidden=true],[data-state=closed]')&&(window.__plannerSignInCurrent?.(n,/^Open cloud browser$/i.test(label(n))||[...n.querySelectorAll('button,a[href]')].some(b=>/^Open cloud browser$/i.test(label(b))))??true);
-      const actions=/^(Open cloud browser|Take over|Take over to sign in|Sign in on web page|Return control|I.m done|Use saved account|Other sign-in options|Use passkey)$/i;
-      const authHint=/sign in|log in|saved account|verify your identity|verification|security code|passcode|two.step|multi.factor|duo|approve|browser access|visit site|access to/i;
+      const approvalAction=/^(Allow|Allow once|Allow for all sites|Approve)$/i;
+      const currentNode=n=>!!n?.isConnected&&!!n.getClientRects().length&&!n.closest('[hidden],[inert],[aria-hidden=true],[data-state=closed]')&&(window.__plannerSignInCurrent?.(n,(/^Open cloud browser$/i.test(label(n))||approvalAction.test(label(n)))||[...n.querySelectorAll('button,a[href]')].some(b=>/^Open cloud browser$/i.test(label(b))||approvalAction.test(label(b))))??true);
+      const actions=/^(Open cloud browser|Take over|Take over to sign in|Sign in on web page|Return control|I.m done|Use saved account|Other sign-in options|Use passkey|Allow|Allow once|Allow for all sites|Approve)$/i;
+      const authHint=/sign in|log in|saved account|verify your identity|verification|security code|passcode|two.step|multi.factor|duo|approve|browser access|visit site|access to|allow.*access/i;
       const isAuthForm=n=>!!n.querySelector('input[type=password],input[autocomplete=one-time-code]')||authHint.test(headings(n));
       const isAuthDialog=n=>authHint.test(headings(n))&&[...n.querySelectorAll('button')].some(b=>/^(Sign in|Log in|Allow|Approve|Continue|Next|Verify)$/i.test(label(b))||actions.test(label(b)));
       const domain=n=>{
         const shown=headings(n),match=shown.match(/sign in to\s+([a-z0-9.-]+\.[a-z]{2,})/i);
         if(match)return match[1].toLowerCase();
+        const access=shown.match(/allow[\s\S]*?access[\s\S]*?https?:\/\/([a-z0-9.-]+)/i);if(access)return access[1].toLowerCase();
         for(const p of n.querySelectorAll('p,span')){if(p.childElementCount)continue;const match=(p.textContent||'').trim().match(/^https?:\/\/([a-z0-9.-]+)(?:\/)?$/i);if(match)return match[1].toLowerCase()}
         return '';
       };
@@ -1170,7 +1172,8 @@ window.__plannerSignInState=()=>{
  const buttons=[...document.querySelectorAll('button')].filter(active);
  const credentialRequired=buttons.some(n=>/^(Use saved account|Use saved details)$/i.test(label(n)))||[...document.querySelectorAll('input')].some(n=>active(n)&&window.__plannerCredentialInput(n));
  const secureForm=credentialRequired||buttons.some(n=>/^(Open cloud browser|Take over|Take over to sign in|Sign in on web page|Return control|I.m done|Use saved account|Other sign-in options)$/i.test(label(n)))||[...document.querySelectorAll('form,[role="dialog"]')].filter(active).some(n=>/sign in to [a-z0-9.-]+[.][a-z]{2,}/i.test(n.innerText));
- const approval=[...document.querySelectorAll('[role="dialog"],[role="alertdialog"]')].filter(active).some(n=>/website|browser|access to|visit site/i.test(n.innerText)&&[...n.querySelectorAll('button')].some(b=>active(b)&&/^(Allow|Approve|Continue)$/i.test(label(b))));
+ const approvalChoice=/^(Allow|Allow once|Allow for all sites|Approve|Continue)$/i;
+ const approval=[...document.querySelectorAll('button')].filter(n=>active(n,true)&&approvalChoice.test(label(n))).some(button=>{for(let node=button.parentElement,depth=0;node&&node!==document.body&&depth<6;node=node.parentElement,depth++){if(/allow[\s\S]*?access|browser access|access to|visit site/i.test(node.innerText)&&([...node.querySelectorAll('button')].some(b=>/^Deny$/i.test(label(b)))||node.matches('[role="dialog"],[role="alertdialog"]')))return true;if(node.matches('main,article,[data-turn-key]'))break}return false});
  return {secureForm,credentialRequired,approval,interaction:secureForm||approval};
 };
 window.__plannerScrollLatest=()=>{
