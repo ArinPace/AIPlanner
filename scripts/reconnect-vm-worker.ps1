@@ -1,5 +1,5 @@
 # Repair the existing guest without the Multipass daemon or re-enrollment.
-param([switch]$Diagnose,[switch]$RepairDns)
+param([switch]$Diagnose,[switch]$RepairDns,[switch]$RepairOrigin)
 $ErrorActionPreference = 'Stop'
 $vmName = 'planner-arin'
 $admin = [Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())
@@ -43,6 +43,25 @@ try {
     if ($LASTEXITCODE -eq 0 -and ($hostname -join '').Trim() -eq $vmName) { $verified = $true; break }
   }
   if (!$verified) { throw 'Could not authenticate the existing guest. No guest files changed.' }
+  if ($RepairOrigin) {
+    $originRepair = @'
+const fs = require('node:fs');
+const filename = '/var/lib/planner/worker.json';
+const config = JSON.parse(fs.readFileSync(filename, 'utf8'));
+console.log('Saved worker URL: ' + new URL(config.origin).origin);
+if (new URL(config.origin).origin !== 'https://flowgetapp.vercel.app') {
+  config.origin = 'https://flowgetapp.vercel.app/';
+  fs.writeFileSync(filename + '.origin-repair', JSON.stringify(config), {mode:0o600});
+  fs.renameSync(filename + '.origin-repair', filename);
+  console.log('Worker URL migrated to https://flowgetapp.vercel.app');
+}
+'@
+    $encodedOrigin = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($originRepair.Replace("`r`n","`n")))
+    & $ssh @options ('ubuntu@'+$address) ('echo '+$encodedOrigin+' | base64 -d | sudo -u planner node')
+    if ($LASTEXITCODE -ne 0) { throw 'Could not inspect/update the saved worker URL.' }
+    & $ssh @options ('ubuntu@'+$address) 'sudo systemctl restart systemd-resolved && sudo resolvectl flush-caches; curl -I --connect-timeout 10 --max-time 25 https://flowgetapp.vercel.app'
+    if ($LASTEXITCODE -ne 0) { throw 'Worker URL verified, but the VM still cannot reach the new hostname. DNS/network repair is required.' }
+  }
   if ($RepairDns) {
     $dnsRepair = @'
 set -eu
