@@ -1,11 +1,23 @@
+import {editChecklistRow} from '../lib/editChecklistRow'
+import type {PlannerTextFile} from '../lib/files'
 import {previewChecklistCompletion,clearChecklistPreview} from '../lib/checklistPreview'
 import {ChecklistFiltersContext,matchesChecklistFilters} from '../lib/checklistFilters'
-import {useContext,useEffect,useState,useMemo} from 'react'
+import {useContext,useEffect,useState,useMemo,useRef} from 'react'
 import {loadChecklistFiles,peekChecklistCache,saveNoteVersion} from '../lib/api'
 import {checklistSchedule} from '../lib/checklistSchedule'
 import {useChecklistSort} from '../lib/checklistSortMode'
 import {urgencyColor} from '../lib/urgencyColor'
 import type {CalendarEvent} from '../types'
+function CombinedRowEditor({row,busy,onSave}:{row:{note:PlannerTextFile;index:number;text:string;urgency:number|null;checked:boolean};busy:boolean;onSave:(text:string,urgency:number|null)=>Promise<void>}){
+ const [text,setText]=useState(row.text),[urgency,setUrgency]=useState(row.urgency?.toString()??'')
+ const editing=useRef(false),saving=useRef(false),title=useRef<HTMLTextAreaElement>(null)
+ useEffect(()=>{if(!editing.current){setText(row.text);setUrgency(row.urgency?.toString()??'')}},[row.text,row.urgency])
+ async function commit(){if(saving.current||busy)return;const value=text.trim(),score=urgency===''?null:Number(urgency);if(!value||score!==null&&(!Number.isInteger(score)||score<0||score>99))return;if(value===row.text&&score===row.urgency){editing.current=false;return}saving.current=true;try{await onSave(value,score);editing.current=false}finally{saving.current=false}}
+ return <div className="combined-row-editor" onFocus={()=>{editing.current=true}} onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget))void commit().catch(()=>{})}}>
+  <input className="combined-urgency-editor" aria-label={'Urgency for '+row.text} type="number" min="0" max="99" value={urgency} placeholder="–" style={urgencyColor(urgency===''?null:Number(urgency))} disabled={busy} onChange={e=>setUrgency(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();title.current?.focus()}}}/>
+  <textarea ref={title} className="combined-title-editor" aria-label={'Edit '+row.text} rows={1} value={text} style={{textDecoration:row.checked?'line-through':undefined}} disabled={busy} onChange={e=>setText(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();void commit().catch(()=>{})}}}/>
+ </div>
+}
 export function CombinedChecklist({active,events}:{active:boolean;events:CalendarEvent[]}){
  const [state,setState]=useState(()=>peekChecklistCache()),[error,setError]=useState(''),[busy,setBusy]=useState(false)
  const sort=useChecklistSort()
@@ -17,5 +29,6 @@ export function CombinedChecklist({active,events}:{active:boolean;events:Calenda
   return note.content.split('\n').flatMap((line,index)=>{const match=line.match(/^\s*- \[([ xX])\] (.*)$/);if(!match)return [];const id=line.match(/\[item:([^\]]+)\]/)?.[1],urgency=line.match(/\[urgency:(\d+)\]/)?.[1];return [{note,index,checked:match[1].toLowerCase()==='x',urgency:urgency?Number(urgency):null,text:match[2].replace(/\[(?:item:[^\]]+|urgency:\d+)\]\s*/g,'').replace(/&amp;/g,'&'),label:id?labels[id]:undefined}]})
  }).filter(row=>matchesChecklistFilters(row.text,row.urgency,filters)).sort((a,b)=>Number(a.checked)-Number(b.checked)||(sort==='urgency'?(b.urgency??-1)-(a.urgency??-1):(a.label?.timestamp||Infinity)-(b.label?.timestamp||Infinity))),[state,events,filters,sort])
  async function toggle(row:typeof rows[number]){if(!state||busy)return;setBusy(true);setError('');const content=row.note.content.split('\n').map((line,index)=>index===row.index?line.replace(/\[([ xX])\]/,row.checked?'[ ]':'[x]'):line).join('\n');try{const next={...state,files:state.files.map(n=>n.id===row.note.id?{...n,content,richText:undefined,richTextSource:undefined,updatedAt:new Date().toISOString()}:n)};setState(next);previewChecklistCompletion(next.files.find(note=>note.id===row.note.id)!);const saved=await saveNoteVersion(row.note,next.files.find(note=>note.id===row.note.id)!,{syncChecks:true});if(saved.planningSyncError)setError(saved.planningSyncError);setState(await loadChecklistFiles())}catch(e){clearChecklistPreview(row.note.id);setError(e instanceof Error?e.message:'Could not save');setState(await loadChecklistFiles({refresh:true}))}finally{setBusy(false)}}
- return <div className="apple-note-scroll combined-checklist">{error&&<p role="alert">{error}</p>}{!rows.length&&(filters.query||filters.hideUnrated)&&<p role="status">No tasks match these filters.</p>}{rows.map(row=><div className="combined-checklist-row" key={row.note.id+':'+row.index}><input type="checkbox" aria-label={'Complete '+row.text} checked={row.checked} disabled={busy} onChange={()=>void toggle(row)}/><span style={urgencyColor(row.urgency)} className="combined-urgency">{row.urgency??'–'}</span><div style={{textDecoration:row.checked?'line-through':undefined}}>{row.text.replace(/\*\*([^*]+)\*\*/g,'$1')}</div><span className="combined-time" aria-description={row.label?.title}>{row.label?.text||'--:--'}</span></div>)}</div>
+ async function edit(row:typeof rows[number],text:string,urgency:number|null){if(busy)return;setBusy(true);setError('');try{const saved=await saveNoteVersion(row.note,editChecklistRow(row.note,row.index,text,urgency));setState(saved.state)}catch(e){setError(e instanceof Error?e.message:'Could not save');throw e}finally{setBusy(false)}}
+ return <div className="apple-note-scroll combined-checklist">{error&&<p role="alert">{error}</p>}{!rows.length&&(filters.query||filters.hideUnrated)&&<p role="status">No tasks match these filters.</p>}{rows.map(row=><div className="combined-checklist-row" key={row.note.id+':'+(row.note.content.split('\n')[row.index].match(/\[item:([^\]]+)\]/)?.[1]||row.index)}><input type="checkbox" aria-label={'Complete '+row.text} checked={row.checked} disabled={busy} onChange={()=>void toggle(row)}/><CombinedRowEditor row={row} busy={busy} onSave={(text,urgency)=>edit(row,text,urgency)}/><span className="combined-time" aria-description={row.label?.title}>{row.label?.text||'--:--'}</span></div>)}</div>
 }

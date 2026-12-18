@@ -3683,3 +3683,9 @@ html:not([data-iphone-app=true]) .app-header .calendar-date-navigation .today-bt
 /* Shrink the list wrapper too, so a slice cannot reserve a full event row. */
 .week-column-list-item:has(> .day-clock-card.is-list-slice) { height:calc(24px * var(--week-density,1)); min-height:0; flex:none; }
 
+
+.combined-row-editor { display:flex; gap:9px; align-items:flex-start; flex:1; min-width:0; }
+.combined-checklist-row .combined-urgency-editor { appearance:textfield; flex:none; width:32px; height:24px; margin:1px 0 0; padding:0 2px; border:1px solid; border-radius:3px; font:inherit; font-size:12px; text-align:center; }
+.combined-urgency-editor::-webkit-inner-spin-button { appearance:none; }
+.combined-title-editor { field-sizing:content; resize:none; flex:1; min-width:0; width:100%; border:0; padding:0; margin:0; border-radius:0; background:transparent; color:inherit; font:inherit; line-height:inherit; overflow:hidden; }
+.combined-title-editor:focus { outline:0; box-shadow:0 1px var(--blue); }
