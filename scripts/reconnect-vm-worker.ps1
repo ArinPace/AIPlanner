@@ -1,5 +1,5 @@
 # Repair the existing guest without the Multipass daemon or re-enrollment.
-param([switch]$Diagnose)
+param([switch]$Diagnose,[switch]$RepairDns)
 $ErrorActionPreference = 'Stop'
 $vmName = 'planner-arin'
 $admin = [Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())
@@ -43,6 +43,42 @@ try {
     if ($LASTEXITCODE -eq 0 -and ($hostname -join '').Trim() -eq $vmName) { $verified = $true; break }
   }
   if (!$verified) { throw 'Could not authenticate the existing guest. No guest files changed.' }
+  if ($RepairDns) {
+    $dnsRepair = @'
+set -eu
+config=/etc/systemd/resolved.conf.d/flow-dns.conf
+mkdir -p /etc/systemd/resolved.conf.d
+backup=$(mktemp)
+had_config=0
+if [ -f "$config" ]; then cp "$config" "$backup"; had_config=1; fi
+restore() {
+  if [ "$had_config" = 1 ]; then cp "$backup" "$config"; else rm -f "$config"; fi
+  systemctl restart systemd-resolved
+  rm -f "$backup"
+}
+trap restore ERR
+cat > "$config" <<'DNS'
+[Resolve]
+DNS=1.1.1.1 8.8.8.8
+FallbackDNS=1.0.0.1 8.8.4.4
+Domains=~.
+DNS
+systemctl restart systemd-resolved
+resolvectl flush-caches
+if ! curl -fsSI --connect-timeout 10 --max-time 25 https://flowgetapp.vercel.app; then
+  echo 'DNS repair could not restore HTTPS. Restoring previous DNS configuration.'
+  restore
+  trap - ERR
+  exit 1
+fi
+trap - ERR
+rm -f "$backup"
+echo 'DNS and HTTPS verified. DNS configuration will survive reboot.'
+'@
+    $encoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($dnsRepair.Replace("`r`n","`n")))
+    & $ssh @options ('ubuntu@'+$address) ('echo '+$encoded+' | base64 -d | sudo bash')
+    if ($LASTEXITCODE -ne 0) { throw 'DNS/HTTPS verification failed; previous resolver settings restored. Worker was not restarted.' }
+  }
   if ($Diagnose) {
     & $ssh @options ('ubuntu@'+$address) 'sudo systemctl status planner-worker.service --no-pager --lines=8; sudo journalctl -u planner-worker.service -n 35 --no-pager; df -h /; date -u; curl -I --max-time 15 https://flowgetapp.vercel.app'
     return
