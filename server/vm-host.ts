@@ -68,7 +68,7 @@ export async function handleVmPool(request: Request, path: string) {
       const wantsRun = Boolean(checked(host)) && shouldRunVm({ hasMonitors:checked(monitors).length>0&&settings.data?.sources?.includes('albert'),whoopAt,rolloverAt,wakeUntil: computer.wake_until, scheduled: checked(settings)?.schedule_enabled || false, schedule: settings.data?.schedule, jobs: checked(jobs) })
       const recovery = workerRecovery({ heartbeat:host.data?.heartbeat_at || null, recoveredHeartbeat:computer.recovery_heartbeat_at, recoveringSince:computer.recovery_started_at, power:computer.power_state, wantsRun, hasLease:checked(jobs).some(job=>job.status==='running'&&Date.parse(job.lease_until||'')>Date.now()) })
       if (recovery === 'stop' && !computer.recovery_started_at) {
-        checked(await db().from('planner_vm_provisioning').update({ recovery_heartbeat_at:host.data?.heartbeat_at, recovery_started_at:new Date().toISOString() }).eq('username',computer.username).eq('pool_id',pool.id))
+        checked(await db().from('planner_vm_provisioning').update({ recovery_heartbeat_at:new Date().toISOString(), recovery_started_at:new Date().toISOString() }).eq('username',computer.username).eq('pool_id',pool.id))
       } else if (recovery === 'start') {
         checked(await db().from('planner_vm_provisioning').update({ recovery_started_at:null }).eq('username',computer.username).eq('pool_id',pool.id))
       }
