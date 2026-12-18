@@ -768,7 +768,7 @@ struct PlannerWebView: UIViewRepresentable {
       }
       const privateForm=[...document.querySelectorAll('input')].some(n=>current(n)&&(window.__plannerCredentialInput?.(n)||n.matches('input[type=password],input[autocomplete=one-time-code]')))||buttons.some(n=>/^(Use saved account|Use saved details)$/i.test(label(n)));
       if(privateForm){return {kind:'form'}}
-      if(pendingDuo||(window.__plannerSavedSignInAt&&Date.now()-window.__plannerSavedSignInAt>2000&&!privateForm)){
+      if(window.__plannerSavedSignInAt&&Date.now()-window.__plannerSavedSignInAt>2000&&!privateForm){
         buttons.find(n=>/^Return control$/i.test(label(n)))?.click();
         window.__plannerSiteSignIn?.restore();delete window.__plannerSavedSignInAt;
         return {kind:'returned'};
@@ -799,11 +799,21 @@ struct PlannerWebView: UIViewRepresentable {
         window.__plannerWebsiteBrowserVisible=true;
         window.__plannerSiteSignIn?.restore();
         const ready=!document.body.innerText.includes('Connecting to ChatGPT')&&videos.some(v=>v.readyState>=2&&v.videoWidth>0);
-        buttons.find(n=>/^Return control$/i.test(label(n)))?.click();
-        return {kind:'returned'};
+        const controlling=buttons.some(n=>/^Return control$/i.test(label(n)));
+        if(ready&&!controlling&&!window.__plannerWebsiteControlRequested){
+          const takeover=buttons.find(n=>/^(Take over|Take over to sign in)$/i.test(label(n)));
+          if(takeover){window.__plannerWebsiteControlRequested=true;takeover.click()}
+        }
+        return {kind:'browser',ready,controlling};
       }
       const entry=buttons.filter(n=>/^(Open cloud browser|Take over to sign in|Take over)$/i.test(label(n))&&current(n)).at(-1);
-      if(entry){return {kind:'returned'}}
+      if(entry){
+        if(!window.__plannerWebsiteHandoffOpened){
+          window.__plannerWebsiteHandoffOpened=true;window.__plannerWebsiteControlRequested=false;
+          window.__plannerSiteSignIn?.restore();entry.click();
+        }
+        return {kind:'opening'};
+      }
       if(window.__plannerWebsiteHandoffOpened)return {kind:'opening'};
       const credential=[...document.querySelectorAll('input[type=password],input[autocomplete=one-time-code]')].some(n=>window.__plannerSignInCurrent?.(n)??true);
       if(!credential){buttons.find(n=>/^Scroll to bottom$/i.test(label(n)))?.click();window.__plannerScrollLatest?.()}
