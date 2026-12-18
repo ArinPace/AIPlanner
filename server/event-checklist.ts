@@ -1,3 +1,4 @@
+import {restoreLinkedChecklistItem} from './checklist-link-recovery.js'
 import {expandEvents} from '../src/lib/recurrence.js'
 import {randomUUID} from 'node:crypto'
 import {z} from 'zod'
@@ -75,11 +76,28 @@ export function completeCheckedChecklistBlocks(calendar:StoredState,notes:Planne
  const leaves=copy.events.filter(event=>event.eventKind!=='folder'&&!event.reminder&&!event.allDay&&!repeatsWithAncestors(event,copy.events)&&event.checklistLinks?.some(link=>checked.has(link.noteId+':'+link.itemId))).map(event=>({event,start:new Date(event.start),end:new Date(event.end)}))
  return completeLeaves(copy,notes,leaves,true,now)
 }
+async function recoverMissingLinks(username:string,notes:PlannerTextFile[],leaves:{event:import('../src/types.js').CalendarEvent}[]){
+ const restored=new Map<string,PlannerTextFile>()
+   for(const link of new Map(leaves.flatMap(leaf=>leaf.event.checklistLinks||[]).map(link=>[link.noteId+':'+link.itemId,link])).values()){
+    const note=restored.get(link.noteId)||notes.find(note=>note.id===link.noteId)
+    if(!note||checklistItems(note.content).some(row=>row.id===link.itemId))continue
+    const history=storage(await db().from('planner_note_history').select('before').eq('username',username).eq('note_id',link.noteId).filter('before->>content','like','%[item:'+link.itemId+']%').order('id',{ascending:false}).limit(1).maybeSingle())
+    if(history?.before){const repaired=restoreLinkedChecklistItem(note,history.before as PlannerTextFile,link.itemId);if(repaired)restored.set(note.id,repaired)}
+   }
+ return restored
+}
+function preserveRecoveredNotes(result:ReturnType<typeof completeChecklistBlocks>,restored:Map<string,PlannerTextFile>){
+ if(restored.size){result.notes=[...restored.values()].map(note=>result.notes.find(saved=>saved.id===note.id)||note).concat(result.notes.filter(note=>!restored.has(note.id)));result.changed=true}
+ return result
+}
 export async function syncCheckedChecklistBlocks(username:string){
  for(let attempt=0;attempt<4;attempt++){
   let c:Awaited<ReturnType<typeof context>>
   try{c=await context(username)}catch(error){if(error instanceof ApiError&&error.status===404)return;throw error}
-  const result=completeCheckedChecklistBlocks(c.calendar.state,c.notes)
+  const checked=new Set(c.notes.flatMap(note=>checklistItems(note.content).filter(row=>row.checked&&row.id).map(row=>note.id+':'+row.id)))
+  const leaves=c.calendar.state.events.filter(event=>event.eventKind!=='folder'&&!event.reminder&&!event.allDay&&!repeatsWithAncestors(event,c.calendar.state.events)&&event.checklistLinks?.some(link=>checked.has(link.noteId+':'+link.itemId))).map(event=>({event}))
+  const restored=await recoverMissingLinks(username,c.notes,leaves)
+  const result=preserveRecoveredNotes(completeCheckedChecklistBlocks(c.calendar.state,c.notes.map(note=>restored.get(note.id)||note)),restored)
   if(!result.changed)return
   try{const saved=await commit(username,c,result.calendar,result.notes,true);return {...saved,notesChanged:result.notes.length>0}}catch(error){if(!(error instanceof ApiError)||error.status!==409||attempt===3)throw error}
  }
@@ -132,7 +150,8 @@ export async function completeEventChecklist(
   const leaves = checklistLeaves(c.calendar.state.events, args.eventId, new Date(args.occurrenceStart))
   let result: ReturnType<typeof completeChecklistBlocks>
   if (leaves.length) {
-   result = completeChecklistBlocks(c.calendar.state, c.notes, args)
+   const restored=await recoverMissingLinks(username,c.notes,leaves)
+   result = preserveRecoveredNotes(completeChecklistBlocks(c.calendar.state,c.notes.map(note=>restored.get(note.id)||note),args),restored)
   } else if (widget) {
    const calendar = structuredClone(c.calendar.state)
    const event = calendar.events.find(item => item.id === args.eventId)!

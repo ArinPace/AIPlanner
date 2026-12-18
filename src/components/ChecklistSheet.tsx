@@ -17,6 +17,8 @@ export function ChecklistSheet({open,title,page,onPageChange,onClose,children}:{
  useEffect(()=>{if(!open)return;const find=(event:KeyboardEvent)=>{if((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==='f'){event.preventDefault();setSearchOpen(true);searchInput.current?.focus();searchInput.current?.select()}};document.addEventListener('keydown',find);return()=>document.removeEventListener('keydown',find)},[open])
  const pages=['combined','todo','work'] as const
  const pageIndex=pages.indexOf(page)
+ useEffect(()=>{if(!open)return;const navigate=(event:KeyboardEvent)=>{if(!['ArrowLeft','ArrowRight'].includes(event.key)||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey||sortOpen)return;const target=event.target;if(target instanceof Element&&target.closest('input,textarea,select,[contenteditable="true"],[role="menu"],[role="slider"]'))return;if(!ref.current?.contains(target as Node)&&target!==document.body)return;const next=pages[pageIndex+(event.key==='ArrowRight'?1:-1)];if(next){event.preventDefault();onPageChange(next)}};document.addEventListener('keydown',navigate);return()=>document.removeEventListener('keydown',navigate)},[open,pageIndex,sortOpen,onPageChange])
+
  const gesturePage=useRef(page);gesturePage.current=page
  const wheelGesture=useRef({distance:0,last:0,finished:false,delta:0})
  const track=useRef<HTMLDivElement>(null)
