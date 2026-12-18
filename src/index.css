@@ -3738,3 +3738,9 @@ html body .checklist-sheet.is-fullscreen[open] { inset:0; width:100vw; height:10
 .checklist-sheet .checklist-notes-sidebar { flex-basis:var(--checklist-sidebar-width); border-right:0; padding-inline:calc(var(--checklist-content-inset) - 10px); }
 :root[data-theme] .combined-checklist .combined-title-editor { background:transparent; border:0; box-shadow:none; }
 :root[data-theme] .combined-checklist .combined-title-editor:focus-visible { box-shadow:0 1px var(--blue); }
+
+.checklist-sheet:focus-visible { outline:none; }
+@media (min-width:700px) and (any-hover:hover) and (any-pointer:fine) {
+ html:not([data-iphone-app=true]) .checklist-sheet .checklist-sheet-handle { display:none; }
+ html:not([data-iphone-app=true]) .checklist-sheet > header { padding-top:8px; }
+}
