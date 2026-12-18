@@ -671,7 +671,7 @@ struct PlannerWebView: UIViewRepresentable {
       const domain=n=>{
         const shown=headings(n),match=shown.match(/sign in to\s+([a-z0-9.-]+\.[a-z]{2,})/i);
         if(match)return match[1].toLowerCase();
-        const access=shown.match(/allow[\s\S]*?access[\s\S]*?https?:\/\/([a-z0-9.-]+)/i);if(access)return access[1].toLowerCase();
+        const access=(n.innerText||shown).match(/allow[\s\S]*?access[\s\S]*?https?:\/\/([a-z0-9.-]+)/i);if(access)return access[1].toLowerCase();
         for(const p of n.querySelectorAll('p,span')){if(p.childElementCount)continue;const match=(p.textContent||'').trim().match(/^https?:\/\/([a-z0-9.-]+)(?:\/)?$/i);if(match)return match[1].toLowerCase()}
         return '';
       };
@@ -691,14 +691,24 @@ struct PlannerWebView: UIViewRepresentable {
         targetDomain=domain(root)||targetDomain;
         return {found:true,domain:targetDomain};
       };
+      const consentRoot=()=>{
+        for(const button of [...document.querySelectorAll('button')].filter(n=>currentNode(n)&&approvalAction.test(label(n)))){
+          for(let parent=button.parentElement,depth=0;parent&&parent!==document.body&&depth<6;parent=parent.parentElement,depth++){
+            if(/allow[\s\S]*?access|browser access|access to|visit site/i.test(parent.innerText)&&[...parent.querySelectorAll('button')].some(n=>/^Deny$/i.test(label(n))))return parent;
+            if(parent.matches('main,article,[data-turn-key]'))break;
+          }
+        }
+        return null;
+      };
       const refresh=(rescan=false)=>{
         blockComposer();
-        if([...document.querySelectorAll('video')].some(video=>video.srcObject?.getVideoTracks?.().some(track=>track.readyState==='live'))){clear();html.removeAttribute('data-planner-site-signin');html.removeAttribute('data-planner-secure-waiting');current=null;return {found:true,domain:targetDomain}}
-        if(!rescan&&currentNode(current)&&(isAuthForm(current)||isAuthDialog(current)||[...current.querySelectorAll('button,a[href]')].some(n=>actions.test(label(n)))))return fit(current);
+        const consent=consentRoot();
+        if(!consent&&[...document.querySelectorAll('video')].some(video=>video.srcObject?.getVideoTracks?.().some(track=>track.readyState==='live'))){clear();html.removeAttribute('data-planner-site-signin');html.removeAttribute('data-planner-secure-waiting');current=null;return {found:true,domain:targetDomain}}
+        if(!consent&&!rescan&&currentNode(current)&&(isAuthForm(current)||isAuthDialog(current)||[...current.querySelectorAll('button,a[href]')].some(n=>actions.test(label(n)))))return fit(current);
         // Keep every original node, React ancestor, iframe and submit handler in place.
         // Disable our layout rules only for this synchronous discovery pass.
         html.removeAttribute('data-planner-site-signin');clear();
-        let root=[...document.querySelectorAll('[role=dialog],[role=alertdialog]')].filter(n=>currentNode(n)&&isAuthDialog(n)).at(-1);
+        let root=consent||[...document.querySelectorAll('[role=dialog],[role=alertdialog]')].filter(n=>currentNode(n)&&isAuthDialog(n)).at(-1);
         if(!root){
           const form=[...document.querySelectorAll('form')].filter(n=>currentNode(n)&&isAuthForm(n)).at(-1);
           if(form){
@@ -744,6 +754,9 @@ struct PlannerWebView: UIViewRepresentable {
     // BEGIN_SITE_SIGNIN_HANDOFF
     static let siteSignInHandoff = #"""
     (()=>{
+      // Browser consent must stay visible until the user chooses an option.
+      // A cloud-browser handoff elsewhere in this turn must not dismiss it.
+      if(window.__plannerSignInState?.().approval)return {kind:'approval'};
       const label=n=>(n.getAttribute('aria-label')||n.innerText||n.textContent||'').trim();
       const latest=[...document.querySelectorAll('[data-message-author-role=assistant],article,[data-turn-key]')].at(-1)?.innerText||'';
       const pendingDuo=/duo/i.test(latest)&&/pending|timed out|try again|approve.*push/i.test(latest);

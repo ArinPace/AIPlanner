@@ -4,16 +4,19 @@ import assert from 'node:assert/strict'
 const swift=fs.readFileSync('ios/AIPlanner/PlannerWebView.swift','utf8')
 const composer=swift.split('// BEGIN_CHAT_COMPOSER_READER')[1].split('#"""\n')[1].split('"""#')[0]
 const surface=swift.split('// BEGIN_SITE_SIGNIN_SURFACE')[1].split('#"""')[1].split('"""#')[0]
+const handoff=swift.split('// BEGIN_SITE_SIGNIN_HANDOFF')[1].split('#"""')[1].split('"""#')[0]
 const browser=await chromium.launch({headless:true,executablePath:'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'})
 try{
  const page=await browser.newPage({viewport:{width:390,height:844}})
- const card='<section id="approval"><p>Browser</p><p>Allow ChatGPT to access <a href="https://brightspace.nyu.edu">https://brightspace.nyu.edu</a>?</p><button>Allow for all sites</button><button>Deny</button><button id="once">Allow once</button></section>'
+ const card='<section id="approval"><div>Browser</div><div>Allow ChatGPT to access <a href="https://brightspace.nyu.edu">https://brightspace.nyu.edu</a>?</div><button>Allow for all sites</button><button>Deny</button><button id="once">Allow once</button></section>'
  await page.setContent('<header id="chrome">ChatGPT</header><article data-turn-key="current"><div data-talvt-turn-state="complete"><div data-message-author-role="assistant">I will open Brightspace.</div>'+card+'</div></article><textarea id="prompt-textarea"></textarea>')
  await page.evaluate(composer)
  await page.evaluate(()=>{window.approvals=0;window.originalButton=document.querySelector('#once');window.originalButton.onclick=()=>{window.approvals++;document.querySelector('#approval').remove()}})
  const pending=await page.evaluate(()=>window.__plannerSignInState())
  assert.equal(pending.approval,true);assert.equal(pending.interaction,true);assert.equal(pending.credentialRequired,false)
  assert.equal(await page.evaluate(()=>window.approvals),0,'Detection never approves access')
+ await page.evaluate(()=>{const button=document.createElement('button');button.textContent='Open cloud browser';document.querySelector('#approval').append(button)})
+ assert.equal((await page.evaluate(handoff)).kind,'approval','Pending consent must not be dismissed by a cloud-browser handoff')
  const shown=await page.evaluate(surface);assert.equal(shown.found,true);assert.equal(shown.domain,'brightspace.nyu.edu')
  for(const name of ['Allow once','Allow for all sites','Deny'])assert(await page.getByRole('button',{name,exact:true}).isVisible())
  assert(await page.evaluate(()=>document.querySelector('#once')===window.originalButton),'Keep ChatGPT original consent controls')
