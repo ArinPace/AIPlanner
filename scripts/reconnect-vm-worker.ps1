@@ -1,4 +1,5 @@
 # Repair the existing guest without the Multipass daemon or re-enrollment.
+param([switch]$Diagnose)
 $ErrorActionPreference = 'Stop'
 $vmName = 'planner-arin'
 $admin = [Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())
@@ -42,6 +43,10 @@ try {
     if ($LASTEXITCODE -eq 0 -and ($hostname -join '').Trim() -eq $vmName) { $verified = $true; break }
   }
   if (!$verified) { throw 'Could not authenticate the existing guest. No guest files changed.' }
+  if ($Diagnose) {
+    & $ssh @options ('ubuntu@'+$address) 'sudo systemctl status planner-worker.service --no-pager --lines=8; sudo journalctl -u planner-worker.service -n 35 --no-pager; df -h /; date -u; curl -I --max-time 15 https://flowgetapp.vercel.app'
+    return
+  }
   & $ssh @options ('ubuntu@'+$address) 'sudo systemctl enable planner-worker.service && sudo systemctl reset-failed planner-worker.service && sudo systemctl restart planner-worker.service && sudo systemctl is-active planner-worker.service'
   if ($LASTEXITCODE -ne 0) { throw 'Worker restart failed. Inspect sudo journalctl -u planner-worker -n 30 inside the guest.' }
   Write-Output 'Worker restarted and enabled for future VM boots. Flow should reconnect shortly.'
