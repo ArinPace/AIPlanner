@@ -56,6 +56,7 @@ export function SubscriptionChatView({username,active,sidebar,setSidebar}:{usern
  const cancelRelay=useRef(false),mirrorLock=useRef(false),toolTurn=useRef<{chatId:string;turnId:string}|null>(null)
  const [interaction,setInteraction]=useState(false)
  const automaticSignIn=useRef<string|null>(null)
+ const automaticSignInRetryAt=useRef(0)
  const [syncing,setSyncing]=useState(false),[syncNotice,setSyncNotice]=useState('')
  const [syncConflict,setSyncConflict]=useState<{chat:SubscriptionChat;remote:ChatMirror}|null>(null)
  useEffect(()=>{
@@ -64,16 +65,16 @@ export function SubscriptionChatView({username,active,sidebar,setSidebar}:{usern
   const read=async()=>{let delay=1000;try{
    const state=await nativeRequest<{ready?:boolean;needsLogin?:boolean;interaction?:boolean;credentialRequired?:boolean;running?:boolean;phase?:string;guest?:boolean}>({action:'chatGPTRelayStatus',account:username,peek:true})
    if(stopped)return
-   if(state.interaction===false)setError(current=>/website sign-in is pending/i.test(current)?'':current)
+   if(state.interaction===false){automaticSignIn.current=null;setError(current=>/website sign-in is pending/i.test(current)?'':current)}
    if(state.needsLogin||state.guest){setSignedIn(false);setSessionState('signed-out');try{sessionStorage.removeItem('planner-chat-signed-in:'+username)}catch{};delay=5000}
    else if(state.ready===true||state.interaction===true||state.running===true){setSignedIn(true);setSessionState('connected');try{sessionStorage.setItem('planner-chat-signed-in:'+username,'true')}catch{};delay=5000}
    setRelayReady((state.ready===true||state.interaction===true)&&!state.needsLogin)
    const current=workspaceRef.current,last=current?.messages.at(-1)
    const pendingMessage=last?.role==='assistant'&&/duo|sign.in/i.test(last.content)&&/pending|approve|timed out|try again/i.test(last.content)
    const key=current?.chat.id+':'+(last?.id||'pending')
-   if(current&&!needsDuoApproval(last?.content||'',state.credentialRequired)&& !sendLock.current && !document.querySelector('[role="dialog"]') && (state.interaction===true||pendingMessage) && automaticSignIn.current!==key){
-    automaticSignIn.current=key
-    await nativeRequest({action:'chatGPTSiteSignIn',account:username,chatId:current.chat.id,url:current.chat.provider_url,intent:'interaction'}).catch(()=>{})
+   if(current&&!needsDuoApproval(last?.content||'',state.credentialRequired)&& !sendLock.current && (state.interaction===true||pendingMessage) && automaticSignIn.current!==key && Date.now()>=automaticSignInRetryAt.current){
+    automaticSignInRetryAt.current=Date.now()+5000
+    try{await nativeRequest({action:'chatGPTSiteSignIn',account:username,chatId:current.chat.id,url:current.chat.provider_url,intent:'interaction'});automaticSignIn.current=key}catch(e){setError(e instanceof Error?e.message:'Could not open website approval. Tap Finish sign-in to retry.')}
    }
   }catch{if(!stopped){setRelayReady(false);setSessionState('unavailable');delay=5000}}
   finally{if(!stopped)timer=setTimeout(()=>void read(),delay)}}
@@ -268,7 +269,7 @@ export function SubscriptionChatView({username,active,sidebar,setSidebar}:{usern
    if(submitted.url&&/^https:\/\/chatgpt\.com\/(?:(?:g\/[A-Za-z0-9_-]+\/)?c\/[A-Za-z0-9_-]+|local\/[a-fA-F0-9-]{36})$/.test(submitted.url)&&submitted.url!==submittedURL){await subscriptionChatRequest(undefined,{action:'relay_bind',chatId:id,url:submitted.url});submittedURL=submitted.url;setWorkspace(current=>current?{...current,chat:{...current.chat,provider_url:submitted.url},chats:current.chats.map(chat=>chat.id===id?{...chat,provider_url:submitted.url}:chat)}:current)}
    setRelayPhase('Thinking…')
    const transcript=relayTranscript(visibleReply,toolsEnabled);let delivery=0
-   let toolRounds=0,protocolRepairs=0,boundURL=submittedURL,signInShown=false,credentialShown=false
+   let toolRounds=0,protocolRepairs=0,boundURL=submittedURL,signInShown=false,credentialShown=false,nextSignInAt=0
    while(!cancelRelay.current&&alive.current&&scope===epoch.current){
     await new Promise(resolve=>setTimeout(resolve,500))
     const result=await nativeRequest<{phase:string;text?:string;messages?:RelayMessage[];message?:string;needsLogin?:boolean;interaction?:boolean;credentialRequired?:boolean;url?:string;files?:{key:string;name:string}[]}>({action:'chatGPTRelayStatus',account:username})
@@ -281,7 +282,7 @@ export function SubscriptionChatView({username,active,sidebar,setSidebar}:{usern
      setRelayPhase(visibleReply?'Responding…':'Thinking…')
      if(visibleReply!==lastSavedPartial&&Date.now()-lastPartialAt>=2500){lastSavedPartial=visibleReply;lastPartialAt=Date.now();await record('submitted',visibleReply?'Responding…':'Thinking…')}
     }
-    setInteraction(result.phase==='interaction');if(result.phase==='interaction'){const duo=needsDuoApproval([result.text,result.message,visibleReply].filter(Boolean).join(' '),result.credentialRequired);setRelayPhase(duo?'Choose a verification method or complete your selected method.':'Website sign-in or approval needed.');if(!duo&&(!signInShown||(result.credentialRequired===true&&!credentialShown))&&(window.plannerNativeChatGPTRelayVersion||0)>=5){signInShown=true;credentialShown=result.credentialRequired===true;await nativeRequest({action:'chatGPTSiteSignIn',account:username,intent:'interaction'}).catch(()=>{setRelayPhase('Waiting for sign-in to finish…')})}continue}signInShown=false;credentialShown=false
+    setInteraction(result.phase==='interaction');if(result.phase==='interaction'){const duo=needsDuoApproval([result.text,result.message,visibleReply].filter(Boolean).join(' '),result.credentialRequired);setRelayPhase(duo?'Choose a verification method or complete your selected method.':'Website sign-in or approval needed.');if(!duo&&(!signInShown||(result.credentialRequired===true&&!credentialShown))&&Date.now()>=nextSignInAt&&(window.plannerNativeChatGPTRelayVersion||0)>=5){nextSignInAt=Date.now()+5000;try{await nativeRequest({action:'chatGPTSiteSignIn',account:username,intent:'interaction'});signInShown=true;credentialShown=result.credentialRequired===true}catch(e){setError(e instanceof Error?e.message:'Could not open website approval. Tap Finish sign-in to retry.')}}continue}signInShown=false;credentialShown=false
     if(result.phase==='completed'){
      if(visibleReply&&visibleReply!==lastSavedPartial){await record('submitted','Saving reply…');lastSavedPartial=visibleReply}
      let calls:ReturnType<typeof relayCalls>=null
