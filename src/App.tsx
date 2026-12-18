@@ -463,6 +463,12 @@ function CalendarApp({ username, onLogout }: { username: string; onLogout: () =>
     setDraft(tree(event))
   }
 
+  useEffect(()=>{
+    const open=(message:Event)=>{const {eventId,start}=(message as CustomEvent<{eventId:string;start:number}>).detail,event=events.find(item=>item.id===eventId);if(!event||!Number.isFinite(start))return;setCursor(new Date(start));setTab('calendar');openEdit(event,new Date(start))}
+    window.addEventListener('planner-open-checklist-event',open)
+    return()=>window.removeEventListener('planner-open-checklist-event',open)
+  },[events])
+
   function closeModal() {
     setDraft(null)
     setEditingId(null)

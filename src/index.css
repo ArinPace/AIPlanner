@@ -3724,3 +3724,11 @@ html body .checklist-sheet.is-fullscreen[open] { inset:0; width:100vw; height:10
 .checklist-sort-menu button { display:flex; align-items:center; justify-content:space-between; width:100%; border:0; border-radius:7px; padding:10px; background:transparent; color:inherit; font:inherit; text-align:left; cursor:pointer; }
 .checklist-sort-menu button:hover { background:var(--control-hover); }
 .checklist-sort-menu button[aria-checked=true] { color:var(--blue); }
+
+.checklist-sheet .checklist-scroll-title { font-size:28px; }
+.checklist-sheet li.has-time-link::after { display:none; }
+.checklist-time-link { flex:0 0 auto; align-self:flex-start; max-width:105px; white-space:normal; border:0; padding:4px 6px; margin-top:2px; border-radius:6px; background:color-mix(in srgb,var(--blue) 12%,var(--panel)); color:var(--blue); font:inherit; font-size:11px; line-height:1.4; text-align:center; cursor:pointer; }
+.checklist-time-link:hover { background:color-mix(in srgb,var(--blue) 20%,var(--panel)); }
+.checklist-time-link:focus-visible { outline:2px solid var(--blue); outline-offset:2px; }
+.checklist-time-link:disabled { cursor:default; }
+.checklist-time-link[hidden] { display:none; }

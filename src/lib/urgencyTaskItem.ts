@@ -60,6 +60,14 @@ export const UrgencyTaskItem=TaskItem.extend({
    const sync=(node:typeof props.node)=>{const n=urgency(node.attrs.urgency);if(input.value!==(n==null?'':String(n)))input.value=n==null?'':String(n);input.disabled=!props.editor.isEditable;input.setAttribute('aria-label','Urgency for '+(node.textContent.slice(0,100)||'checklist item'));input.style.backgroundColor='';input.style.borderColor='';input.style.color='';Object.assign(input.style,urgencyColor(n))}
    sync(props.node)
    view.dom.insertBefore(input,view.contentDOM || null)
+   const scheduled=document.createElement('button');scheduled.type='button';scheduled.className='checklist-time-link';scheduled.contentEditable='false'
+   const syncTime=()=>{const label=view.dom.getAttribute('data-scheduled-label')||'',eventId=view.dom.getAttribute('data-scheduled-event');scheduled.textContent=label;scheduled.hidden=!eventId;scheduled.title=view.dom.getAttribute('aria-description')||'';scheduled.setAttribute('aria-label','Open calendar event: '+label)}
+   scheduled.addEventListener('pointerdown',event=>event.preventDefault())
+   scheduled.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();const eventId=view.dom.getAttribute('data-scheduled-event'),start=Number(view.dom.getAttribute('data-scheduled-time'));if(eventId&&start)window.dispatchEvent(new CustomEvent('planner-open-checklist-event',{detail:{eventId,start}}))})
+   view.dom.appendChild(scheduled)
+   let destroyed=false;queueMicrotask(()=>{if(!destroyed)syncTime()})
+   const destroy=view.destroy;view.destroy=()=>{destroyed=true;destroy?.()}
+
    input.addEventListener('input',()=>{
     const position=props.getPos(),n=input.value===''?null:urgency(input.value)
     if(input.value!=='' && n==null){input.setCustomValidity('Enter a whole number from 0 to 99.');return}
@@ -88,9 +96,9 @@ export const UrgencyTaskItem=TaskItem.extend({
     if(node)props.editor.view.dispatch(props.editor.state.tr.setNodeMarkup(position,undefined,{...node.attrs,checked:checkbox.checked}).setMeta(SORT_CHECKLISTS,true).setMeta(CHECK_CHECKLISTS,true))
    },true)
    const update=view.update,stop=view.stopEvent,ignore=view.ignoreMutation
-   view.update=(node,...rest)=>{const accepted=update?.(node,...rest)??false;if(accepted)sync(node);return accepted}
-   view.stopEvent=event=>event.target===input || (stop?.(event)??false)
-   view.ignoreMutation=mutation=>mutation.target===input || (ignore?.(mutation)??false)
+   view.update=(node,...rest)=>{const accepted=update?.(node,...rest)??false;if(accepted){sync(node);queueMicrotask(()=>{if(!destroyed)syncTime()})}return accepted}
+   view.stopEvent=event=>(event.target===input||event.target===scheduled) || (stop?.(event)??false)
+   view.ignoreMutation=mutation=>(mutation.target===input||mutation.target===scheduled||scheduled.contains(mutation.target)) || (ignore?.(mutation)??false)
    return view
   }
  },
