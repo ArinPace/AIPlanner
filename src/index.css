@@ -3785,3 +3785,6 @@ html body .checklist-sheet.is-fullscreen[open] { inset:0; width:100vw; height:10
  .checklist-sheet.has-notes-sidebar .combined-checklist-row[data-long-task=false] .combined-row-editor { display:contents; }
  .checklist-sheet.has-notes-sidebar :is(li[data-long-task=false],.combined-checklist-row[data-long-task=false]) .checklist-time-link { grid-column:3; grid-row:1; justify-self:end; min-width:0; margin:0; }
 }
+@media (min-width:700px) and (any-hover:hover) and (any-pointer:fine) {
+ html:not([data-iphone-app=true]) .checklist-sheet > header { padding-top:16px; }
+}
