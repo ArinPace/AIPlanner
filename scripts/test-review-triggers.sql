@@ -8,6 +8,9 @@ begin
  on conflict(username) do update set task_updates=true,gmail=true,pending='{}',last_keys='{}',ready_at=null,first_pending_at=null;
  select sequence into baseline from public.planner_review_triggers where username='arin';
  update public.planner_review_triggers set dispatched_sequence=baseline where username='arin';
+ insert into public.planner_note_history(username,note_id,name,kind,changed_fields,"before","after",files_revision) values
+ ('arin','test-todo','Test','updated',array['content'],'{"content":"- [ ] [urgency:90] Test"}','{"content":"- [x] [urgency:90] Test"}',1),
+ ('arin','test-work','Test','updated',array['content'],'{"content":"- [ ] Work"}','{"content":"- [x] Work"}',2);
  marked=public.planner_mark_review_event('arin','task','test-revision-1','{"noteId":"test-todo","revision":1}');
  if not marked then raise exception 'First task change was not recorded';end if;
  marked=public.planner_mark_review_event('arin','task','test-revision-1','{"noteId":"test-todo","revision":1}');

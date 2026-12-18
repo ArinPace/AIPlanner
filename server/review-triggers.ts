@@ -16,10 +16,18 @@ function reviewableListContent(file:PlannerTextFile){
   return file.content.split('\n').filter((_,index)=>!omitted.has(index)).join('\n').trim()
  }catch{return file.content.trim()}
 }
+function reviewFingerprint(file:PlannerTextFile|undefined,urgentOnly:boolean){
+ if(!file)return JSON.stringify([[],urgentOnly?'':[]])
+ const content=reviewableListContent(file),rows=checklistItems(content),lines=content.split('\n')
+ const plain=(text:string)=>text.replace(/\[item:[^\]]+\]\s*/g,'').replace(/\[urgency:\d{1,2}\]\s*/g,'').replace(/[*_`~#]/g,'').replace(/\s+/g,' ').trim()
+ const tasks=rows.filter(row=>!urgentOnly||Number(lines[row.line].match(/\[urgency:(\d{1,2})\]/)?.[1]||0)>85).map(row=>JSON.stringify([row.checked,Number(lines[row.line].match(/\[urgency:(\d{1,2})\]/)?.[1]||0),plain(row.label)])).sort()
+ const taskLines=new Set(rows.map(row=>row.line))
+ return JSON.stringify([tasks,urgentOnly?'':lines.filter((_,index)=>!taskLines.has(index)).map(plain).filter(Boolean)])
+}
 export function taskListReviewSource(before:PlannerTextFile|undefined,after:PlannerTextFile):'task'|'work'|null{
  const source=after.systemRole==='work'||after.name==='Work'&&after.folderId===null?'work':after.systemRole==='todo'||after.format==='note'&&/^to[ -]?do(?: list)?$/i.test(after.name.trim())?'task':null
  if(!source)return null
- if((before?reviewableListContent(before):'')===reviewableListContent(after))return null
+ if(reviewFingerprint(before,source==='task')===reviewFingerprint(after,source==='task'))return null
  return source
 }
 export function workspaceReviewEvents(before:FilesState,after:FilesState){return after.files.flatMap(file=>{const source=taskListReviewSource(before.files.find(old=>old.id===file.id),file);return source?[{source,noteId:file.id}]:[]})}
