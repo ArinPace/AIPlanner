@@ -4,6 +4,7 @@ import {Decoration,DecorationSet} from '@tiptap/pm/view'
 import type {CalendarEvent} from '../types'
 import {expandEvents} from './recurrence'
 import {PlannerDate} from './timezone'
+export function isLongChecklistTask(text:string){return text.trim().split(/\s+/).length>5&&text.length>35}
 export type ScheduleLabels=Record<string,{text:string;title:string;timestamp?:number;minutes?:number;eventId?:string}>
 export function checklistSchedule(events:CalendarEvent[],noteId:string,now=new PlannerDate()):ScheduleLabels{
  const start=new PlannerDate(now);start.setDate(start.getDate()-7)
@@ -25,7 +26,7 @@ export const ChecklistSchedule=Extension.create<{labels:()=>ScheduleLabels;place
    const decorations:Decoration[]=[]
    state.doc.descendants((node,pos)=>{
     const schedule=labels()[node.attrs.checklistId]||(placeholder?{text:'--:--',title:'No calendar time assigned'}:undefined)
-    if(node.type.name==='taskItem'&&schedule)decorations.push(Decoration.node(pos,pos+node.nodeSize,{class:'eventId' in schedule&&schedule.eventId?'has-time-link':'','data-scheduled-label':schedule.text,'data-scheduled-event':'eventId' in schedule?schedule.eventId||'':'','data-task-length':String('minutes' in schedule?schedule.minutes??'':''),'data-scheduled-time':String('timestamp' in schedule?schedule.timestamp||'':''),'aria-description':schedule.title}))
+    if(node.type.name==='taskItem'&&schedule)decorations.push(Decoration.node(pos,pos+node.nodeSize,{'data-long-task':String(isLongChecklistTask(node.textContent)),class:'eventId' in schedule&&schedule.eventId?'has-time-link':'','data-scheduled-label':schedule.text,'data-scheduled-event':'eventId' in schedule?schedule.eventId||'':'','data-task-length':String('minutes' in schedule?schedule.minutes??'':''),'data-scheduled-time':String('timestamp' in schedule?schedule.timestamp||'':''),'aria-description':schedule.title}))
    })
    return DecorationSet.create(state.doc,decorations)
   }}})]

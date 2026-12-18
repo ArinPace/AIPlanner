@@ -3748,20 +3748,40 @@ html body .checklist-sheet.is-fullscreen[open] { inset:0; width:100vw; height:10
 /* Respond to the list's remaining width, including when its sidebar is open. */
 .checklist-pages-viewport { container:checklist-list / inline-size; }
 @container checklist-list (max-width:420px) {
- .checklist-sheet .apple-note-document li[data-checked],
- .checklist-sheet .combined-checklist-row { display:grid; grid-template-columns:18px 32px minmax(0,1fr); column-gap:9px; row-gap:4px; align-items:start; }
- .checklist-sheet .apple-note-document li[data-checked] > label,
- .checklist-sheet .combined-checklist-row > input[type=checkbox] { grid-column:1; grid-row:1; }
- .checklist-sheet .apple-note-document li[data-checked] > input.task-urgency,
- .checklist-sheet .combined-urgency-editor { grid-column:2; grid-row:1; }
- .checklist-sheet .apple-note-document li[data-checked] > div { grid-column:3; grid-row:1 / span 2; }
- .checklist-sheet .combined-row-editor { display:contents; }
- .checklist-sheet .combined-title-editor { grid-column:3; grid-row:1 / span 2; }
- .checklist-sheet .checklist-time-link,
- .checklist-sheet li[data-scheduled-label]:not(.has-time-link)::after { grid-column:1 / span 2; grid-row:2; justify-self:start; max-width:59px; min-width:0; margin:0; box-sizing:border-box; font-size:10px; padding:3px 4px; overflow-wrap:anywhere; }
- .checklist-sheet .combined-time { margin-left:0; }
+ .checklist-sheet.has-notes-sidebar .apple-note-document li[data-checked][data-long-task=true],
+ .checklist-sheet.has-notes-sidebar .combined-checklist-row[data-long-task=true] { display:grid; grid-template-columns:18px 32px minmax(0,1fr); grid-template-rows:26px minmax(0,1fr); column-gap:9px; row-gap:4px; align-items:start; }
+ .checklist-sheet.has-notes-sidebar .apple-note-document li[data-checked][data-long-task=true] > label,
+ .checklist-sheet.has-notes-sidebar .combined-checklist-row[data-long-task=true] > input[type=checkbox] { grid-column:1; grid-row:1; }
+ .checklist-sheet.has-notes-sidebar .apple-note-document li[data-checked][data-long-task=true] > input.task-urgency,
+ .checklist-sheet.has-notes-sidebar .combined-checklist-row[data-long-task=true] .combined-urgency-editor { grid-column:2; grid-row:1; }
+ .checklist-sheet.has-notes-sidebar .apple-note-document li[data-checked][data-long-task=true] > div { grid-column:3; grid-row:1 / span 2; }
+ .checklist-sheet.has-notes-sidebar .combined-checklist-row[data-long-task=true] .combined-row-editor { display:contents; }
+ .checklist-sheet.has-notes-sidebar .combined-checklist-row[data-long-task=true] .combined-title-editor { grid-column:3; grid-row:1 / span 2; }
+ .checklist-sheet.has-notes-sidebar :is(li[data-long-task=true],.combined-checklist-row[data-long-task=true]) .checklist-time-link,
+ .checklist-sheet.has-notes-sidebar li[data-scheduled-label][data-long-task=true]:not(.has-time-link)::after { grid-column:1 / span 2; grid-row:2; justify-self:start; max-width:59px; min-width:0; margin:0; box-sizing:border-box; font-size:10px; padding:3px 4px; overflow-wrap:anywhere; }
+ .checklist-sheet.has-notes-sidebar .combined-checklist-row[data-long-task=true] .combined-time { margin-left:0; }
 }
 @media(max-width:600px) {
  .checklist-sheet { --checklist-sidebar-width:136px; }
  .checklist-sheet .checklist-notes-sidebar button { font-size:14px; white-space:nowrap; }
+}
+
+@media(max-width:600px) {
+ .checklist-sheet.has-notes-sidebar .checklist-sheet-actions { margin-left:calc(var(--checklist-sidebar-width) - var(--checklist-content-inset) - 24px + 8px); min-width:0; gap:0; flex:1; justify-content:space-between; }
+ .checklist-sheet.has-notes-sidebar .checklist-sheet-actions :is(.icon-btn,.checklist-add-item,.apple-toolbar-trailing button) { min-width:22px; width:22px; height:30px; }
+ .checklist-sheet.has-notes-sidebar .checklist-sheet-toolbar { gap:0; }
+}
+@container checklist-list (max-width:420px) {
+ .checklist-sheet.has-notes-sidebar :is(li[data-long-task=false],.combined-checklist-row[data-long-task=false]) .checklist-time-link { max-width:72px; font-size:10px; }
+}
+@container checklist-list (max-width:240px) {
+ .checklist-sheet.has-notes-sidebar :is(li[data-checked][data-long-task=false],.combined-checklist-row[data-long-task=false]) { display:grid; grid-template-columns:18px 32px minmax(0,1fr); gap:4px 9px; }
+ .checklist-sheet.has-notes-sidebar li[data-long-task=false] > label,
+ .checklist-sheet.has-notes-sidebar .combined-checklist-row[data-long-task=false] > input[type=checkbox] { grid-column:1; grid-row:1; }
+ .checklist-sheet.has-notes-sidebar li[data-long-task=false] > input.task-urgency,
+ .checklist-sheet.has-notes-sidebar .combined-checklist-row[data-long-task=false] .combined-urgency-editor { grid-column:2; grid-row:1; }
+ .checklist-sheet.has-notes-sidebar li[data-long-task=false] > div,
+ .checklist-sheet.has-notes-sidebar .combined-checklist-row[data-long-task=false] .combined-title-editor { grid-column:2 / span 2; grid-row:2; }
+ .checklist-sheet.has-notes-sidebar .combined-checklist-row[data-long-task=false] .combined-row-editor { display:contents; }
+ .checklist-sheet.has-notes-sidebar :is(li[data-long-task=false],.combined-checklist-row[data-long-task=false]) .checklist-time-link { grid-column:3; grid-row:1; justify-self:end; min-width:0; margin:0; }
 }
