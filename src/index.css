@@ -3732,3 +3732,9 @@ html body .checklist-sheet.is-fullscreen[open] { inset:0; width:100vw; height:10
 .checklist-time-link:focus-visible { outline:2px solid var(--blue); outline-offset:2px; }
 .checklist-time-link:disabled { cursor:default; }
 .checklist-time-link[hidden] { display:none; }
+
+.checklist-sheet { --checklist-sidebar-width:clamp(112px,24vw,220px); }
+.checklist-sheet.has-notes-sidebar::before { content:''; position:absolute; top:0; bottom:0; left:calc(var(--checklist-sidebar-width) - 1px); width:1px; background:var(--line); pointer-events:none; z-index:2; }
+.checklist-sheet .checklist-notes-sidebar { flex-basis:var(--checklist-sidebar-width); border-right:0; padding-inline:calc(var(--checklist-content-inset) - 10px); }
+:root[data-theme] .combined-checklist .combined-title-editor { background:transparent; border:0; box-shadow:none; }
+:root[data-theme] .combined-checklist .combined-title-editor:focus-visible { box-shadow:0 1px var(--blue); }

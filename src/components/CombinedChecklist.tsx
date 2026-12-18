@@ -15,7 +15,7 @@ function CombinedRowEditor({row,busy,onSave}:{row:{note:PlannerTextFile;index:nu
  async function commit(){if(saving.current||busy)return;const value=text.trim(),score=urgency===''?null:Number(urgency);if(!value||score!==null&&(!Number.isInteger(score)||score<0||score>99))return;if(value===row.text&&score===row.urgency){editing.current=false;return}saving.current=true;try{await onSave(value,score);editing.current=false}finally{saving.current=false}}
  return <div className="combined-row-editor" onFocus={()=>{editing.current=true}} onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget))void commit().catch(()=>{})}}>
   <input className="combined-urgency-editor" aria-label={'Urgency for '+row.text} type="number" min="0" max="99" value={urgency} placeholder="–" style={urgencyColor(urgency===''?null:Number(urgency))} disabled={busy} onChange={e=>setUrgency(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();title.current?.focus()}}}/>
-  <textarea ref={title} className="combined-title-editor" aria-label={'Edit '+row.text} rows={1} value={text} style={{textDecoration:row.checked?'line-through':undefined}} disabled={busy} onChange={e=>setText(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();void commit().catch(()=>{})}}}/>
+  <textarea ref={title} className="combined-title-editor" aria-label={'Edit '+row.text} rows={1} value={text} style={{backgroundColor:'transparent',textDecoration:row.checked?'line-through':undefined}} disabled={busy} onChange={e=>setText(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();void commit().catch(()=>{})}}}/>
  </div>
 }
 export function CombinedChecklist({active,events}:{active:boolean;events:CalendarEvent[]}){
