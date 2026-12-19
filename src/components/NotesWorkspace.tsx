@@ -24,7 +24,7 @@ export function NotesWorkspace({active=true,calendarEvents=[],standalone=false,s
     {renaming&&<div className="apple-note-location"><label>Name<input autoFocus aria-label="Note name" maxLength={100} value={draft.name} onChange={event=>onChange({...draft,name:event.target.value})}/></label><button type="button" onClick={()=>setRenaming(false)}>Done</button></div>}
     {location&&<div className="apple-note-location"><label>Move to<select aria-label="Note folder" value={draft.folderId || ''} onChange={e=>onMove(e.target.value || null)}><option value="">Files (no folder)</option>{state.folders.map(f=><option key={f.id} value={f.id}>{folderPath(state.folders,f.id).map(f=>f.name).join(' / ')}</option>)}</select></label><button type="button" onClick={()=>setLocation(false)}>Done</button></div>}
     <span className="sr-only" role="status">{copied?'Copied':busy?'Saving...':error?'Could not save':dirty?'Unsaved changes':notice || 'All changes saved'}</span>{notice.includes('Version History')&&<p className="quiet" role="status">{notice}</p>}{error&&<p className="apple-note-error" role="alert">{error}</p>}
-   </>:<div className="apple-note-placeholder"><NoteIcon name="compose" size={40}/><h2>No Note Selected</h2><p>Choose a note or start a new one.</p><button type="button" onClick={onNew}>New Note</button></div>}
+   </>:<div className="apple-note-placeholder"><p>Choose a file</p>{error&&<p className="apple-note-error" role="alert">{error}</p>}</div>}
   </section>
  </section>
 }

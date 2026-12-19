@@ -3820,3 +3820,9 @@ html body .checklist-sheet.is-fullscreen[open] { inset:0; width:100vw; height:10
 .sidebar-file-row .folder-nav { flex:1; min-width:0; }
 .sidebar-file-row > .files-select-box,.folder-tree-row > .files-select-box { margin-left:4px; }
 .files-bulk-toolbar:empty { display:none; }
+
+.files-sidebar-search input { appearance:none; -webkit-appearance:none; border:1px solid var(--line); border-radius:8px; background:var(--panel); color:var(--text); font:inherit; }
+.files-sidebar .folder-nav span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.files-sidebar .files-sidebar-heading { gap:4px; }
+.files-sidebar-selection { display:flex; flex-direction:column; align-items:flex-start; gap:8px; padding:4px; font-size:12px; }
+.apple-note-title { text-overflow:ellipsis; }
