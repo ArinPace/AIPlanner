@@ -1,5 +1,5 @@
 # Repair the existing guest without the Multipass daemon or re-enrollment.
-param([switch]$Diagnose,[switch]$RepairDns,[switch]$RepairOrigin)
+param([switch]$Diagnose,[switch]$RepairDns,[switch]$RepairOrigin,[switch]$RepairSandbox)
 $ErrorActionPreference = 'Stop'
 $vmName = 'planner-arin'
 $admin = [Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())
@@ -97,6 +97,12 @@ echo 'DNS and HTTPS verified. DNS configuration will survive reboot.'
     $encoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($dnsRepair.Replace("`r`n","`n")))
     & $ssh @options ('ubuntu@'+$address) ('echo '+$encoded+' | base64 -d | sudo bash')
     if ($LASTEXITCODE -ne 0) { throw 'DNS/HTTPS verification failed; previous resolver settings restored. Worker was not restarted.' }
+  }
+  if ($RepairSandbox) {
+    $sandboxSource = (Invoke-WebRequest -UseBasicParsing 'https://raw.githubusercontent.com/ArinPace/AIPlanner/94c1cf2ebbfdcc8c7a209d9d8b22354be9c2f2ec/worker/configure-sandbox.sh').Content
+    $encodedSandbox = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($sandboxSource.Replace("`r`n","`n")))
+    & $ssh @options ('ubuntu@'+$address) ('echo '+$encodedSandbox+' | base64 -d | sudo bash')
+    if ($LASTEXITCODE -ne 0) { throw 'Sandbox prerequisite repair failed. Workspace isolation remains enabled; inspect the output above.' }
   }
   if ($Diagnose) {
     & $ssh @options ('ubuntu@'+$address) 'sudo systemctl status planner-worker.service --no-pager --lines=8; sudo journalctl -u planner-worker.service -n 35 --no-pager; df -h /; date -u; curl -I --max-time 15 https://flowgetapp.vercel.app'

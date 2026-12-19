@@ -44,6 +44,7 @@ export const browserActionSchema={tabId:tab,action:z.enum(['click','hover','fill
 export class InteractiveBrowser {
  constructor({enabled,sources,connect,profiles=async()=>({}),resolveUrl=x=>x,workspace,browserTask=null}){Object.assign(this,{enabled,sources,connect,profiles,resolveUrl,workspace,browserTask});this.tabs=new Map();this.external=new Map();for(const value of browserTask?.urls||[]){const href=publicBrowserUrl(value);this.external.set(href,href)}}
  async use(id,fn){
+  if(!this.tabs.has(id)&&id.startsWith('tab-'))await this.tabsList()
   const entry=this.tabs.get(id);if(!entry)throw Error('Unknown tab. Open it with browser_navigate or browser_tabs first.')
   const connection=await this.connect(entry.route,await this.profiles())
   try{
@@ -58,7 +59,7 @@ export class InteractiveBrowser {
  async targetId(page){const session=await page.context().newCDPSession(page);try{return (await session.send('Target.getTargetInfo')).targetInfo.targetId}finally{await session.detach()}}
  async adopt(page,route,context){
   const marker=await this.targetId(page)
-  const id=randomUUID();this.tabs.set(id,{route,index:context.pages().indexOf(page),marker,refs:new Map(),epoch:0});return id
+  const id='tab-'+marker;this.tabs.set(id,{route,index:context.pages().indexOf(page),marker,refs:new Map(),epoch:0});return id
  }
  allowed(href){try{return enabledBrowserUrl(href,this.enabled,this.sources)}catch(error){if(this.external.has(publicBrowserUrl(href)))return publicBrowserUrl(href);throw error}}
  rememberReadLinks(result,route){

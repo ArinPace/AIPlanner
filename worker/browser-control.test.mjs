@@ -63,6 +63,10 @@ test('real Chromium MCP flow keeps tabs, clicks Sleep, hovers canvas, captures p
   assert.equal(tools.tools.find(t=>t.name==='browser_action').annotations.readOnlyHint,false)
   let state=await call('browser_navigate',{url:sources.whoop}),tabId=state.tabId
   assert(!JSON.stringify(state).includes('fixture-secret'))
+  const recreated=new InteractiveBrowser({enabled:['whoop'],sources,connect:async()=>chromium.connectOverCDP('http://127.0.0.1:'+port),workspace:directory})
+  assert.equal((await recreated.snapshot({tabId})).tabId,tabId,'A new tool process recovers the same real tab without stale references')
+  await assert.rejects(()=>recreated.snapshot({tabId:'tab-does-not-exist'}),/Unknown tab/)
+
   const unchanged=await call('browser_wait_for_change',{tabId,fingerprint:state.watchFingerprint,timeoutSeconds:1});assert.equal(unchanged.changed,false)
   await context.pages().find(page=>page.url()===sources.whoop).evaluate(()=>setTimeout(()=>{const p=document.createElement('p');p.textContent='New practice question';document.body.append(p)},100))
   const waitingAt=Date.now();state=await call('browser_wait_for_change',{tabId,fingerprint:unchanged.watchFingerprint,timeoutSeconds:5});assert.equal(state.changed,true);assert(Date.now()-waitingAt<2000);assert(state.frames[0].text.includes('New practice question'))
