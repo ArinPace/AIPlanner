@@ -14,7 +14,7 @@ try{
  await page.getByRole('textbox',{name:'Note title',exact:true}).waitFor()
  assert.equal(await page.getByRole('button',{name:'Edit Beta',exact:true}).count(),0)
  assert.equal(await page.getByRole('button',{name:'Open file Beta',exact:true}).locator('svg').count(),0,'Default notes have no icon')
- assert.equal(await page.locator('.files-sidebar-heading').evaluate(el=>getComputedStyle(el).justifyContent),'flex-end')
+ assert.equal(await page.locator('.files-sidebar-heading').evaluate(el=>getComputedStyle(el).justifyContent),'flex-start')
  await page.getByRole('button',{name:'Open file Beta',exact:true}).click()
  await page.waitForFunction(()=>document.querySelector('[aria-label="Note title"]')?.value==='Beta')
  await page.getByRole('textbox',{name:'Note title',exact:true}).fill('Beta renamed')
