@@ -1911,7 +1911,7 @@ textarea {
 .files-sidebar-toggle { display:inline-flex; align-items:center; justify-content:center; gap:8px; align-self:flex-start; margin-bottom:12px; }
 .files-sidebar-toggle svg { display:block; flex-shrink:0; }
 .folder-tree-row { display: flex; align-items: center; min-width: 0; }
-.folder-tree-row .folder-nav { min-width: 0; flex: 1; padding-left: 5px; }
+.folder-tree-row .folder-nav { min-width: 0; flex: 1; padding-left: 24px; }
 .folder-disclosure, .folder-disclosure-space { flex: 0 0 24px; width: 24px; }
 .folder-disclosure { border: 0; background: transparent; height: 32px; border-radius: 4px; }
 .folder-disclosure:hover { background: var(--control-hover); }
@@ -3834,7 +3834,7 @@ html body .checklist-sheet.is-fullscreen[open] { inset:0; width:100vw; height:10
 .file-appearance-popover .tag-form { margin:0; }
 .file-appearance-popover fieldset { display:grid; gap:8px; margin:0; padding:0; border:0; min-width:0; }
 .file-appearance-popover input[type=text] { box-sizing:border-box; }
-.file-appearance-popover .accent { color:var(--blue); }
+.file-appearance-popover .text-btn.accent { color:#fff; }
 .files-drag-ghost { position:fixed; z-index:200; pointer-events:none; box-sizing:border-box; display:flex; align-items:center; padding:12px 20px; border:1px solid var(--line); border-radius:10px; background:var(--panel); color:var(--text); box-shadow:0 12px 30px #0005; transform:scale(1.025); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .files-sidebar .is-file-lifted { opacity:.35; pointer-events:none; }
 .files-sidebar .is-file-drop-target { background:var(--blue-soft); outline:1px solid var(--blue); outline-offset:-1px; border-radius:6px; }

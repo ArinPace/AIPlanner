@@ -1,6 +1,5 @@
 import {useFileDrag} from './useFileDrag'
 import {orderedFiles,type SidebarSort} from '../lib/fileNavigation'
-import {FolderChevron} from './FolderChevron'
 import { useRef, useState, type CSSProperties, type DragEvent, type ReactNode } from 'react'
 import {isVisiblePlannerFile,type FilesState} from '../lib/files'
 import { navigationFolders } from '../lib/fileActions'
@@ -8,8 +7,8 @@ import { SelectItemsIcon, TrashIcon } from './Icons'
 import {FileTypeIcon} from './FileTypeIcon'
 
 export const FILE_DRAG = 'application/x-ai-planner-items'
-export function FilesSidebar({ selectedItemId,state, folderId, bin, count, busy, collapsed, onCollapse, onOpen, onItem, onBin, addButton, query, onSearch, selecting, onToggleSelection, selectionControls, renderSelection, sort, onToggleSort, selectedIds, onEdit, onMoveItems, onTrash, onMove }: {
-  sort:SidebarSort; onToggleSort:()=>void; selectedItemId?: string; state: FilesState; folderId: string | null; bin: boolean; count?: number; busy: boolean
+export function FilesSidebar({ selectedItemId,selectedItemName,state, folderId, bin, count, busy, collapsed, onCollapse, onOpen, onItem, onBin, addButton, query, onSearch, selecting, onToggleSelection, selectionControls, renderSelection, sort, onToggleSort, selectedIds, onEdit, onMoveItems, onTrash, onMove }: {
+  sort:SidebarSort; onToggleSort:()=>void; selectedItemId?: string; selectedItemName?:string; state: FilesState; folderId: string | null; bin: boolean; count?: number; busy: boolean
   collapsed: Set<string>; onCollapse: (id: string) => void
   onOpen: (id: string | null) => void; onBin: () => void; addButton: ReactNode; query:string; onSearch:(query:string)=>void; selecting:boolean; onToggleSelection:()=>void; selectionControls:ReactNode; renderSelection:(item:{id:string;name:string})=>ReactNode
   onItem: (id: string) => void
@@ -28,7 +27,8 @@ export function FilesSidebar({ selectedItemId,state, folderId, bin, count, busy,
   const items=[...orderedFiles(state.files.filter(isVisiblePlannerFile),sort),...orderedFiles(state.documents??[],sort)];const matches=(name:string)=>query.trim().toLowerCase().split(/\s+/).every(term=>name.toLowerCase().includes(term))
   function editButton(id:string,name:string){return <button type="button" className="icon-btn sidebar-item-edit" aria-label={'Edit '+name} title="Edit name and color" disabled={busy} onClick={event=>onEdit(id,event.currentTarget)}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 5 4 4M4 20l5-1L20 8a2.8 2.8 0 0 0-4-4L5 15z"/></svg></button>}
   function fileRow(item:typeof items[number],depth:number) {
-    return <div key={item.id} className={'sidebar-file-row'+(moving.liftedId===item.id?' is-file-lifted':'')} {...moving.rowProps(item.id,item.name)}>{selecting&&renderSelection(item)}<button type="button" className={'folder-nav sidebar-file '+(selectedItemId===item.id?'is-active':'')} aria-current={selectedItemId===item.id?'page':undefined} style={{paddingLeft:24+Math.min(depth,8)*12}} title={item.name} aria-label={'Open file '+item.name} onClick={()=>onItem(item.id)}>{'content' in item?<FileTypeIcon note={item.format==='note'} size={18} color={item.color}/>:<svg style={{color:item.color}} width="18" height="20" viewBox="0 0 20 24" fill="none" aria-hidden="true"><path d="M4 2h8l5 5v15H4zM12 2v6h5" stroke="currentColor" strokeWidth="1.4"/></svg>}<span>{item.name}</span></button>{editButton(item.id,item.name)}</div>
+    const name=selectedItemId===item.id&&selectedItemName?.trim()?selectedItemName:item.name
+    return <div key={item.id} className={'sidebar-file-row'+(moving.liftedId===item.id?' is-file-lifted':'')} {...moving.rowProps(item.id,item.name)}>{selecting&&renderSelection(item)}<button type="button" className={'folder-nav sidebar-file '+(selectedItemId===item.id?'is-active':'')} aria-current={selectedItemId===item.id?'page':undefined} style={{paddingLeft:24+Math.min(depth,8)*12}} title={name} aria-label={'Open file '+name} onClick={()=>onItem(item.id)}>{'content' in item?<FileTypeIcon note={item.format==='note'} size={18} color={item.color}/>:<svg style={{color:item.color}} width="18" height="20" viewBox="0 0 20 24" fill="none" aria-hidden="true"><path d="M4 2h8l5 5v15H4zM12 2v6h5" stroke="currentColor" strokeWidth="1.4"/></svg>}<span>{name}</span></button>{!('content' in item&&item.format==='note')&&editButton(item.id,item.name)}</div>
   }
   return <><aside className={'files-sidebar'+(moving.target==='root'?' is-file-drop-target':'')} aria-label="Folders" style={{'--files-sidebar-width':width+'px'} as CSSProperties}>
     <label className="files-search files-sidebar-search"><span className="sr-only">Search files and folders</span><input type="search" placeholder="Search files…" value={query} onChange={event=>onSearch(event.target.value)}/></label>
@@ -48,11 +48,9 @@ export function FilesSidebar({ selectedItemId,state, folderId, bin, count, busy,
     {moving.liftedId&&<div className={'files-root-drop'+(moving.target==='root'?' is-file-drop-target':'')}>Move to top level</div>}
     <nav className="folder-navigation" aria-label="Browse folders">{items.filter(item=>query.trim()?matches(item.name):item.folderId===null).map(item=>fileRow(item,0))}{navigationFolders(state,collapsed,sort).filter(({folder})=>!query.trim()||matches(folder.name)).map(({folder,path}) => {
       const files=items.filter(item=>item.folderId===folder.id)
-      const children=state.folders.some(f=>f.parentId===folder.id) || files.length>0
       return <div key={folder.id}><div {...target(folder.id)} data-files-folder={folder.id} className={'folder-tree-row'+(moving.liftedId===folder.id?' is-file-lifted':'')+(moving.target===folder.id?' is-file-drop-target':'')} {...moving.rowProps(folder.id,folder.name)} style={{paddingLeft:Math.min(path.length-1,8)*12}}>
         {selecting&&renderSelection(folder)}
-        {children ? <button className="folder-disclosure" aria-label={(collapsed.has(folder.id)?'Expand ':'Collapse ')+folder.name} aria-expanded={!collapsed.has(folder.id)} onClick={()=>onCollapse(folder.id)}><FolderChevron open={!collapsed.has(folder.id)}/></button> : <span className="folder-disclosure-space"><FolderChevron/></span>}
-        <button className={'folder-nav '+(!bin && folderId===folder.id?'is-active':'')} title={path.map(f=>f.name).join(' / ')} onClick={()=>onOpen(folder.id)}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" fill={folder.color} fillOpacity=".16" stroke={folder.color} strokeWidth="1.6"/></svg><span>{folder.name}</span></button>{editButton(folder.id,folder.name)}
+        <button className={'folder-nav '+(!bin && folderId===folder.id?'is-active':'')} title={path.map(f=>f.name).join(' / ')} aria-expanded={!collapsed.has(folder.id)} onClick={()=>{if(!collapsed.has(folder.id))onCollapse(folder.id);else onOpen(folder.id)}}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" fill={folder.color} fillOpacity=".16" stroke={folder.color} strokeWidth="1.6"/></svg><span>{folder.name}</span></button>{editButton(folder.id,folder.name)}
       </div>{!query.trim()&&!collapsed.has(folder.id) && files.map(item=>fileRow(item,path.length))}</div>
     })}</nav>
   </aside><div className={'files-sidebar-resizer'+(resizing?' is-resizing':'')} role="separator" aria-label="Resize Files sidebar" aria-orientation="vertical" aria-valuemin={180} aria-valuemax={480} aria-valuenow={Math.round(width)} tabIndex={0}
