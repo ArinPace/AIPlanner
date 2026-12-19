@@ -1,3 +1,4 @@
+import {ColorPicker} from './ColorPicker'
 import {TagDeletePopover} from './TagDeletePopover'
 import {eventAppearance} from '../lib/eventAppearance'
 import {ScreenTimeIcon} from './Icons'
@@ -6,7 +7,7 @@ import {replicaContext} from '../lib/localReplica'
 import { TagChart } from './TagChart'
 import { useLayoutEffect,useRef,useState, type FormEvent,type CSSProperties } from 'react'
 import type { CalendarEvent, CalendarView, Tag } from '../types'
-import { nextTagColor, TAG_COLOR_GROUPS } from '../lib/colors'
+import { nextTagColor } from '../lib/colors'
 import { PlusIcon, TrashIcon } from './Icons'
 import type {ScheduleType} from '../lib/eventType'
 import {FixedCalendarSync} from './FixedCalendarSync'
@@ -141,22 +142,7 @@ export function Sidebar({
               maxLength={24}
               autoFocus
             />
-            <div className="tag-color-palette" role="group" aria-label="Tag color">
-             {TAG_COLOR_GROUPS.map(group=><div key={group.name} className="color-row" role="group" aria-label={group.name}>
-              {group.colors.map((swatch) => (
-                <button
-                  key={swatch}
-                  type="button"
-                  className={`color-dot ${color === swatch ? 'is-selected' : ''}`}
-                  style={{ background: swatch }}
-                  aria-label={`Use color ${swatch}`}
-                  aria-pressed={color===swatch}
-                  onClick={() => setColor(swatch)}
-                />
-              ))}
-             </div>)}
-            </div>
-            <label className="tag-custom-color">Custom color<input type="color" aria-label="Custom tag color" value={color} onChange={event=>setColor(event.target.value)}/><span>{color}</span></label>
+            <ColorPicker color={color} onChange={setColor}/>
             <label className="tag-translucence"><input type="checkbox" checked={translucent} onChange={event=>setTranslucent(event.target.checked)}/>Translucent events</label>
             <div className="tag-form-actions">{supportsScreenTime()&&<button type="button" className="icon-btn" aria-label="Screen Time for tag" title="Screen Time for this tag" disabled={!name.trim()} onClick={()=>openTagScreenTime(editing||draftTagId,name.trim())}><ScreenTimeIcon/></button>}
               <button type="button" className="text-btn" onClick={() => setAdding(false)}>

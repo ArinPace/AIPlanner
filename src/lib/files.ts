@@ -15,6 +15,7 @@ export interface PlannerFolder {
 }
 
 export interface PlannerTextFile {
+  color?: string
   contentLoaded?: boolean
   systemRole?: 'goals'|'todo'|'work'
   format?: 'note'
@@ -40,6 +41,7 @@ export interface FilesState {
 }
 
 export interface PlannerDocument {
+  color?: string
   id: string
   folderId: string | null
   name: string
@@ -87,7 +89,8 @@ export function validateFilesState(value: unknown, maxBytes = FILES_ACCOUNT_MAX_
   if (state.folders.length > 2000 || state.files.length > 5000) throw new Error('Too many folders or files.')
   const ids = new Set<string>()
   const names = new Set<string>()
-  function checkItem(item: { id: string; name: string; updatedAt: string }, parent: string | null, kind: string) {
+  function checkItem(item: { id: string; name: string; updatedAt: string; color?:string }, parent: string | null, kind: string) {
+    if(item.color!==undefined&&(typeof item.color!=='string'||!/^#[0-9a-f]{6}$/i.test(item.color)))throw new Error('Choose a valid color.')
     if (typeof item.id !== 'string' || !item.id || item.id.length > 100 || ids.has(item.id)) throw new Error('Invalid or duplicate item ID.')
     ids.add(item.id)
     if (typeof item.name !== 'string' || !item.name.trim() || item.name !== item.name.trim() || item.name.length > 100 || (/[/\\]/.test(item.name) || [...item.name].some((character) => character.charCodeAt(0) < 32))) {

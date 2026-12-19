@@ -1,0 +1,4 @@
+import {TAG_COLOR_GROUPS} from '../lib/colors'
+export function ColorPicker({color,onChange,label='Tag color',customLabel='Custom tag color'}:{color:string;onChange:(color:string)=>void;label?:string;customLabel?:string}){
+ return <><div className="tag-color-palette" role="group" aria-label={label}>{TAG_COLOR_GROUPS.map(group=><div key={group.name} className="color-row" role="group" aria-label={group.name}>{group.colors.map(swatch=><button key={swatch} type="button" className={'color-dot'+(color===swatch?' is-selected':'')} style={{background:swatch}} aria-label={'Use color '+swatch} aria-pressed={color===swatch} onClick={()=>onChange(swatch)}/>)}</div>)}</div><label className="tag-custom-color">Custom color<input type="color" aria-label={customLabel} value={color} onChange={event=>onChange(event.target.value)}/><span>{color}</span></label></>
+}
