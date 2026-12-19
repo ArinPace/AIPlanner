@@ -3788,3 +3788,16 @@ html body .checklist-sheet.is-fullscreen[open] { inset:0; width:100vw; height:10
 @media (min-width:700px) and (any-hover:hover) and (any-pointer:fine) {
  html:not([data-iphone-app=true]) .checklist-sheet > header { padding-top:16px; }
 }
+
+/* Match Files to the usable desktop viewport; mobile keeps its navigation space. */
+.files-sidebar-resizer { display:none; }
+.folder-card-open { align-items:center; }
+.folder-disclosure, .folder-disclosure-space { display:inline-flex; align-items:center; justify-content:center; padding:0; }
+@media (min-width:700px) and (any-hover:hover) and (any-pointer:fine) {
+ html:not([data-iphone-app=true]) .app-shell > .files-tab-panel { padding-bottom:0; }
+ html:not([data-iphone-app=true]) .files-workspace .files-sidebar { box-sizing:border-box; width:var(--files-sidebar-width,264px); flex-basis:var(--files-sidebar-width,264px); max-width:calc(100% - 280px); }
+ html:not([data-iphone-app=true]) .files-sidebar-resizer { display:block; flex:0 0 8px; width:8px; margin-inline:-4px; align-self:stretch; position:relative; z-index:6; cursor:col-resize; touch-action:none; }
+ .files-sidebar-resizer::after { content:''; position:absolute; inset:0 3px; background:transparent; transition:background .12s; }
+ .files-sidebar-resizer:is(:hover,:focus-visible,.is-resizing)::after { background:var(--muted); }
+ .files-workspace:has(.files-sidebar-resizer.is-resizing) { user-select:none; cursor:col-resize; }
+}
