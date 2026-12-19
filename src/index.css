@@ -3808,3 +3808,15 @@ html body .checklist-sheet.is-fullscreen[open] { inset:0; width:100vw; height:10
 .files-items-list > .files-selection-row { padding:4px 10px 4px 4px; }
 .files-items-list > .files-selection-row .text-file-row { padding:14px; border:0; background:transparent; align-items:center; }
 .files-selection-row > .text-btn { font-size:12px; }
+
+.apple-notes-content.unified-note-editor { grid-template-rows:minmax(0,1fr); }
+.apple-notes-content.unified-note-editor > .apple-note-detail { grid-row:1; }
+.files-sidebar-search { flex:0 0 auto; min-width:0; width:100%; }
+.files-sidebar-search input { box-sizing:border-box; width:100%; min-width:0; padding:9px 10px; }
+.files-sidebar .files-sidebar-heading { padding:0; justify-content:space-between; }
+.files-sidebar-heading .files-sidebar-add { margin-left:auto; }
+.files-sidebar > .text-btn { align-self:flex-start; font-size:12px; }
+.sidebar-file-row { display:flex; align-items:center; min-width:0; }
+.sidebar-file-row .folder-nav { flex:1; min-width:0; }
+.sidebar-file-row > .files-select-box,.folder-tree-row > .files-select-box { margin-left:4px; }
+.files-bulk-toolbar:empty { display:none; }

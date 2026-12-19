@@ -113,3 +113,7 @@ export function CheckIcon({size=20,className}:IconProps) {
 export function WindIcon({size=24,className}:IconProps) {
  return <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 16c-4-7 2-14 9-12 7 2 9 11 3 15-4 3-10 0-9-5 .7-3.6 5-5 7-2 1.2 1.8-.2 4-2 3" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"/></svg>
 }
+
+export function SelectItemsIcon({size=20,className}:IconProps) {
+ return <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="m7 12 3 3 7-7"/></svg>
+}
