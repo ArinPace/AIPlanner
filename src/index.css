@@ -3801,3 +3801,10 @@ html body .checklist-sheet.is-fullscreen[open] { inset:0; width:100vw; height:10
  .files-sidebar-resizer:is(:hover,:focus-visible,.is-resizing)::after { background:var(--muted); }
  .files-workspace:has(.files-sidebar-resizer.is-resizing) { user-select:none; cursor:col-resize; }
 }
+
+.files-title-row > .files-actions { margin-left:auto; }
+.files-selection-buttons { display:flex; flex-direction:column; align-items:stretch; gap:8px; }
+.files-items-list > :is(.files-selection-row,.document-row) { border:1px solid var(--line); border-radius:12px; margin-bottom:10px; background:var(--panel); }
+.files-items-list > .files-selection-row { padding:4px 10px 4px 4px; }
+.files-items-list > .files-selection-row .text-file-row { padding:14px; border:0; background:transparent; align-items:center; }
+.files-selection-row > .text-btn { font-size:12px; }
