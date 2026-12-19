@@ -3874,3 +3874,6 @@ html body .checklist-sheet.is-fullscreen[open] { inset:0; width:100vw; height:10
 .note-find-bar button:hover { background:var(--blue-soft); }
 .note-find-match { background:#e9c54a55; }
 .note-find-match.is-current { background:#e9a52acc; color:#17191c; }
+
+.file-appearance-popover .tag-form-actions { flex-wrap:wrap; }
+.file-appearance-popover .file-appearance-trash { color:var(--red,#d14b45); margin-right:auto; }

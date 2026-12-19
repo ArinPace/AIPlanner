@@ -2,7 +2,7 @@ import {chromium} from 'playwright-core'
 import fs from 'node:fs'
 import assert from 'node:assert/strict'
 const name='file-navigation-'+process.pid+'.html'
-fs.writeFileSync(name,`<div id="root"></div><script type="module">import React from 'react';import {createRoot} from 'react-dom/client';import {FilesView} from '/src/components/FilesView.tsx';import * as api from '/src/lib/api.ts';import '/src/index.css';api.setToken('file-navigation-test');createRoot(document.getElementById('root')).render(React.createElement('div',{className:'app-shell'},React.createElement(FilesView,{username:'navigation-test',active:true,sidebar:true,setSidebar:()=>{},onUnsavedChange:()=>{}})));</script>`)
+fs.writeFileSync(name,`<div id="root"></div><script type="module">import React from 'react';import {createRoot} from 'react-dom/client';import {FilesView} from '/src/components/FilesView.tsx';import * as api from '/src/lib/api.ts';import '/src/index.css';import '/src/theme.css';document.documentElement.dataset.theme='dark';api.setToken('file-navigation-test');createRoot(document.getElementById('root')).render(React.createElement('div',{className:'app-shell'},React.createElement(FilesView,{username:'navigation-test',active:true,sidebar:true,setSidebar:()=>{},onUnsavedChange:()=>{}})));</script>`)
 const stamp='2026-10-01T00:00:00Z',folders=[['science',null,'Science'],['empty',null,'Empty'],['parent',null,'Parent'],['child','parent','Child']].map(([id,parentId,name])=>({id,parentId,name,color:'#123456',labels:[],updatedAt:stamp}))
 const notes=[['root-a',null,'Alpha root'],['root-z',null,'Zulu root with a title much too long to fit in a narrow sidebar'],['alpha','science','Alpha note'],['beta','science','Beta note'],['nested','child','Nested note']].map(([id,folderId,name])=>({id,folderId,name,format:'note',content:'Body for '+id,updatedAt:stamp}))
 const browser=await chromium.launch({headless:true,executablePath:'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'})
@@ -49,10 +49,15 @@ try{
  assert.deepEqual(bodies,beforeSearch,'Searching inside a note sends no file-body requests')
  assert.equal(patches.length,0,'Searching never changes note content')
  await page.getByRole('button',{name:'Add item in sidebar',exact:true}).click()
+ assert.equal(await page.getByRole('menuitem',{name:'New text file',exact:true}).count(),0)
  await page.getByRole('menuitem',{name:'New note',exact:true}).click()
  await page.getByRole('button',{name:'Open file New Note',exact:true}).waitFor({timeout:500})
  assert.equal(patches.length,0,'New note appears before debounce or server save')
  await page.waitForTimeout(1500)
  assert.equal(patches.length,1,'Visible draft still autosaves')
+ await page.getByLabel('Upload files',{exact:true}).setInputFiles({name:'Imported.md',mimeType:'text/markdown',buffer:Buffer.from('## Imported\n\nPreserve this text.')})
+ await page.getByRole('button',{name:'Open file Imported.md',exact:true}).waitFor()
+ const imported=patches.flatMap(p=>p.upserts?.files??[]).find(file=>file.name==='Imported.md')
+ assert.equal(imported?.format,'note');assert.equal(imported?.content,'## Imported\n\nPreserve this text.')
  console.log('PASS immediate unsaved sidebar entry, cached note reopening, regular-note history removed, first-note startup, folder navigation and metadata-only search')
 }finally{await browser.close();fs.unlinkSync(name)}

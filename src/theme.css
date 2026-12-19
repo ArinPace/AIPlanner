@@ -27,7 +27,7 @@
  .assistant-chat-options > div, .files-add-menu, .agent-card, .vm-card, .file-label, .tag-chip, .month-cell.is-outside) {
   background: var(--panel); color: var(--text); border-color: var(--line);
 }
-:root[data-theme='dark'] :is(input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']), textarea, select) {
+:root[data-theme='dark'] :is(input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']), textarea:not(.apple-note-title), select) {
   background-color: var(--panel); color: var(--text); border-color: var(--line);
 }
 :root[data-theme='dark'] :is(.today-btn, .create-btn, .view-switch, .view-switch button, .files-actions button,
@@ -57,3 +57,5 @@
 :root[data-theme='dark'] .month-cell.is-outside .month-date { color: #8b929d; }
 :root[data-theme='dark'] :is(.year-day.is-today, .month-date.is-today, .time-day-head.is-today .num) { color: #111b2a; }
 :root[data-theme='dark'] :is(.year-day:hover, .folder-card:hover, .text-file-row:hover) { background: #242f40; }
+
+:root[data-theme='dark'] .unified-note-editor textarea.apple-note-title { background:transparent; border:0; border-radius:0; box-shadow:none; }
