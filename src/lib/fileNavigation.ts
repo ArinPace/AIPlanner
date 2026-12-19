@@ -1,7 +1,7 @@
 import {isVisiblePlannerFile,type FilesState,type PlannerTextFile} from './files'
 export type SidebarSort='name'|'added'
 // Workspace arrays retain insertion order; edits must not become new additions.
-export function orderedFiles<T extends {name:string}>(items:readonly T[],sort:SidebarSort):T[]{return sort==='added'?[...items].reverse():[...items].sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}))}
+export function orderedFiles<T extends {name:string;id?:string}>(items:readonly T[],sort:SidebarSort,order:readonly string[]=[]):T[]{const rank=new Map(order.map((id,index)=>[id,index]));const sorted= sort==='added'?[...items].reverse():[...items].sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));return sorted.sort((a,b)=>(rank.get(a.id??'')??Number.MAX_SAFE_INTEGER)-(rank.get(b.id??'')??Number.MAX_SAFE_INTEGER))}
 export function firstFolderNote(state:FilesState,folderId:string|null,sort:SidebarSort):PlannerTextFile|undefined{
  const seen=new Set<string|null>()
  function visit(id:string|null):PlannerTextFile|undefined{

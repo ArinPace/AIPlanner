@@ -18,9 +18,10 @@ export function moveItems(state: FilesState, ids: string[], destination: string 
   return next
 }
 
-export function navigationFolders(state: FilesState, collapsed: Set<string>, sort: 'name'|'added'='name') {
+export function navigationFolders(state: FilesState, collapsed: Set<string>, sort: 'name'|'added'='name',order:readonly string[]=[]) {
+  const rank=new Map(order.map((id,index)=>[id,index]))
   const position=new Map(state.folders.map((folder,index)=>[folder.id,index]))
   return state.folders.map(folder => ({ folder, path: folderPath(state.folders, folder.id) }))
     .filter(({ path }) => !path.slice(0, -1).some(f => collapsed.has(f.id)))
-    .sort((a,b)=>{if(sort==='name')return a.path.map(f=>f.name).join('/').localeCompare(b.path.map(f=>f.name).join('/'));for(let i=0;i<Math.min(a.path.length,b.path.length);i++){if(a.path[i].id!==b.path[i].id)return position.get(b.path[i].id)!-position.get(a.path[i].id)!}return a.path.length-b.path.length})
+    .sort((a,b)=>{for(let i=0;i<Math.min(a.path.length,b.path.length);i++){const x=a.path[i].id,y=b.path[i].id;if(x!==y&&(rank.has(x)||rank.has(y)))return (rank.get(x)??Number.MAX_SAFE_INTEGER)-(rank.get(y)??Number.MAX_SAFE_INTEGER);if(x!==y)break}if(sort==='name')return a.path.map(f=>f.name).join('/').localeCompare(b.path.map(f=>f.name).join('/'));for(let i=0;i<Math.min(a.path.length,b.path.length);i++){if(a.path[i].id!==b.path[i].id)return position.get(b.path[i].id)!-position.get(a.path[i].id)!}return a.path.length-b.path.length})
 }

@@ -3838,7 +3838,6 @@ html body .checklist-sheet.is-fullscreen[open] { inset:0; width:100vw; height:10
 .files-drag-ghost { position:fixed; z-index:200; pointer-events:none; box-sizing:border-box; display:flex; align-items:center; padding:12px 20px; border:1px solid var(--line); border-radius:10px; background:var(--panel); color:var(--text); box-shadow:0 12px 30px #0005; transform:scale(1.025); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .files-sidebar .is-file-lifted { opacity:.35; pointer-events:none; }
 .files-sidebar .is-file-drop-target { background:var(--blue-soft); outline:1px solid var(--blue); outline-offset:-1px; border-radius:6px; }
-.files-root-drop { font-size:12px; padding:10px; color:var(--muted); border:1px dashed var(--line); border-radius:6px; }
 
 .week-column-list { position:relative; }
 .calendar-list-now { position:absolute; left:0; right:0; height:0; border-top:2px solid #ea4335; pointer-events:none; z-index:8; }
@@ -3859,7 +3858,6 @@ html body .checklist-sheet.is-fullscreen[open] { inset:0; width:100vw; height:10
 .files-sidebar.is-file-dragging [data-file-drag-row] { transition:transform 110ms cubic-bezier(.2,.8,.2,1); will-change:transform; }
 .files-sidebar.is-file-dragging .is-file-lifted { opacity:0; }
 .files-sidebar { position:relative; }
-.files-root-drop { position:absolute; bottom:8px; left:8px; right:8px; z-index:4; background:var(--panel); pointer-events:none; }
 @media(prefers-reduced-motion:reduce) { .files-sidebar.is-file-dragging [data-file-drag-row] { transition:none; } }
 
 .files-sidebar .files-sidebar-heading { justify-content:flex-start; }
