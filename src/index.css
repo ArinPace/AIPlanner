@@ -3839,3 +3839,8 @@ html body .checklist-sheet.is-fullscreen[open] { inset:0; width:100vw; height:10
 .files-sidebar .is-file-lifted { opacity:.35; pointer-events:none; }
 .files-sidebar .is-file-drop-target { background:var(--blue-soft); outline:1px solid var(--blue); outline-offset:-1px; border-radius:6px; }
 .files-root-drop { font-size:12px; padding:10px; color:var(--muted); border:1px dashed var(--line); border-radius:6px; }
+
+.week-column-list { position:relative; }
+.calendar-list-now { position:absolute; left:0; right:0; height:0; border-top:2px solid #ea4335; pointer-events:none; z-index:8; }
+.calendar-list-now::before { content:''; position:absolute; left:-3px; top:-4px; width:6px; height:6px; border-radius:50%; background:#ea4335; }
+.calendar-list-now > span { position:absolute; right:0; top:-1px; transform:translateY(-50%); padding:1px 4px; border-radius:3px; background:var(--bg); color:#ea4335; font-size:11px; line-height:14px; }
