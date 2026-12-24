@@ -3877,3 +3877,5 @@ html body .checklist-sheet.is-fullscreen[open] { inset:0; width:100vw; height:10
 
 .file-appearance-popover .tag-form-actions { flex-wrap:wrap; }
 .file-appearance-popover .file-appearance-trash { color:var(--red,#d14b45); margin-right:auto; }
+
+.calendar-completion-notice{position:absolute;right:0;top:100%;z-index:20;width:260px;max-width:70vw;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text);font-size:13px;line-height:1.4;box-shadow:0 4px 16px #0003;white-space:normal}

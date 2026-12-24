@@ -387,7 +387,7 @@ function CalendarApp({ username, onLogout }: { username: string; onLogout: () =>
     }
     if(!checked)return 'Event restored and linked checklist reopened.'
     const open=result.progress.filter(item=>!item.checked)
-    return open.length?'Block saved. '+open.map(item=>item.blocked?'Additional required work is not yet fully mapped.':item.recurring?'Recurring checklist stays open.':`${item.completed} of ${item.total} required blocks done.`).join(' '):'Block saved and linked checklist item checked off.'
+    return open.length?'Block saved. '+open.map(item=>item.blocked?'The task stays open because additional required work is not yet fully mapped. Check it off in Tasks or Work if the whole task is finished.':item.recurring?'Recurring checklist stays open.':`${item.completed} of ${item.total} required blocks done.`).join(' '):'Block saved and linked checklist item checked off.'
   }
 
   useCalendarPinch(mainRef, zoom, setZoom, loaded && tab === 'calendar')
