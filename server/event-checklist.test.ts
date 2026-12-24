@@ -169,3 +169,14 @@ test('only checkbox transitions with unique stable IDs sync, including labels re
  assert.deepEqual(checklistChanges([note],[note]),[])
  assert.deepEqual(checklistChanges([note],[{...note,content:note.content+'\n'+note.content}]),[])
 })
+
+test('blank draft rows do not shift linking or completion onto the wrong rich-text task',()=>{
+ const content='- [ ] \n- [ ] [urgency:90] Actual task'
+ const draft={...note,content,richTextSource:content,richText:JSON.stringify({type:'doc',content:[{type:'taskList',content:[{type:'taskItem',attrs:{entryDraft:true,checked:false},content:[{type:'paragraph'}]},{type:'taskItem',attrs:{checked:false,urgency:90},content:[{type:'paragraph',content:[{type:'text',text:'Actual task'}]}]}]}]})}
+ const linked=linkChecklistBlocks(state({...event('a'),checklistLinks:undefined}),draft,{calendarRevision:1,filesRevision:1,noteId:note.id,itemIndex:0,itemText:'Actual task',eventIds:['a']})
+ const nodes=JSON.parse(linked.note.richText!).content[0].content
+ assert.equal(nodes[0].attrs.checklistId,undefined);assert.equal(nodes[1].attrs.checklistId,linked.itemId)
+ const result=completeChecklistBlocks(linked.calendar,[linked.note],done('a')),saved=JSON.parse(result.notes[0].richText!).content[0].content
+ assert.equal(saved[0].attrs.checked,false);assert.equal(saved[1].attrs.checked,true)
+ assert.equal(checklistItems(result.notes[0].content)[0].checked,true)
+})

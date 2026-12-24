@@ -22,11 +22,18 @@ function patchNote(note:PlannerTextFile,index:number,itemId:string,checked:boole
  if(checked!==undefined)line=line.replace(/^(\s*(?:[-+*]|\d+[.)])\s+\[)[ xX](\])/,'$1'+(checked?'x':' ')+'$2')
  lines[row.line]=line;copy.content=lines.join('\n')
  if(copy.richText&&copy.richTextSource===note.content){
-  const doc=JSON.parse(copy.richText);let ordinal=0
-  const walk=(node:{type:string;attrs?:Record<string,unknown>;content?:typeof node[]})=>{
-   if(node.type==='taskItem'){if(ordinal++===index)node.attrs={...node.attrs,checklistId:itemId,...(checked===undefined?{}:{checked})}}
-   for(const child of node.content||[])walk(child)
-  };walk(doc);copy.richText=JSON.stringify(doc);copy.richTextSource=copy.content
+  type RichNode={type:string;text?:string;attrs?:Record<string,unknown>;content?:RichNode[]}
+  const doc=JSON.parse(copy.richText) as RichNode,tasks:RichNode[]=[]
+  const walk=(node:RichNode)=>{if(node.type==='taskItem')tasks.push(node);for(const child of node.content||[])walk(child)};walk(doc)
+  const exact=tasks.filter(node=>node.attrs?.checklistId===itemId)
+  if(exact.length>1)throw new ApiError(409,'Duplicate checklist item IDs in the note document. Repair this note before completing it.')
+  // Blank entry drafts have no Markdown checklist row. Never count them as
+  // another task, and prefer the stable ID over the visible/sorted position.
+  const hasLabel=(node:RichNode):boolean=>Boolean(node.text?.trim()||node.type==='image'||node.content?.some(child=>child.type!=='taskList'&&hasLabel(child)))
+  const target=exact[0]||tasks.filter(node=>hasLabel(node)||node.attrs?.urgency!=null||node.attrs?.checklistId)[index]
+  if(!target)throw new ApiError(409,'Checklist document changed. Reload this note before completing it.')
+  target.attrs={...target.attrs,checklistId:itemId,...(checked===undefined?{}:{checked})}
+  copy.richText=JSON.stringify(doc);copy.richTextSource=copy.content
  }
  if(copy.content!==note.content||copy.richText!==note.richText||copy.richTextSource!==note.richTextSource)copy.updatedAt=now
  return copy
