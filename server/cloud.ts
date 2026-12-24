@@ -246,8 +246,8 @@ export async function handleCloudRequest(request: Request): Promise<Response> {
       const noteSaved=method==='PATCH'?await commitExistingNotePatch(username,payload as FilesPatch,true):null
       if(noteSaved){
         let planningSyncError:string|undefined,completion:Awaited<ReturnType<typeof import('./planning.js').syncTodoCompletion>>
-        try{if(payload.syncChecks===true)completion=await (await import('./planning.js')).syncTodoCompletion(username)}catch{planningSyncError='Checkbox saved; linked calendar updates could not finish.'}
-        return json({ok:true,revision:completion?.notesChanged?completion.filesRevision:noteSaved.revision,completionChangedFiles:completion?.notesChanged===true,planningSyncError})
+        try{if(payload.syncChecks===true)completion=await (await import('./planning.js')).syncTodoCompletion(username,noteSaved.checklistChanges)}catch{planningSyncError='Checkbox saved; linked calendar updates could not finish.'}
+        return json({ok:true,revision:completion?.notesChanged?completion.filesRevision:noteSaved.revision,completionChangedFiles:completion?.notesChanged===true,completionSummary:completion?.summary,planningSyncError})
       }
       const previous = await filesFor(username)
       if(payload.revision!==previous.revision)throw new ApiError(409,'Files changed in another tab. Reload before saving again.')
@@ -265,8 +265,8 @@ export async function handleCloudRequest(request: Request): Promise<Response> {
       const saved = await preserveRemovedFiles(username,input,previous) || (file?await commitFileItem(username,previous.revision!,file,taskListReviewSource(previous.files.find(old=>old.id===file.id),file)):await setFiles(username, input, previous))
       await cleanupUploads(username)
       let planningSyncError:string|undefined,completion:Awaited<ReturnType<typeof import('./planning.js').syncTodoCompletion>>
-      try{if(payload.syncChecks===true)completion=await (await import('./planning.js')).syncTodoCompletion(username)}catch{planningSyncError='Checkbox saved; linked calendar updates could not finish.'}
-      return json({ ok: true, revision: completion?.notesChanged?completion.filesRevision:saved.revision, completionChangedFiles:completion?.notesChanged===true, planningSyncError })
+      try{if(payload.syncChecks===true)completion=await (await import('./planning.js')).syncTodoCompletion(username,(await import('../src/lib/checklistItems.js')).checklistChanges(previous.files,(input as FilesState).files))}catch{planningSyncError='Checkbox saved; linked calendar updates could not finish.'}
+      return json({ ok: true, revision: completion?.notesChanged?completion.filesRevision:saved.revision, completionChangedFiles:completion?.notesChanged===true, completionSummary:completion?.summary, planningSyncError })
     }
     if (['/api/files/upload/start','/api/files/upload/finish'].includes(path) && method==='POST')return await handlePdfUpload(request,path,username)
     if (path === '/api/files/upload/cancel' && method === 'POST') {

@@ -158,7 +158,7 @@ export function FilesView({ preloadChecklist=false,calendarEvents=[], workMode =
   const noteSignature=(note:PlannerTextFile)=>JSON.stringify([note.id,note.name,note.content,note.richText,note.folderId,note.pinned])
   const saveNoteRef=useRef(saveFile)
   useEffect(()=>{saveNoteRef.current=saveFile})
-  useEffect(()=>{if(!notesMode || !fileDraft?.name.trim() || !dirty || busy||failedSave.current===noteSignature(fileDraft))return;const timer=window.setTimeout(()=>void saveNoteRef.current(),1200);return()=>window.clearTimeout(timer)},[notesMode,fileDraft,dirty,busy])
+  useEffect(()=>{if(!notesMode || !fileDraft?.name.trim() || !dirty || busy||failedSave.current===noteSignature(fileDraft))return;const timer=window.setTimeout(()=>void saveNoteRef.current(),pendingChecks.current.has(fileDraft.id)?0:1200);return()=>window.clearTimeout(timer)},[notesMode,fileDraft,dirty,busy])
 
   useEffect(() => { onUnsavedChange(unsaved) }, [unsaved, onUnsavedChange])
   useEffect(() => {

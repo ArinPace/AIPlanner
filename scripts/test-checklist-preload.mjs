@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import assert from 'node:assert/strict'
 const name='checklist-preload-'+process.pid+'.html'
 fs.writeFileSync(name,`<div id="root"></div><script type="module">
-import React from 'react';import {createRoot} from 'react-dom/client';import {FilesView} from '/src/components/FilesView.tsx';import {CombinedChecklist} from '/src/components/CombinedChecklist.tsx';import * as api from '/src/lib/api.ts';import '/src/index.css';api.setToken('checklist-test');window.api=api;const root=createRoot(document.getElementById('root'));window.renderTest=(tab='calendar')=>root.render(React.createElement(React.Fragment,null,...['todo','work'].map(role=>React.createElement('div',{key:role,hidden:tab!==role},React.createElement(FilesView,{standaloneTodo:true,preloadChecklist:true,workMode:role==='work',active:tab===role,todoRequest:1,username:'test',sidebar:false,setSidebar:()=>{},onUnsavedChange:()=>{}}))),React.createElement('div',{hidden:tab!=='combined'},React.createElement(CombinedChecklist,{active:tab==='combined',events:[]}))));window.renderTest();
+import React from 'react';import {createRoot} from 'react-dom/client';import {CompletionToast} from '/src/components/CompletionToast.tsx';import {FilesView} from '/src/components/FilesView.tsx';import {CombinedChecklist} from '/src/components/CombinedChecklist.tsx';import * as api from '/src/lib/api.ts';import '/src/index.css';api.setToken('checklist-test');window.api=api;const root=createRoot(document.getElementById('root'));window.renderTest=(tab='calendar')=>root.render(React.createElement(React.Fragment,null,React.createElement(CompletionToast),...['todo','work'].map(role=>React.createElement('div',{key:role,hidden:tab!==role},React.createElement(FilesView,{standaloneTodo:true,preloadChecklist:true,workMode:role==='work',active:tab===role,todoRequest:1,username:'test',sidebar:false,setSidebar:()=>{},onUnsavedChange:()=>{}}))),React.createElement('div',{hidden:tab!=='combined'},React.createElement(CombinedChecklist,{active:tab==='combined',events:[]}))));window.renderTest();
 </script>`)
 const browser=await chromium.launch({headless:true,executablePath:'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'})
 try{
@@ -17,7 +17,7 @@ try{
   if(url.pathname==='/api/files'&&req.method()==='PATCH'){
    const patch=req.postDataJSON();patches.push(patch);assert(!patch.removeIds?.length,'A partial checklist save must never remove other files')
    for(const item of patch.upserts?.files||[]){assert(['todo','work'].includes(item.id));Object.assign(notes.find(n=>n.id===item.id),item)}
-   return route.fulfill({json:{ok:true,revision:++revision,completionChangedFiles}})
+   return route.fulfill({json:{ok:true,revision:++revision,completionChangedFiles,completionSummary:patch.syncChecks?'1 checklist item synced. 1 linked calendar block synced.':undefined}})
   }
   throw Error('Unexpected file-body request: '+req.method()+' '+url.pathname)
  })
@@ -40,6 +40,9 @@ try{
  assert.equal(patches.length,1);assert.equal(patches[0].syncChecks,true)
  assert.equal(calls.length,5,'Completion reads only its current note, then writes it')
  assert(notes.find(n=>n.id==='todo').content.includes('[x]'))
+ await page.getByRole('status').filter({hasText:'1 checklist item synced.'}).waitFor()
+ const toast=page.locator('.completion-toast');assert(await toast.isVisible());const box=await toast.boundingBox();assert(box.x>page.viewportSize().width/2,'Confirmation appears in the right corner')
+ await page.getByRole('button',{name:'Dismiss completion confirmation'}).click();assert.equal(await toast.count(),0)
  assert.equal(notes.find(n=>n.id==='private').content,'MUST NOT DOWNLOAD')
  completionChangedFiles=true
  await page.getByRole('checkbox',{name:/Complete Assignment from Work/}).check()
@@ -60,6 +63,10 @@ try{
  assert(notes.find(n=>n.id==='todo').content.includes('[urgency:72]'))
  assert(notes.find(n=>n.id==='todo').content.includes('Edited through Combined'))
  assert(notes.find(n=>n.id==='todo').content.includes('[item:00000000-0000-4000-8000-000000000001]'))
+ await page.getByRole('checkbox',{name:/Complete Edited through Combined/}).uncheck()
+ await page.waitForFunction(()=>window.api.peekChecklistCache()?.revision===11)
+ assert.equal(patches.at(-1).syncChecks,true);assert(notes.find(n=>n.id==='todo').content.includes('- [ ] [urgency:72]'))
+ await page.locator('.completion-toast').waitFor()
  await page.evaluate(()=>window.api.setToken('different-account'))
  assert.equal(await page.evaluate(()=>window.api.peekChecklistCache()),null,'Account changes clear the checklist cache')
  console.log('PASS: one startup load for Tasks/Work, cached Combined, no other note bodies, no tab/focus/timer reloads, isolated checkbox save, account isolation')

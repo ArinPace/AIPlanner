@@ -65,7 +65,8 @@ export async function commitExistingNotePatch(username:string,patch:import('../s
  if(manifest.items.some(item=>!Number.isSafeInteger(item.bytes)||(item.bytes??-1)<0))return null
  const upperBytes=manifest.items.reduce((sum,item)=>sum+item.bytes!,0)-entry.bytes!+Buffer.byteLength(JSON.stringify(file))+manifest.items.length*4+10000
  if(upperBytes>filesWorkspaceLimit(username))return null // Full validation near the quota boundary.
- return commitFileItem(username,patch.revision!,file,userInitiated?taskListReviewSource(old.item as PlannerTextFile,file):null)
+ const saved=await commitFileItem(username,patch.revision!,file,userInitiated?taskListReviewSource(old.item as PlannerTextFile,file):null)
+ return {...saved,checklistChanges:(await import('../src/lib/checklistItems.js')).checklistChanges([old.item as PlannerTextFile],[file])}
 }
 
 export function workspaceDelta(previous:FilesState,next:FilesState):import('../src/lib/filesTransfer.js').FilesPatch{

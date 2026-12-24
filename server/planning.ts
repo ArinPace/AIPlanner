@@ -31,7 +31,8 @@ async function save(username:string,revision:number,profile:PlanningProfile){
  return {profile,revision:revision+1}
 }
 
-export async function syncTodoCompletion(username:string){
+export async function syncTodoCompletion(username:string,changes?:import('../src/lib/checklistItems.js').ChecklistChange[]){
+ if(changes)return (await import('./event-checklist.js')).syncCheckedChecklistBlocks(username,changes)
  let completion:Awaited<ReturnType<typeof import('./event-checklist.js').syncCheckedChecklistBlocks>>
  for(let attempt=0;attempt<3;attempt++){
   const row=await readPlanning(username)
@@ -42,7 +43,7 @@ export async function syncTodoCompletion(username:string){
    try{await save(username,row.revision,row.profile)}catch(error){if(error instanceof ApiError&&error.status===409)continue;throw error}
   }
   // Existing linked blocks use the same explicit Done action as the calendar.
-  completion=await (await import('./event-checklist.js')).syncCheckedChecklistBlocks(username)||completion
+  completion=await (await import('./event-checklist.js')).syncCheckedChecklistBlocks(username,changes)||completion
   // Removing automatic planning allocations still requires activation.
   if(!row.startedAt)return completion
   if(await hasWidgetDraft(username))return completion

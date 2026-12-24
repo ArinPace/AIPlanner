@@ -27,3 +27,8 @@ test('legacy task completion preserves children of recurring folders',()=>{
  const child={id:'child',folderId:folder.id,start:folder.start,end:folder.end,planning:{taskId:'task1',kind:'task'},recurrence:{frequency:'none'}} as CalendarEvent
  assert.deepEqual(removeCompletedTodoBlocks([folder,child],new Set(['task1']),0),[folder,child])
 })
+
+test('completed linked calendar blocks remain available for bidirectional undo',()=>{
+ const block={id:'linked',start:'2037-01-01T13:00:00Z',end:'2037-01-01T14:00:00Z',recurrence:{frequency:'none'},planning:{taskId:'task1'},checklistLinks:[{noteId:'todo',itemId:'item'}]} as any
+ assert.deepEqual(removeCompletedTodoBlocks([block],new Set(['task1']),0),[block])
+})

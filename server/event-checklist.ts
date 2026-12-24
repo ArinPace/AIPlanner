@@ -5,7 +5,7 @@ import {z} from 'zod'
 import {ApiError,db} from './cloud.js'
 import {storage} from './mcp-auth.js'
 import {DEFAULT_PLANNING,type PlanningProfile} from '../src/lib/planning.js'
-import {checklistItems} from '../src/lib/checklistItems.js'
+import {checklistItems,type ChecklistChange} from '../src/lib/checklistItems.js'
 import {checklistLeaves,occurrenceChecked,repeatsWithAncestors} from '../src/lib/eventChecklist.js'
 import {completedTodoTasks} from './todo-completion.js'
 import type {PlannerTextFile} from '../src/lib/files.js'
@@ -90,18 +90,42 @@ function preserveRecoveredNotes(result:ReturnType<typeof completeChecklistBlocks
  if(restored.size){result.notes=[...restored.values()].map(note=>result.notes.find(saved=>saved.id===note.id)||note).concat(result.notes.filter(note=>!restored.has(note.id)));result.changed=true}
  return result
 }
-export async function syncCheckedChecklistBlocks(username:string){
+export function applyChecklistChanges(calendar:StoredState,notes:PlannerTextFile[],changes:ChecklistChange[],now=new Date().toISOString()){
+ let current=structuredClone(calendar),currentNotes=structuredClone(notes),changed=false
+ const updated=new Map<string,PlannerTextFile>(),eventIds=new Set<string>(),reopenTaskIds=new Set<string>()
+ let items=0
+ for(const change of changes){
+  const note=currentNotes.find(note=>note.id===change.noteId),rows=note?checklistItems(note.content).filter(row=>row.id===change.itemId):[]
+  // A concurrent edit wins; never replay a stale toggle over it.
+  if(rows.length!==1||rows[0].checked!==change.checked)continue
+  const leaves=current.events.filter(event=>event.eventKind!=='folder'&&!event.reminder&&!event.allDay&&!repeatsWithAncestors(event,current.events)&&event.checklistLinks?.some(link=>link.noteId===change.noteId&&link.itemId===change.itemId)).map(event=>({event,start:new Date(event.start),end:new Date(event.end)}))
+  if(!leaves.length)continue
+  const result=completeLeaves(current,currentNotes,leaves,change.checked,now)
+  current=result.calendar;changed ||= result.changed;items++
+  for(const leaf of leaves){eventIds.add(leaf.event.id);if(!change.checked&&leaf.event.planning?.taskId)reopenTaskIds.add(leaf.event.planning.taskId)}
+  for(const saved of result.notes){updated.set(saved.id,saved);currentNotes=currentNotes.map(note=>note.id===saved.id?saved:note)}
+ }
+ return {calendar:current,notes:[...updated.values()],changed,eventIds:[...eventIds],reopenTaskIds:[...reopenTaskIds],items}
+}
+export async function syncCheckedChecklistBlocks(username:string,changes?:ChecklistChange[]){
  for(let attempt=0;attempt<4;attempt++){
   let c:Awaited<ReturnType<typeof context>>
   try{c=await context(username)}catch(error){if(error instanceof ApiError&&error.status===404)return;throw error}
-  const checked=new Set(c.notes.flatMap(note=>checklistItems(note.content).filter(row=>row.checked&&row.id).map(row=>note.id+':'+row.id)))
-  const leaves=c.calendar.state.events.filter(event=>event.eventKind!=='folder'&&!event.reminder&&!event.allDay&&!repeatsWithAncestors(event,c.calendar.state.events)&&event.checklistLinks?.some(link=>checked.has(link.noteId+':'+link.itemId))).map(event=>({event}))
-  const restored=await recoverMissingLinks(username,c.notes,leaves)
-  const result=preserveRecoveredNotes(completeCheckedChecklistBlocks(c.calendar.state,c.notes.map(note=>restored.get(note.id)||note)),restored)
-  if(!result.changed)return
-  try{const saved=await commit(username,c,result.calendar,result.notes,true);return {...saved,notesChanged:result.notes.length>0}}catch(error){if(!(error instanceof ApiError)||error.status!==409||attempt===3)throw error}
+  const explicit=applyChecklistChanges(c.calendar.state,c.notes,changes||[])
+  const currentNotes=c.notes.map(note=>explicit.notes.find(saved=>saved.id===note.id)||note)
+  const checked=new Set(currentNotes.flatMap(note=>checklistItems(note.content).filter(row=>row.checked&&row.id).map(row=>note.id+':'+row.id)))
+  const leaves=explicit.calendar.events.filter(event=>event.eventKind!=='folder'&&!event.reminder&&!event.allDay&&!repeatsWithAncestors(event,explicit.calendar.events)&&event.checklistLinks?.some(link=>checked.has(link.noteId+':'+link.itemId))).map(event=>({event}))
+  const restored=changes?new Map<string,PlannerTextFile>():await recoverMissingLinks(username,currentNotes,leaves)
+  const result=changes?{calendar:explicit.calendar,notes:explicit.notes,changed:explicit.changed}:preserveRecoveredNotes(completeCheckedChecklistBlocks(explicit.calendar,currentNotes.map(note=>restored.get(note.id)||note)),restored)
+  result.notes=[...new Map([...explicit.notes,...result.notes].map(note=>[note.id,note])).values()]
+  result.changed ||= explicit.changed
+  const checkedCount=(changes||[]).filter(change=>change.checked).length,uncheckedCount=(changes||[]).filter(change=>!change.checked).length
+  const summary=changes?.length?`${checkedCount?`${checkedCount} checklist item(s) checked. `:''}${uncheckedCount?`${uncheckedCount} checklist item(s) reopened. `:''}${explicit.eventIds.length} linked calendar block(s) synced.`:undefined
+  if(!result.changed)return {calendarRevision:c.calendar.revision,filesRevision:c.filesRevision,notesChanged:false,summary}
+  try{const saved=await commit(username,c,result.calendar,result.notes,true,explicit.reopenTaskIds);return {...saved,notesChanged:result.notes.length>0,summary}}catch(error){if(!(error instanceof ApiError)||error.status!==409||attempt===3)throw error}
  }
 }
+
 async function context(username:string){
  const result=await db().rpc('planner_event_check_context',{p_username:username})
  if(result.error){console.error('Checklist context read failed',{code:result.error.code});throw new ApiError(result.error.code==='P0002'?404:503,result.error.code==='P0002'?'Canonical Work/To-do workspace not found.':'Could not read current completion links. Retry after the current save finishes.')}

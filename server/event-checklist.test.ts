@@ -144,3 +144,28 @@ test('parent checkbox preserves repeating events/children, folders, reminders, a
  assert.equal(completeCheckedChecklistBlocks(state(event('a')),[note]).changed,false)
  assert.equal(completeCheckedChecklistBlocks(state(event('a')),[{...checked,content:checked.content+'\n'+note.content.split('\n')[0]}]).changed,false)
 })
+
+test('explicit checklist toggles reopen all exact-linked blocks and mirrored rows, preserving partial unrelated progress',async()=>{
+ const {applyChecklistChanges}=await import('./event-checklist.js')
+ const mirror={...note,id:'todo',systemRole:'todo' as const,content:note.content.replace('- [ ]','- [x]')}
+ const checked={...note,content:note.content.replace('- [ ]','- [x]')}
+ const a=event('a'),b=event('b');a.completedStarts=[a.start];b.completedStarts=[b.start]
+ a.checklistLinks!.push({noteId:'todo',itemId:item});b.checklistLinks!.push({noteId:'todo',itemId:item})
+ const partial=event('unrelated');partial.checklistLinks=[{noteId:'work',itemId:'22222222-2222-4222-8222-222222222222'}];partial.completedStarts=[partial.start]
+ const reopened=applyChecklistChanges(state(a,b,partial),[note,mirror],[{noteId:'work',itemId:item,checked:false}])
+ assert(reopened.calendar.events.slice(0,2).every(e=>e.completedStarts?.length===0))
+ assert.equal(reopened.calendar.events[2].completedStarts?.length,1)
+ assert.equal(checklistItems(reopened.notes.find(n=>n.id==='todo')!.content)[0].checked,false)
+ const completed=applyChecklistChanges(reopened.calendar,[checked,...reopened.notes],[{noteId:'work',itemId:item,checked:true}])
+ assert(completed.calendar.events.slice(0,2).every(e=>e.completedStarts?.length===1))
+ assert.equal(checklistItems(completed.notes.find(n=>n.id==='todo')!.content)[0].checked,true)
+ const stale=applyChecklistChanges(state(a),[checked],[{noteId:'work',itemId:item,checked:false}])
+ assert.equal(stale.changed,false,'stale uncheck cannot overwrite a newer checked row')
+})
+
+test('only checkbox transitions with unique stable IDs sync, including labels renamed in the same save',async()=>{
+ const {checklistChanges}=await import('../src/lib/checklistItems.js')
+ assert.deepEqual(checklistChanges([note],[{...note,content:note.content.replace('- [ ]','- [x]').replace('Assignment','Renamed')}]),[{noteId:'work',itemId:item,checked:true}])
+ assert.deepEqual(checklistChanges([note],[note]),[])
+ assert.deepEqual(checklistChanges([note],[{...note,content:note.content+'\n'+note.content}]),[])
+})

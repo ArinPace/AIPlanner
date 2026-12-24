@@ -1,3 +1,4 @@
+import {completionNotice} from './completionNotice'
 import {clearChecklistPreview} from './checklistPreview'
 import {mergeNote} from './mergeNote'
 import {clearChatCache} from './chatCache'
@@ -207,7 +208,7 @@ export async function saveFiles(state:FilesState,options:{syncCheckIds?:string[]
  const previous=filesBase??await loadFiles()
  if(previous.revision!==state.revision)throw new Error('Files changed. Reload the latest version before saving.')
  validateFilesState(state,state.storageLimitBytes)
- let completionChangedFiles=false,current=previous,saved:{ok:boolean;revision?:number;planningSyncError?:string;completionChangedFiles?:boolean}={ok:true,revision:previous.revision}
+ let completionChangedFiles=false,current=previous,saved:{ok:boolean;revision?:number;planningSyncError?:string;completionChangedFiles?:boolean;completionSummary?:string}={ok:true,revision:previous.revision}
  for(const patch of filesPatches(previous,state)){
   for(const file of patch.upserts?.files||[])if('contentLoaded' in file&&file.contentLoaded!==false)delete file.contentLoaded
   if(patch.upserts?.files?.some(file=>options.syncCheckIds?.includes(file.id)))patch.syncChecks=true
@@ -221,6 +222,7 @@ export async function saveFiles(state:FilesState,options:{syncCheckIds?:string[]
  }
  if(hadChecklist){checklistCache={token,state:current};window.dispatchEvent(new Event('planner-checklists-changed'))}
  window.dispatchEvent(new Event('planner-calendar-refresh'))
+ if(options.syncCheckIds?.length)completionNotice(saved.planningSyncError||saved.completionSummary||'Checklist saved. No linked calendar blocks changed.',!!saved.planningSyncError)
  return {...saved,completionChangedFiles}
 }
 export async function saveNoteVersion(base:PlannerTextFile,local:PlannerTextFile,{syncChecks=false}:{syncChecks?:boolean}={}){
@@ -229,7 +231,7 @@ export async function saveNoteVersion(base:PlannerTextFile,local:PlannerTextFile
   const remote=await loadOpenedFile(local.id)
   const {item,conflicts}=mergeNote(base,local,remote.item)
   try{
-   const saved=await request<{ok:boolean;revision:number;planningSyncError?:string;completionChangedFiles?:boolean}>('/api/files',{method:'PATCH',body:JSON.stringify({revision:remote.revision,upserts:{files:[item]},...(syncChecks?{syncChecks:true}:{})})})
+   const saved=await request<{ok:boolean;revision:number;planningSyncError?:string;completionChangedFiles?:boolean;completionSummary?:string}>('/api/files',{method:'PATCH',body:JSON.stringify({revision:remote.revision,upserts:{files:[item]},...(syncChecks?{syncChecks:true}:{})})})
    if(token!==getToken())throw Error('Your account changed. Reload your current files.')
    if(saved.planningSyncError)clearChecklistPreview(local.id)
    const current=filesBase??await loadFiles()
@@ -238,6 +240,7 @@ export async function saveNoteVersion(base:PlannerTextFile,local:PlannerTextFile
    if(hadChecklist){checklistCache={token,state:filesBase};window.dispatchEvent(new Event('planner-checklists-changed'))}
    void saveReplica('files',filesBase as unknown as Record<string,unknown>,context)
    window.dispatchEvent(new Event('planner-calendar-refresh'))
+   if(syncChecks)completionNotice(saved.planningSyncError||saved.completionSummary||'Checklist saved. No linked calendar blocks changed.',!!saved.planningSyncError)
    return {...saved,state:filesBase,conflicts}
   }catch(error){if(!(error instanceof Error)||!('status' in error)||error.status!==409||attempt===2)throw error}
  }
@@ -346,7 +349,13 @@ export function cloudDNSRequest<T>(method='GET',input?:unknown){return request<T
 
 export async function loadCanonicalNote(role:'todo'|'work'){const result=await request<FilesState>('/api/files/system-note?role='+role);if(filesBase&&filesBase.revision===result.revision)filesBase={...filesBase,files:[...filesBase.files.filter(file=>!result.files.some(note=>note.id===file.id)),...result.files]};return result}
 
-export async function completeCalendarBlock(input:{revision:number;eventId:string;occurrenceStart:string;checked?:boolean}){const result=await request<{saved:boolean;revision:number;progress:{checked:boolean;completed:number;total:number;recurring:boolean;blocked?:boolean}[]}>('/api/calendar/checklist-done',{method:'POST',body:JSON.stringify(input)});invalidateFilesCache();window.dispatchEvent(new Event('planner-files-refresh'));window.dispatchEvent(new Event('planner-preferences-refresh'));return result}
+export async function completeCalendarBlock(input:{revision:number;eventId:string;occurrenceStart:string;checked?:boolean}){
+ const result=await request<{saved:boolean;revision:number;blocks?:number;progress:{checked:boolean;completed:number;total:number;recurring:boolean;blocked?:boolean}[]}>('/api/calendar/checklist-done',{method:'POST',body:JSON.stringify(input)})
+ invalidateFilesCache();window.dispatchEvent(new Event('planner-files-refresh'));window.dispatchEvent(new Event('planner-preferences-refresh'))
+ const completed=result.progress.filter(item=>item.checked).length,open=result.progress.length-completed
+ completionNotice(input.checked===false?`Calendar block reopened. ${result.progress.length} linked checklist item(s) reopened.`:`Calendar block checked. ${completed} linked checklist item(s) checked.${open?` ${open} still open: ${result.progress.some(item=>!item.checked&&item.blocked)?'additional required work is not fully mapped.':'other required blocks remain.'}`:''}`)
+ return result
+}
 
 export function sendWidgetCompletion(feedback: import('./widgetTaskFeedback').TaskFeedback) {
  return request<{ok: boolean; merged?: boolean}>('/api/widget/feedback', {method: 'POST', body: JSON.stringify(feedback)})

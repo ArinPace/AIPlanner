@@ -1,3 +1,4 @@
+import {CompletionToast} from './components/CompletionToast'
 import {previewCompletes} from './lib/checklistPreview'
 import {useLatestCallback} from './lib/useLatestCallback'
 import {isIPhoneApp} from './lib/platform'
@@ -538,6 +539,7 @@ function CalendarApp({ username, onLogout }: { username: string; onLogout: () =>
 
   return (
     <div className="app-shell" style={{'--visual-zoom':String(zoom)} as CSSProperties} inert={widgetSaving}>
+      <CompletionToast/>
       <TaskNotificationSync username={username} calendar={{events,tags,hiddenTagIds,zoom}}/>
       <WidgetTaskFeedback username={username} onApply={applyWidgetTime}/>
       <DeviceControlSync username={username}/>
