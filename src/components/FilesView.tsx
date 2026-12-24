@@ -1,3 +1,4 @@
+import {CHECKLIST_PAGE_TAG,isCustomChecklistPage} from '../lib/checklistPages'
 import {FileAppearancePopover} from './FileAppearancePopover'
 import {firstFolderNote,type SidebarSort} from '../lib/fileNavigation'
 import {previewChecklistCompletion,clearChecklistPreview} from '../lib/checklistPreview'
@@ -90,7 +91,7 @@ function DocumentDialog({ document, folders, busy, error, onClose, onSave }: {
   </dialog>
 }
 
-export function FilesView({ preloadChecklist=false,calendarEvents=[], workMode = false, standaloneTodo = false, todoRequest = 0, active, username, sidebar, setSidebar, onUnsavedChange }: { preloadChecklist?:boolean;calendarEvents?:CalendarEvent[];workMode?: boolean; standaloneTodo?: boolean; todoRequest?: number; active: boolean; username: string; sidebar: boolean; setSidebar: (open:boolean)=>void; onUnsavedChange: (unsaved: boolean) => void }) {
+export function FilesView({ checklistNoteId,preloadChecklist=false,calendarEvents=[], workMode = false, standaloneTodo = false, todoRequest = 0, active, username, sidebar, setSidebar, onUnsavedChange }: { checklistNoteId?:string;preloadChecklist?:boolean;calendarEvents?:CalendarEvent[];workMode?: boolean; standaloneTodo?: boolean; todoRequest?: number; active: boolean; username: string; sidebar: boolean; setSidebar: (open:boolean)=>void; onUnsavedChange: (unsaved: boolean) => void }) {
   const [state, setState] = useState<FilesState | null>(()=>standaloneTodo?peekChecklistCache():peekFilesCache())
 
   const [canonicalReady,setCanonicalReady]=useState(!standaloneTodo)
@@ -145,14 +146,14 @@ export function FilesView({ preloadChecklist=false,calendarEvents=[], workMode =
   useEffect(()=>{
     if(!canonicalReady || !active || !state || !todoRequest || handledTodoRequest.current===todoRequest || busy)return
     handledTodoRequest.current=todoRequest
-    const note=workMode ? state.files.find(file=>file.format==='note' && (file.systemRole==='work'||file.folderId===null&&file.name==='Work')) ?? {id:crypto.randomUUID(),folderId:null,format:'note' as const,name:'Work',content:'# Work\n\nUpcoming assignments, homework, tests and quizzes for the next three weeks.\n\nAwaiting the first agent review of your course materials and connected sources.',updatedAt:new Date().toISOString()} : state.files.find(file=>file.systemRole==='todo') ?? state.files.find(file=>file.format==='note' && /^to[ -]?do(?: list)?$/i.test(file.name.trim()))
+    const note=checklistNoteId?state.files.find(file=>file.id===checklistNoteId):workMode ? state.files.find(file=>file.format==='note' && (file.systemRole==='work'||file.folderId===null&&file.name==='Work')) ?? {id:crypto.randomUUID(),folderId:null,format:'note' as const,name:'Work',content:'# Work\n\nUpcoming assignments, homework, tests and quizzes for the next three weeks.\n\nAwaiting the first agent review of your course materials and connected sources.',updatedAt:new Date().toISOString()} : state.files.find(file=>file.systemRole==='todo') ?? state.files.find(file=>file.format==='note' && /^to[ -]?do(?: list)?$/i.test(file.name.trim()))
     if(!note){setError('Your To-do note could not be found in Files.');return}
     if(fileDraft?.id!==note.id && dirty && !window.confirm('Discard unsaved changes?'))return
     setBin(false);setSelecting(false);setSelectedIds([]);setFolderId(note.folderId);setNotesMode(true)
     if(fileDraft?.id!==note.id){if(note.contentLoaded===false)void loadOpenedFile(note.id).then(({item})=>{setState(current=>current?{...current,files:current.files.map(file=>file.id===item.id?item:file)}:current);setFileDraft(item)}).catch(error=>setError(error.message));else setFileDraft({...note})}
     setError('');setNotice('')
     if(window.innerWidth<=600)setSidebar(false)
-  },[canonicalReady,active,preloadChecklist,state,todoRequest,busy,dirty,fileDraft,setSidebar,workMode])
+  },[canonicalReady,active,preloadChecklist,state,todoRequest,busy,dirty,fileDraft,setSidebar,workMode,checklistNoteId])
 
   const failedSave=useRef<string|null>(null)
   const noteSignature=(note:PlannerTextFile)=>JSON.stringify([note.id,note.name,note.content,note.richText,note.folderId,note.pinned])
@@ -161,6 +162,7 @@ export function FilesView({ preloadChecklist=false,calendarEvents=[], workMode =
   useEffect(()=>{if(!notesMode || !fileDraft?.name.trim() || !dirty || busy||failedSave.current===noteSignature(fileDraft))return;const timer=window.setTimeout(()=>void saveNoteRef.current(),pendingChecks.current.has(fileDraft.id)?0:1200);return()=>window.clearTimeout(timer)},[notesMode,fileDraft,dirty,busy])
 
   useEffect(() => { onUnsavedChange(unsaved) }, [unsaved, onUnsavedChange])
+  useEffect(()=>()=>onUnsavedChange(false),[onUnsavedChange])
   useEffect(() => {
     if (!unsaved) return
     function onUnload(event: BeforeUnloadEvent) { event.preventDefault(); event.returnValue = '' }
@@ -250,7 +252,7 @@ export function FilesView({ preloadChecklist=false,calendarEvents=[], workMode =
     event?.preventDefault()
     if (!state || !fileDraft) return
     const before=state.files.find(file=>file.id===fileDraft.id)
-    const file = { ...fileDraft,...(fileDraft.format==='note'?{tags:[...new Set([...fileDraft.content.matchAll(/(?:^|\s)#([\p{L}\p{N}_-]{1,40})/gu)].map(m=>m[1]))].slice(0,20)}:{}), name: fileDraft.format==='note' ? fileDraft.name.trim() : fileDraft.name.trim().replace(/\.txt$/i, '') + '.txt', updatedAt: new Date().toISOString() }
+    const file = { ...fileDraft,...(fileDraft.format==='note'?{tags:[...new Set([...(isCustomChecklistPage(fileDraft)?[CHECKLIST_PAGE_TAG]:[]),...[...fileDraft.content.matchAll(/(?:^|\s)#([\p{L}\p{N}_-]{1,40})/gu)].map(m=>m[1])])].slice(0,20)}:{}), name: fileDraft.format==='note' ? fileDraft.name.trim() : fileDraft.name.trim().replace(/\.txt$/i, '') + '.txt', updatedAt: new Date().toISOString() }
     if (!fileDraft.name.trim() || file.name === '.txt') { setError('Enter a file name.'); return }
     const stored=await persist({...state,files:[...state.files.filter(item=>item.id!==file.id),file]},before)
     failedSave.current=stored?null:noteSignature(fileDraft)

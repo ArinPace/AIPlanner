@@ -1,3 +1,4 @@
+import {isCustomChecklistPage} from '../lib/checklistPages'
 import {editChecklistRow} from '../lib/editChecklistRow'
 import type {PlannerTextFile} from '../lib/files'
 import {previewChecklistCompletion,clearChecklistPreview} from '../lib/checklistPreview'
@@ -24,7 +25,7 @@ export function CombinedChecklist({active,events}:{active:boolean;events:Calenda
  const filters=useContext(ChecklistFiltersContext)
  useEffect(()=>{const changed=()=>{const cached=peekChecklistCache();if(cached)setState(cached)};changed();window.addEventListener('planner-checklists-changed',changed);return()=>window.removeEventListener('planner-checklists-changed',changed)},[])
  useEffect(()=>{if(!active)return;let cancelled=false;const cached=peekChecklistCache();if(cached)setState(cached);void loadChecklistFiles().then(next=>{if(!cancelled)setState(current=>current&&current.revision!==undefined&&current.revision===next.revision?current:next)}).catch(e=>{if(!cancelled)setError(e.message)});return()=>{cancelled=true}},[active])
- const rows=useMemo(()=>(state?.files||[]).filter(note=>note.systemRole==='work'||note.systemRole==='todo'||['to do','todo','tasks','work'].includes(note.name.trim().toLowerCase())).flatMap(note=>{
+ const rows=useMemo(()=>(state?.files||[]).filter(note=>isCustomChecklistPage(note)||note.systemRole==='work'||note.systemRole==='todo'||['to do','todo','tasks','work'].includes(note.name.trim().toLowerCase())).flatMap(note=>{
   const labels=checklistSchedule(events,note.id)
   return note.content.split('\n').flatMap((line,index)=>{const match=line.match(/^\s*- \[([ xX])\] (.*)$/);if(!match)return [];const id=line.match(/\[item:([^\]]+)\]/)?.[1],urgency=line.match(/\[urgency:(\d+)\]/)?.[1];return [{note,index,checked:match[1].toLowerCase()==='x',urgency:urgency?Number(urgency):null,text:match[2].replace(/\[(?:item:[^\]]+|urgency:\d+)\]\s*/g,'').replace(/&amp;/g,'&'),label:id?labels[id]:undefined}]})
  }).filter(row=>matchesChecklistFilters(row.text,row.urgency,filters)).sort((a,b)=>Number(a.checked)-Number(b.checked)||(sort==='urgency'?(b.urgency??-1)-(a.urgency??-1):sort==='length'?taskLengthMinutes(a.text,a.label?.minutes)-taskLengthMinutes(b.text,b.label?.minutes):(a.label?.timestamp||Infinity)-(b.label?.timestamp||Infinity))),[state,events,filters,sort])

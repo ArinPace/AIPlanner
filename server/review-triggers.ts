@@ -1,3 +1,4 @@
+import {isCustomChecklistPage} from '../src/lib/checklistPages.js'
 import {checklistItems} from '../src/lib/checklistItems.js'
 import {createHash,createHmac,timingSafeEqual} from 'node:crypto'
 import {z} from 'zod'
@@ -25,7 +26,7 @@ function reviewFingerprint(file:PlannerTextFile|undefined,urgentOnly:boolean){
  return JSON.stringify([tasks,urgentOnly?'':lines.filter((_,index)=>!taskLines.has(index)).map(plain).filter(Boolean)])
 }
 export function taskListReviewSource(before:PlannerTextFile|undefined,after:PlannerTextFile):'task'|'work'|null{
- const source=after.systemRole==='work'||after.name==='Work'&&after.folderId===null?'work':after.systemRole==='todo'||after.format==='note'&&/^to[ -]?do(?: list)?$/i.test(after.name.trim())?'task':null
+ const source=after.systemRole==='work'||after.name==='Work'&&after.folderId===null?'work':isCustomChecklistPage(after)||after.systemRole==='todo'||after.format==='note'&&/^to[ -]?do(?: list)?$/i.test(after.name.trim())?'task':null
  if(!source)return null
  if(reviewFingerprint(before,source==='task')===reviewFingerprint(after,source==='task'))return null
  return source

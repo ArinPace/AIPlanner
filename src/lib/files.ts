@@ -1,3 +1,4 @@
+import {CHECKLIST_PAGE_TAG} from './checklistPages.js'
 export const PDF_MAX_BYTES = 50 * 1024 * 1024
 // Leave headroom below the hosting function payload ceiling for JSON wrappers.
 export const FILES_WORKSPACE_MAX_BYTES = 4 * 1024 * 1024
@@ -156,6 +157,6 @@ export function validateFilesState(value: unknown, maxBytes = FILES_ACCOUNT_MAX_
 }
 
 // Keep the saved instruction snapshot available to agents without listing it in Files.
-export function isVisiblePlannerFile(file:{name:string;systemRole?:string;folderId?:string|null}){return file.systemRole!=='work' && !(file.name==='Work' && file.folderId===null) && file.systemRole!=='todo' && !/^to[ -]?do(?: list)?$/i.test(file.name.trim()) && file.name.trim().toLowerCase()!=='system prompt.txt'}
+export function isVisiblePlannerFile(file:{name:string;systemRole?:string;folderId?:string|null;tags?:string[]}){return !file.tags?.includes(CHECKLIST_PAGE_TAG) && file.systemRole!=='work' && !(file.name==='Work' && file.folderId===null) && file.systemRole!=='todo' && !/^to[ -]?do(?: list)?$/i.test(file.name.trim()) && file.name.trim().toLowerCase()!=='system prompt.txt'}
 
 export function isPermanentPlannerNote(file:{name:string;systemRole?:string;folderId?:string|null}){return Boolean(file.systemRole) || (file.name==='Work' && file.folderId===null)}

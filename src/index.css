@@ -3881,3 +3881,13 @@ html body .checklist-sheet.is-fullscreen[open] { inset:0; width:100vw; height:10
 
 .completion-toast{position:fixed;right:20px;bottom:24px;z-index:2147483647;display:flex;align-items:flex-start;gap:12px;width:max-content;max-width:min(420px,calc(100vw - 40px));padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--text);box-shadow:0 6px 28px #0004;font-size:14px;line-height:1.45}.completion-toast button{flex:none;border:0;background:transparent;color:var(--muted);font-size:20px;padding:0 2px;cursor:pointer}.completion-toast.is-error{border-color:var(--danger,#d34b40)}
 @media(max-width:600px){.completion-toast{bottom:calc(100px + env(safe-area-inset-bottom));right:12px;max-width:calc(100vw - 24px)}}
+.checklist-page-sidebar-row{display:flex;align-items:center;min-width:0}
+.checklist-sheet .checklist-notes-sidebar .checklist-page-sidebar-tools{display:flex;justify-content:flex-end;margin-bottom:4px}
+.checklist-sheet .checklist-notes-sidebar .checklist-page-sidebar-tools button,.checklist-sheet .checklist-notes-sidebar .checklist-page-edit{width:32px;flex:0 0 32px;padding:8px;justify-content:center;color:var(--muted)}
+.checklist-sheet .checklist-notes-sidebar .checklist-page-open{flex:1;min-width:0}
+.checklist-page-open span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.checklist-page-editor-backdrop{position:absolute;inset:0;z-index:30;background:#0005;display:grid;place-items:center;padding:20px;border-radius:inherit}
+.checklist-page-editor{width:min(360px,100%);background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:14px;padding:20px;box-shadow:0 8px 32px #0004}
+.checklist-page-editor h3{margin:0 0 18px}.checklist-page-editor label{display:grid;gap:8px}.checklist-page-editor input{min-width:0;width:100%;box-sizing:border-box;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:10px;font:inherit}
+.checklist-page-editor-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:20px;flex-wrap:wrap}.checklist-page-editor-actions button{border:0;border-radius:8px;background:var(--panel);color:var(--text);padding:9px 12px;cursor:pointer;font:inherit}.checklist-page-editor-actions .primary-btn{background:var(--blue);color:#fff}.checklist-page-editor-actions .danger-text{color:var(--danger,#d34b40);margin-right:auto}
+.checklist-pages-track > .files-tab-panel{order:0}

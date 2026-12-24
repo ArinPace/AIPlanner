@@ -1,3 +1,5 @@
+import {isChecklistNote} from '../src/lib/checklistPages.js'
+import {removedChecklistItems,saveChecklistPage} from './checklist-pages.js'
 import {taskListReviewSource} from './review-triggers.js'
 import {z} from 'zod'
 import {createHash} from 'node:crypto'
@@ -65,7 +67,7 @@ export async function commitExistingNotePatch(username:string,patch:import('../s
  if(manifest.items.some(item=>!Number.isSafeInteger(item.bytes)||(item.bytes??-1)<0))return null
  const upperBytes=manifest.items.reduce((sum,item)=>sum+item.bytes!,0)-entry.bytes!+Buffer.byteLength(JSON.stringify(file))+manifest.items.length*4+10000
  if(upperBytes>filesWorkspaceLimit(username))return null // Full validation near the quota boundary.
- const saved=await commitFileItem(username,patch.revision!,file,userInitiated?taskListReviewSource(old.item as PlannerTextFile,file):null)
+ const saved=isChecklistNote(file)&&removedChecklistItems(old.item as PlannerTextFile,file).length?await saveChecklistPage(username,file,patch.revision!):await commitFileItem(username,patch.revision!,file,userInitiated?taskListReviewSource(old.item as PlannerTextFile,file):null)
  return {...saved,checklistChanges:(await import('../src/lib/checklistItems.js')).checklistChanges([old.item as PlannerTextFile],[file])}
 }
 
