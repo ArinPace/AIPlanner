@@ -121,8 +121,13 @@ export async function syncCheckedChecklistBlocks(username:string,changes?:Checkl
   result.changed ||= explicit.changed
   const checkedCount=(changes||[]).filter(change=>change.checked).length,uncheckedCount=(changes||[]).filter(change=>!change.checked).length
   const summary=changes?.length?`${checkedCount?`${checkedCount} checklist item(s) checked. `:''}${uncheckedCount?`${uncheckedCount} checklist item(s) reopened. `:''}${explicit.eventIds.length} linked calendar block(s) synced.`:undefined
-  if(!result.changed)return {calendarRevision:c.calendar.revision,filesRevision:c.filesRevision,notesChanged:false,summary}
-  try{const saved=await commit(username,c,result.calendar,result.notes,true,explicit.reopenTaskIds);return {...saved,notesChanged:result.notes.length>0,summary}}catch(error){if(!(error instanceof ApiError)||error.status!==409||attempt===3)throw error}
+  if(!result.changed&&!changes?.length)return {calendarRevision:c.calendar.revision,filesRevision:c.filesRevision,notesChanged:false,summary}
+  const reopenedSources=(changes||[]).filter(change=>!change.checked).flatMap(change=>{
+   const note=currentNotes.find(note=>note.id===change.noteId),row=note&&checklistItems(note.content).find(row=>row.id===change.itemId)
+   return note&&row&&!row.checked?[{...note,content:`- [x] [item:${change.itemId}] ${row.label}`}]:[]
+  })
+  const reopenTaskIds=[...new Set([...explicit.reopenTaskIds,...completedTodoTasks({folders:[],files:reopenedSources},c.planning.profile.tasks)])]
+  try{const saved=await commit(username,c,result.calendar,result.notes,true,reopenTaskIds);return {...saved,notesChanged:result.notes.length>0,summary}}catch(error){if(!(error instanceof ApiError)||error.status!==409||attempt===3)throw error}
  }
 }
 

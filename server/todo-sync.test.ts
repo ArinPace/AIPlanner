@@ -68,3 +68,19 @@ test('Work-only linked completion saves atomically and retries a concurrent chec
   await syncCheckedChecklistBlocks('owner');assert.equal(writes,before);assert(calendar.events.every(e=>!('completedStarts' in e)),'Concurrent uncheck wins when the transaction retries')
  }finally{globalThis.fetch=oldFetch;for(const key of keys){if(oldEnv[key]===undefined)delete process.env[key];else process.env[key]=oldEnv[key]}}
 })
+
+test('Tasks uncheck reopens its scheduler task even when calendar blocks lack planning metadata',async()=>{
+ const {syncCheckedChecklistBlocks}=await import('./event-checklist.js')
+ const oldFetch=globalThis.fetch,keys=['SUPABASE_URL','SUPABASE_SECRET_KEY','SUPABASE_SERVICE_ROLE_KEY'] as const,oldEnv=Object.fromEntries(keys.map(k=>[k,process.env[k]]))
+ process.env.SUPABASE_URL='https://reopen-source.test';delete process.env.SUPABASE_SECRET_KEY;process.env.SUPABASE_SERVICE_ROLE_KEY='test-only'
+ const itemId='11111111-1111-4111-8111-111111111111',note={id:'todo',systemRole:'todo' as const,format:'note' as const,name:'To do',folderId:null,updatedAt:'',content:`- [ ] [item:${itemId}] Task`}
+ const profile=structuredClone(DEFAULT_PLANNING);profile.tasks=[{id:'task',title:'Task',source:todoChecklist({folders:[],files:[note]})[0].source,status:'done',minutes:30,urgency:50,category:'personal',deadline:null,earliestDate:null,preferredDays:[],goal:''}]
+ const event={id:'event',title:'Task',description:'',start:'2037-01-01T13:00:00Z',end:'2037-01-01T14:00:00Z',allDay:false,tagIds:[],recurrence:{frequency:'none',interval:1,until:null},completedStarts:['2037-01-01T13:00:00Z'],checklistLinks:[{noteId:'todo',itemId}]}
+ let writes=0
+ globalThis.fetch=async(input,init)=>{const req=new Request(input,init),path=new URL(req.url).pathname
+  if(path.endsWith('planner_event_check_context'))return Response.json({calendar:{state:{events:[event],tags:[],hiddenTagIds:[]},revision:1},planning:{state:profile,revision:1},filesRevision:1,notes:[note]})
+  if(path.endsWith('planner_commit_event_checks')){const args=await req.json() as any;assert.equal(args.p_planning.tasks[0].status,'todo');assert.deepEqual(args.p_calendar.events[0].completedStarts,[]);writes++;return Response.json({calendarRevision:2,filesRevision:1})}
+  throw Error('Unexpected request '+path)
+ }
+ try{await syncCheckedChecklistBlocks('owner',[{noteId:'todo',itemId,checked:false}]);assert.equal(writes,1)}finally{globalThis.fetch=oldFetch;for(const key of keys){if(oldEnv[key]===undefined)delete process.env[key];else process.env[key]=oldEnv[key]}}
+})
