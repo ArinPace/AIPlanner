@@ -373,3 +373,9 @@ export async function changeChecklistPage(input:{action:'create'|'rename'|'delet
  if(input.action==='delete')completionNotice(`Page and its tasks deleted. ${result.removedEvents} linked calendar event(s) removed.`)
  return result
 }
+
+export async function syncChecklistTags(){
+ const result=await request<{changed:boolean;calendarRevision:number;filesRevision:number;calendar?:StoredState}>('/api/checklist-pages/sync-tags',{method:'POST',body:'{}'})
+ if(result.changed){clearFilesCache();await loadChecklistFiles({refresh:true})}
+ return result
+}

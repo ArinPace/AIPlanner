@@ -1,3 +1,5 @@
+import {checklistTagId,checklistTabName} from './lib/checklistPages'
+import {peekChecklistCache,syncChecklistTags} from './lib/api'
 import {useChecklistPages} from './lib/useChecklistPages'
 import {CompletionToast} from './components/CompletionToast'
 import {previewCompletes} from './lib/checklistPreview'
@@ -209,6 +211,8 @@ function CalendarApp({ username, onLogout }: { username: string; onLogout: () =>
   })},[events])
   const [pendingCompletions,setPendingCompletions]=useState<Map<string,boolean>>(()=>new Map())
   const [tags, setTags] = useState<Tag[]>([])
+  const coloredChecklistPages=useMemo(()=>customChecklistPages.map(note=>({...note,name:checklistTabName(note,tags),color:tags.find(tag=>tag.id===checklistTagId(note))?.color||note.color})),[customChecklistPages,tags])
+  const checklistPageColors=Object.fromEntries(['todo','work'].map(role=>{const note=peekChecklistCache()?.files.find(note=>note.systemRole===role),tag=tags.find(tag=>tag.id===(note&&checklistTagId(note)))||tags.find(tag=>role==='todo'?/^(to[ -]?do|tasks)$/i.test(tag.name):tag.name.toLowerCase()==='work');return [role,tag?.color||note?.color||'#1a73e8']}))
   const [hiddenTagIds, setHiddenTagIds] = useState<string[]>([])
   const [hiddenTypes,setHiddenTypes]=useState<ScheduleType[]>(()=>{try{return JSON.parse(localStorage.getItem('planner-event-types:'+username)||'[]').filter((type:unknown)=>type==='fixed'||type==='planned')}catch{return []}})
   function toggleEventType(type:ScheduleType){setHiddenTypes(current=>{const next=current.includes(type)?current.filter(value=>value!==type):[...current,type];try{localStorage.setItem('planner-event-types:'+username,JSON.stringify(next))}catch{/* Keep the filter working when browser storage is unavailable. */}return next})}
@@ -397,6 +401,30 @@ function CalendarApp({ username, onLogout }: { username: string; onLogout: () =>
     return open.length?'Block saved. '+open.map(item=>item.blocked?'The task stays open because additional required work is not yet fully mapped. Check it off in Tasks or Work if the whole task is finished.':item.recurring?'Recurring checklist stays open.':`${item.completed} of ${item.total} required blocks done.`).join(' '):'Block saved and linked checklist item checked off.'
   }
 
+  useEffect(()=>{
+    if(!loaded||loadError)return
+    let cancelled=false
+    const timer=window.setTimeout(()=>{
+      saveQueue.current=saveQueue.current.catch(()=>undefined).then(async()=>{
+        const local=latestCalendar.current
+        if(cancelled||!local.loaded||local.draft||calendarFingerprint(local)!==persistedCalendar.current)return
+        const before={events:local.events,tags:local.tags,hiddenTagIds:local.hiddenTagIds,zoom:local.zoom},baseline=calendarFingerprint(before)
+        const result=await syncChecklistTags()
+        if(!result.calendar)return
+        const remote=result.calendar
+        adoptCalendarRevision(remote.revision)
+        if(calendarFingerprint(latestCalendar.current)===baseline)applyState(remote)
+        else {
+          const merged=mergeCalendarCompletion(before,latestCalendar.current,remote)
+          merged.tags=[...merged.tags,...remote.tags.filter(tag=>!before.tags.some(old=>old.id===tag.id)&&!merged.tags.some(old=>old.id===tag.id))]
+          persistedCalendar.current=calendarFingerprint(remote);latestCalendar.current={...latestCalendar.current,...merged}
+          setEvents(merged.events);setTags(merged.tags);setHiddenTagIds(merged.hiddenTagIds);setZoom(clampZoom(merged.zoom??DEFAULT_ZOOM))
+        }
+      }).catch(error=>setSaveError(error instanceof Error?error.message:'Could not import tag checklist pages.'))
+    },600)
+    return()=>{cancelled=true;window.clearTimeout(timer)}
+  },[loaded,loadError,JSON.stringify(tags),applyState])
+
   useCalendarPinch(mainRef, zoom, setZoom, loaded && tab === 'calendar')
 
   useEffect(() => {
@@ -576,11 +604,11 @@ function CalendarApp({ username, onLogout }: { username: string; onLogout: () =>
       />
 
       <div className="files-tab-panel" hidden={tab!=='files'}><FilesView sidebar={filesSidebar} setSidebar={setFilesSidebar} username={username} active={tab==='files'} onUnsavedChange={fileDirtyHandlers.files}/></div>
-      <ChecklistSheet open={tab==='combined'||tab==='todo'||tab==='work'} title={tab==='combined'?'Combined':tab==='work'?'Work':selectedCustomChecklist?.name||'Tasks'} page={tab==='combined'?'combined':tab==='work'?'work':selectedCustomChecklist?.id||'todo'} customPages={customChecklistPages} onPageChange={changeChecklistPage} onClose={()=>setTab('calendar')}>
+      <ChecklistSheet open={tab==='combined'||tab==='todo'||tab==='work'} title={tab==='combined'?'Combined':tab==='work'?'Work':(selectedCustomChecklist?checklistTabName(selectedCustomChecklist,tags):'Tasks')} page={tab==='combined'?'combined':tab==='work'?'work':selectedCustomChecklist?.id||'todo'} customPages={coloredChecklistPages} pageColors={checklistPageColors} onPageChange={changeChecklistPage} onClose={()=>setTab('calendar')}>
       <div className="files-tab-panel" data-checklist-page="combined" data-checklist-active={tab==='combined'} inert={tab!=='combined'} aria-hidden={tab!=='combined'}><CombinedChecklist active={tab==='combined'} events={events}/></div>
       <div className="files-tab-panel" data-checklist-page="todo" data-checklist-active={tab==='todo'&&!selectedCustomChecklist} inert={tab!=='todo'||!!selectedCustomChecklist} aria-hidden={tab!=='todo'||!!selectedCustomChecklist}><FilesView calendarEvents={events} preloadChecklist standaloneTodo sidebar={false} setSidebar={setFilesSidebar} username={username} active={tab==='todo'&&!selectedCustomChecklist} todoRequest={todoRequest||1} onUnsavedChange={fileDirtyHandlers.todo}/></div>
       <div className="files-tab-panel" data-checklist-page="work" data-checklist-active={tab==='work'} inert={tab!=='work'} aria-hidden={tab!=='work'}><FilesView calendarEvents={events} preloadChecklist standaloneTodo workMode sidebar={false} setSidebar={setFilesSidebar} username={username} active={tab==='work'} todoRequest={todoRequest||1} onUnsavedChange={fileDirtyHandlers.work}/></div>
-      {customChecklistPages.map(note=><div key={note.id} className="files-tab-panel" data-checklist-page={note.id} data-checklist-active={tab==='todo'&&selectedCustomChecklist?.id===note.id} inert={tab!=='todo'||selectedCustomChecklist?.id!==note.id} aria-hidden={tab!=='todo'||selectedCustomChecklist?.id!==note.id}><FilesView checklistNoteId={note.id} calendarEvents={events} preloadChecklist standaloneTodo sidebar={false} setSidebar={setFilesSidebar} username={username} active={tab==='todo'&&selectedCustomChecklist?.id===note.id} todoRequest={todoRequest||1} onUnsavedChange={customDirtyHandlers[note.id]}/></div>)}
+      {customChecklistPages.map(note=><div key={note.id} className="files-tab-panel" data-checklist-page={note.id} data-checklist-active={tab==='todo'&&selectedCustomChecklist?.id===note.id} inert={tab!=='todo'||selectedCustomChecklist?.id!==note.id} aria-hidden={tab!=='todo'||selectedCustomChecklist?.id!==note.id}><FilesView checklistTitle={checklistTabName(note,tags)} checklistNoteId={note.id} calendarEvents={events} preloadChecklist standaloneTodo sidebar={false} setSidebar={setFilesSidebar} username={username} active={tab==='todo'&&selectedCustomChecklist?.id===note.id} todoRequest={todoRequest||1} onUnsavedChange={customDirtyHandlers[note.id]}/></div>)}
       </ChecklistSheet>
       {tab==='screentime' && <ScreenTimePanel/>}
       {!hideAgent&&<div className="agent-tab-panel" hidden={tab !== 'agent'}><AgentView username={username} sidebar={agentSidebar} setSidebar={setAgentSidebar} active={tab === 'agent'} /></div>}

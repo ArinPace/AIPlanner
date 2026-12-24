@@ -230,6 +230,7 @@ export async function handleCloudRequest(request: Request): Promise<Response> {
       if (!rows.length) throw new ApiError(409, 'Your calendar changed during a sync or in another tab. Reload before saving.')
       return json({ ok: true, revision: rows[0].revision })
     }
+    if(path==='/api/checklist-pages/sync-tags'&&method==='POST')return json(await (await import('./checklist-tag-pages.js')).syncChecklistTagPages(username))
     if(path==='/api/checklist-pages'&&method==='POST')return json(await (await import('./checklist-pages.js')).changeChecklistPage(username,await body(request)))
     if(path==='/api/files/metadata'&&method==='GET')return json({...await (await import('./files-transfer.js')).readFilesMetadata(username),partial:true,storageLimitBytes:filesWorkspaceLimit(username)})
     if(path==='/api/files/by-id'&&method==='GET')return json(await (await import('./files-transfer.js')).readFilesItemById(username,url.searchParams.get('id')||''))
