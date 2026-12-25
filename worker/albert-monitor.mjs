@@ -21,8 +21,13 @@ async function unique(page,selector){
  }while(Date.now()<until)
  throw Error('The monitored Albert element is unavailable or ambiguous: '+selector)
 }
-export async function checkAlbertWatch(context,watch){
- const c=watch.config,page=await context.newPage()
+export async function checkAlbertWatch(context,watch,{timeout=60000}={}){
+ const c=watch.config;let page,finished=false
+ const inspect=async()=>{
+ const created=await context.newPage()
+ // A delayed CDP page creation must not leak a tab after the deadline.
+ if(finished){await browserDeadline(created.close(),1000).catch(()=>{});throw Error('Albert check timed out before its temporary tab was ready.')}
+ page=created
  async function verify(){if(!allowed(page.url())||await page.locator('input[type=password]:visible').count())throw Error('Albert needs sign-in or the page changed. No class availability was inferred.')}
  try{
   if(!allowed(watch.url))throw Error('Use an HTTPS Albert class search URL.')
@@ -52,22 +57,40 @@ export async function checkAlbertWatch(context,watch){
   const status=availability(text,c)
   return {status,detail:status==='unknown'?'Class availability was not an exact recognized status.':c.identityText+': '+text.trim()}
  }catch(error){return {status:'unknown',detail:String(error.message||'Albert check unavailable').slice(0,1000)}}
- finally{await browserDeadline(page.close(),1000).catch(()=>{})}
+ }
+ try{return await browserDeadline(inspect(),timeout)}
+ catch(error){return {status:'unknown',detail:String(error.message||'Albert check unavailable').slice(0,1000)}}
+ finally{finished=true;await browserDeadline(page?.close()||Promise.resolve(),1000).catch(()=>{})}
+}
+function connectionFailure(error){return /ECONNREFUSED|ECONNRESET|socket hang up|websocket|browser.*(?:closed|disconnected)|Target.*(?:closed|crashed)|Connection closed|connectOverCDP/i.test(String(error?.message||error||''))}
+export async function checkAlbertConnection({connect,watch,check=checkAlbertWatch,deadline=Date.now()+90000,delay=ms=>new Promise(resolve=>setTimeout(resolve,ms))}){
+ let failure='unavailable'
+ for(let attempt=0;attempt<2;attempt++){
+  if(Date.now()>=deadline)break
+  let connection
+  try{
+   connection=await connect()
+   const result=await check(connection.contexts()[0],watch,{timeout:Math.max(1,Math.min(60000,deadline-Date.now()))})
+   if(result.status!=='unknown'||!connectionFailure(result.detail))return result
+   failure='disconnected'
+  }catch(error){failure=/timed? out|timeout/i.test(String(error?.message||error))?'timeout':connectionFailure(error)?'disconnected':'unavailable'}
+  finally{await browserDeadline(connection?.close()||Promise.resolve(),1000).catch(()=>{})}
+  if(attempt===0)await delay(250)
+ }
+ return {status:'unknown',detail:'The private browser connection failed after a retry ('+failure+'). Idle browser recovery will retry; no availability was inferred.'}
 }
 export async function runAlbertMonitor({api,dataDir}){
  const {watch}=await api('albert-watch',{action:'claim'})
  if(!watch)return
- let result,connection
+ let result;const deadline=Date.now()+90000
  try{
   const [{connectLocalBrowser},{browser,googleBrowser},{siteLaunches},{browserEndpoint}]=await Promise.all([import('./browser-cdp.mjs'),import('./browser.mjs'),import('./site-launches.mjs'),import('./browser-routing.mjs')])
   const saved=await siteLaunches(dataDir),endpoint=browserEndpoint(watch.url,saved.browserProfiles)
-  // Reuse the running browser directly: initializing its shared context applies
-  // timezone overrides to every tab and can wait on unrelated live-agent pages.
+  // Reuse the running browser without changing unrelated live-agent tabs.
   const available=await fetch(endpoint+'/json/version',{signal:AbortSignal.timeout(1000)}).then(r=>r.ok).catch(()=>false)
   if(!available){if(new URL(endpoint).port==='9223')await browserDeadline(googleBrowser(dataDir),30000);else await browserDeadline(browser(dataDir),30000)}
-  connection=await connectLocalBrowser(endpoint)
-  result=await browserDeadline(checkAlbertWatch(connection.contexts()[0],watch),60000)
- }catch{result={status:'unknown',detail:'The browser connection failed before Albert sign-in could be checked. Idle browser recovery will retry; no availability was inferred.'}}
- finally{await browserDeadline(connection?.close()||Promise.resolve(),1000).catch(()=>{})}
+  result=await checkAlbertConnection({connect:()=>connectLocalBrowser(endpoint),watch,deadline})
+ }catch{result={status:'unknown',detail:'The private browser could not be initialized. Idle browser recovery will retry; no availability was inferred.'}}
+ if(result.status==='unknown')console.warn('Albert check unavailable',{watchId:watch.id,reason:/connection/i.test(result.detail)?'browser-connection':/timed out/i.test(result.detail)?'check-timeout':'page-unavailable'})
  await api('albert-watch',{action:'report',id:watch.id,lease:watch.lease,...result})
 }
