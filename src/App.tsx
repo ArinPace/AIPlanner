@@ -315,13 +315,15 @@ function CalendarApp({ username, onLogout }: { username: string; onLogout: () =>
     const timer = window.setTimeout(() => {
       saveQueue.current = saveQueue.current.catch(() => undefined).then(async () => {
         if(fingerprint===persistedCalendar.current||fingerprint!==calendarFingerprint(latestCalendar.current))return
-        await saveCalendar(state)
-        persistedCalendar.current=fingerprint;setSaveError('')
+        const saved=await saveCalendar(state)
+        persistedCalendar.current=calendarFingerprint(saved.calendar||state)
+        if(saved.calendar&&fingerprint===calendarFingerprint(latestCalendar.current))applyState(saved.calendar)
+        setSaveError('')
       })
         .catch((error) => setSaveError(error instanceof Error ? error.message : 'Could not save.'))
     }, 250)
     return () => window.clearTimeout(timer)
-  }, [events, tags, hiddenTagIds, zoom, loaded, loadError])
+  }, [events, tags, hiddenTagIds, zoom, loaded, loadError,applyState])
 
   useEffect(() => {
     if (!loaded || loadError || draft) return

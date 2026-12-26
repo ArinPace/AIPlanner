@@ -31,7 +31,7 @@ test('parallel Done requests retry atomically and widget completion uses the sam
    await new Promise(resolve => setTimeout(resolve, 10))
    return Response.json(snapshot)
   }
-  if (path.endsWith('planner_commit_event_checks')) {
+  if (path.endsWith('planner_commit_event_checks')||path.endsWith('planner_commit_user_event_checks')) {
    const args = await request.json() as {p_calendar_revision: number; p_calendar: StoredState; p_notes: typeof notes}
    if (args.p_calendar_revision !== revision) {
     conflicts++

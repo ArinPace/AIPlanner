@@ -10,11 +10,12 @@ const a='11111111-1111-4111-8111-111111111111',b='22222222-2222-4222-8222-222222
 const note:PlannerTextFile={id:'custom',folderId:null,name:'Personal',format:'note',tags:[CHECKLIST_PAGE_TAG],content:`- [ ] [item:${a}] First\n- [ ] [item:${b}] Second`,updatedAt:'2026-12-24T12:00:00Z'}
 const event=(id:string,itemId=a):CalendarEvent=>({id,title:id,description:'',start:'2026-12-24T13:00:00Z',end:'2026-12-24T14:00:00Z',tagIds:[],allDay:false,recurrence:{frequency:'none',interval:1,until:null},checklistLinks:[{noteId:note.id,itemId}]})
 const calendar=(events:CalendarEvent[]):StoredState=>({events,tags:[],hiddenTagIds:[]})
-test('task deletion removes exact-linked events, recurring series and empty parent folders, preserving sibling tasks',()=>{
+test('task deletion removes exact-linked events and empty folders but only skips one recurring date',()=>{
  const parent={...event('folder'),eventKind:'folder' as const,checklistLinks:undefined},child={...event('child'),folderId:'folder'},series={...event('series'),recurrence:{frequency:'daily' as const,interval:1,until:null}}
  const original=calendar([parent,child,series,event('keep',b)]),profile=structuredClone(DEFAULT_PLANNING)
- const result=deleteLinkedChecklistTasks(original,profile,note,{...note,content:`- [ ] [item:${b}] Second`})
- assert.deepEqual(result.calendar.events.map(e=>e.id),['keep']);assert.equal(result.removedEvents,3);assert.equal(original.events.length,4)
+ const result=deleteLinkedChecklistTasks(original,profile,note,{...note,content:`- [ ] [item:${b}] Second`},'2026-12-24T12:00:00Z')
+ assert.deepEqual(result.calendar.events.map(e=>e.id),['series','keep']);assert.equal(result.removedEvents,3);assert.equal(original.events.length,4)
+ assert.deepEqual(result.calendar.events[0].excludedStarts,['2026-12-24T13:00:00.000Z'])
 })
 test('deleting a page removes all its events but preserves shared activities and strips only deleted links',()=>{
  const shared=event('shared');shared.checklistLinks!.push({noteId:'work',itemId:b})

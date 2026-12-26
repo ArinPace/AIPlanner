@@ -16,7 +16,7 @@ import {occurrenceFolderGroups,folderOccurrenceKey} from '../lib/eventFolders'
 import {eventAppearance} from '../lib/eventAppearance'
 import {eventColor,eventTranslucent} from '../lib/colors'
 import {isActualFreeTime,isFreeTimeRow,freeTimeAppearance,withFreeTime} from '../lib/freeTime'
-import {repeatsWithAncestors,occurrenceChecked} from '../lib/eventChecklist'
+import {occurrenceChecked} from '../lib/eventChecklist'
 export function WeekColumnsView({cursor,occurrences,tags,zoom,timeScale=true,visibleEventIds,showFreeTime,active,onEventDone,onEventClick,onFreeTimeClick,onDayOpen}:{cursor:Date;occurrences:Occurrence[];tags:Tag[];zoom:number;timeScale?:boolean;visibleEventIds?:ReadonlySet<string>;showFreeTime:boolean;active:boolean;onEventDone?:(event:CalendarEvent,start:Date,checked?:boolean)=>Promise<string>;onEventClick:(event:CalendarEvent,start:Date)=>void;onFreeTimeClick?:(item:Occurrence)=>void;onDayOpen:(date:Date)=>void}){
  const [opened,setOpened]=useState<Set<string>>(()=>new Set())
  const ref=useRef<HTMLDivElement>(null),scale=useRef(zoom);scale.current=zoom
@@ -24,7 +24,6 @@ export function WeekColumnsView({cursor,occurrences,tags,zoom,timeScale=true,vis
  const [now,setNow]=useState(()=>new Date())
  useEffect(()=>{if(!active)return;setNow(new Date());const timer=setInterval(()=>setNow(new Date()),30000);return()=>clearInterval(timer)},[active])
  const days=useMemo(()=>Array.from({length:7},(_,i)=>{const day=addDays(startOfDay(cursor),i),end=addDays(day,1);const rows=occurrences.filter(item=>item.start<end&&item.end>day);return {day,groups:occurrenceFolderGroups(rows)}}),[cursor,occurrences])
- const events=useMemo(()=>[...new Map(occurrences.map(item=>[item.event.id,item.event])).values()],[occurrences])
  const history=days.some(({groups})=>groups.top.some(item=>!item.event.allDay&&isFreeTimeRow(item)&&item.event.title.toLowerCase()!=='free time'))
  useLayoutEffect(()=>{if(ref.current){ref.current.scrollTop=timeScale?8*96*scale.current:0;ref.current.scrollLeft=0}},[cursor.getTime(),timeScale])
  const hidden=(item:Occurrence)=>(!showFreeTime&&isFreeTimeRow(item))||(visibleEventIds!==undefined&&!visibleEventIds.has(item.event.id)&&!item.event.id.startsWith('free-time:'))
@@ -36,7 +35,7 @@ export function WeekColumnsView({cursor,occurrences,tags,zoom,timeScale=true,vis
   const done=occurrenceChecked(item.event,item.start),inline=height<44
   if(done&&item.event.eventKind!=='folder')return <FreeTimeBlock item={item} onClick={()=>onFreeTimeClick?.({...item,event:{...item.event,id:'free-time:'+item.start.getTime()+':'+item.end.getTime(),title:'Free time',checklistLinks:[],completedStarts:[]}})}/>
   const actionSize=Math.max(2,Math.min(30*zoom,height-4)),actionInset=Math.min(2,Math.max(0,(height-actionSize)/2))
-  const eligible=onEventDone&&!folder&&!item.event.reminder&&!isActualFreeTime(item)&&Boolean(item.event.checklistLinks?.length)&&!repeatsWithAncestors(item.event,events)
+  const eligible=onEventDone&&!folder&&!item.event.reminder&&!isActualFreeTime(item)&&Boolean(item.event.checklistLinks?.length)
   return <div data-calendar-tags={calendarTagTokens(item)} className={'day-clock-card'+(slice?' is-list-slice':'')+(inline?' is-inline-time':'')+(height<30?' is-short':'')+(isFreeTimeRow(item)?' is-free-slot':'')+(done?' is-completed-free-time':'')} style={{...(isFreeTimeRow(item)?freeTimeAppearance:eventAppearance(eventColor(item.event,tags),item.event.reminder,eventTranslucent(item.event,tags))),'--week-action-size':actionSize+'px','--week-action-inset':actionInset+'px','--clock-small-font':Math.max(1,Math.min(10,height-2))+'px','--clock-small-line':Math.max(1,Math.min(12,height))+'px','--clock-title-lines':Math.max(1,Math.floor((height-(inline?10:26))/14))} as CSSProperties & Record<`--${string}`,string|number>}>
    {folder&&<button className="day-clock-disclosure" aria-label={(open?'Collapse folder ':'Expand folder ')+item.event.title} aria-expanded={open} onClick={toggle}><FolderChevron open={open}/></button>}
    <button className="day-clock-card-main" title={item.event.title+' · '+formatTimeCompact(item.start)+'–'+formatTimeCompact(item.end)} onClick={()=>folder?toggle?.():select(item)}><strong><span className="event-original-title">{item.event.title}</span></strong>{!slice&&<CompactEventTime start={item.start} end={item.end} title={item.event.title}/>}</button>

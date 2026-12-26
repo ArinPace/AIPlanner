@@ -30,14 +30,16 @@ test('folder Done checks linked leaves but not unrelated blocks; outside require
  const result=completeChecklistBlocks(state(folder,child,other),[note],done('folder'))
  assert.equal(result.blocks,1);assert.equal(result.progress[0].checked,false);assert.equal(result.calendar.events.find(e=>e.id==='outside')!.completedStarts,undefined)
 })
-test('Done rejects recurring tasks and activities inside recurring folders', () => {
+test('Done completes one dated occurrence of recurring tasks and folder children', () => {
  const recurrence = {frequency: 'daily' as const, interval: 1, until: null}
  const routine = {...event('routine'), recurrence}
  const folder = {...event('folder'), eventKind: 'folder' as const, recurrence, checklistLinks: undefined}
  const child = {...event('child'), folderId: 'folder'}
  const calendar = state(routine, folder, child)
  for (const id of ['routine', 'folder', 'child']) {
-  assert.throws(() => completeChecklistBlocks(calendar, [note], done(id, '2026-11-11T13:00:00Z')), /one-off activities linked/)
+  const result=completeChecklistBlocks(calendar,[note],done(id,'2026-11-11T13:00:00Z'),'2026-11-11T12:00:00Z')
+  assert(result.calendar.events.some(event=>event.completedStarts?.includes('2026-11-11T13:00:00.000Z')))
+  assert(result.calendar.events.every(event=>!event.completedStarts?.includes('2026-11-12T13:00:00.000Z')))
  }
  assert.ok(calendar.events.every(event => event.completedStarts === undefined))
 })

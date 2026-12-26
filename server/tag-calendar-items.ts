@@ -4,6 +4,7 @@ import {checklistTagId,isCustomChecklistPage} from '../src/lib/checklistPages.js
 import {expandEvents} from '../src/lib/recurrence.js'
 import {occurrenceChecked,repeatsWithAncestors} from '../src/lib/eventChecklist.js'
 import {canonicalJson} from '../src/lib/canonicalJson.js'
+import {refreshRecurringChecklistRows} from './checklist-edit-sync.js'
 import type {PlannerTextFile} from '../src/lib/files.js'
 import type {StoredState,Occurrence} from '../src/types.js'
 
@@ -19,6 +20,7 @@ export function tagCalendarOccurrences(calendar:StoredState,note:PlannerTextFile
 
 // Calendar mirrors are views of existing activities, never new allocations.
 export function populateTagCalendarItems(calendar:StoredState,notes:PlannerTextFile[],now:string){
+ notes=refreshRecurringChecklistRows(calendar,notes,now)
  const at=new Date(now),from=new Date(at.getTime()-366*86400000),until=new Date(at.getTime()+366*86400000)
  const pages=notes.filter(isCustomChecklistPage),tagIds=new Set(pages.map(checklistTagId))
  const byId=new Map(calendar.events.map(event=>[event.id,event])),needed=new Set<string>()

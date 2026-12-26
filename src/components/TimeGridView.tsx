@@ -14,7 +14,7 @@ import {FolderReveal} from './FolderReveal'
 import {FolderChevron} from './FolderChevron'
 import {useWeekSwipe} from '../lib/useWeekSwipe'
 import {calendarIntensity} from '../lib/dayIntensity'
-import {occurrenceChecked,repeatsWithAncestors} from '../lib/eventChecklist'
+import {occurrenceChecked} from '../lib/eventChecklist'
 import {CalendarDoneButton} from './CalendarDoneButton'
 import {durationHeight} from '../lib/calendarDisplay'
 import { freeTimeAppearance, withFreeTime, isFreeTimeRow, type ScheduleRow } from '../lib/freeTime'
@@ -195,14 +195,13 @@ function TimeGridViewImplementation({ intensityCalibration,visibleEventIds, onFr
   },[active,mobileWeek,dayKey,rangeKey,cursor])
 
   const nowTop = ((now.getHours() * 60 + now.getMinutes()) / 60) * hourHeight
-  const busyEvents = busyOccurrences.map(item => item.event)
   function completionLeaves(item: Occurrence, insideFolder = false): Occurrence[] {
     if (item.event.eventKind === 'folder') {
       const children = busyGrouped.children.get(folderOccurrenceKey(item)) || []
       const leaves = children.flatMap(child => completionLeaves(child, true))
       return insideFolder || leaves.some(leaf => leaf.event.checklistLinks?.length) ? leaves : []
     }
-    return !repeatsWithAncestors(item.event, busyEvents) && (insideFolder || item.event.checklistLinks?.length) ? [item] : []
+    return insideFolder || item.event.checklistLinks?.length ? [item] : []
   }
   function completed(item: Occurrence): boolean {
     if (leafCompleted(item)) return true

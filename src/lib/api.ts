@@ -99,11 +99,12 @@ export async function loadCalendarUpdate(){
 }
 
 export async function saveCalendar(state: StoredState) {
-  const saved = await request<{ ok: boolean; revision?: number }>('/api/calendar', {
+  const saved = await request<{ ok: boolean; revision?: number;calendar?:StoredState;completionChangedFiles?:boolean }>('/api/calendar', {
     method: 'PUT',
     body: JSON.stringify({ ...state, revision: calendarRevision }),
   })
   calendarRevision = saved.revision
+  if(saved.completionChangedFiles){clearFilesCache();await loadChecklistFiles({refresh:true})}
   return saved
 }
 

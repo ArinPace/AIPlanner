@@ -1,5 +1,6 @@
 import {checklistTagId} from '../src/lib/checklistPages.js'
 import {tagCalendarOccurrences} from './tag-calendar-items.js'
+import {nearestChecklistOccurrence} from './checklist-edit-sync.js'
 import {restoreLinkedChecklistItem} from './checklist-link-recovery.js'
 import {expandEvents} from '../src/lib/recurrence.js'
 import {randomUUID} from 'node:crypto'
@@ -62,7 +63,7 @@ function completeLeaves(copy:StoredState,notes:PlannerTextFile[],leaves:Occurren
   if(!matches||matches.length!==1)throw new ApiError(409,'A linked checklist item was removed or changed. Ask Main Chat to repair its link; nothing was checked off.')
  }
  let changed=false
- for(const leaf of leaves)if(occurrenceChecked(leaf.event,leaf.start)!==checked){leaf.event.completedStarts=checked?[...(leaf.event.completedStarts||[]),leaf.start.toISOString()]:(leaf.event.completedStarts||[]).filter(value=>Date.parse(value)!==leaf.start.getTime());changed=true}
+ for(const leaf of leaves)if(occurrenceChecked(leaf.event,leaf.start)!==checked){leaf.event.completedStarts=checked?[...(leaf.event.completedStarts||[]),new Date(leaf.start.getTime()).toISOString()]:(leaf.event.completedStarts||[]).filter(value=>Date.parse(value)!==leaf.start.getTime());changed=true}
  const updates=new Map<string,PlannerTextFile>(),progress=[]
  for(const link of links.values()){
   const required=copy.events.filter(e=>e.eventKind!=='folder'&&e.checklistLinks?.some(l=>l.noteId===link.noteId&&l.itemId===link.itemId))
@@ -71,7 +72,8 @@ function completeLeaves(copy:StoredState,notes:PlannerTextFile[],leaves:Occurren
   const completed=required.filter(e=>!repeatsWithAncestors(e,copy.events)&&occurrenceChecked(e,new Date(e.start))).length
   const note=updates.get(link.noteId)||notes.find(n=>n.id===link.noteId)!,row=checklistItems(note.content).find(r=>r.id===link.itemId)!
   const mirror=link.calendarMirror?tagCalendarOccurrences(copy,note,link.itemId):[]
-  const mirrorChecked=mirror.length?mirror.every(slot=>occurrenceChecked(slot.event,slot.start)):undefined
+  const dated=mirror.length?mirror:recurring&&!blocked?nearestChecklistOccurrence(copy.events,required.map(event=>event.id),now):[]
+  const mirrorChecked=dated.length?dated.every(slot=>occurrenceChecked(slot.event,slot.start)):undefined
   const done=mirrorChecked??(!recurring&&!blocked&&completed===required.length)
   if(done&&!row.checked){updates.set(note.id,patchNote(note,row.index,link.itemId,true,now));changed=true}
   if((mirrorChecked===false||(!checked&&mirrorChecked===undefined))&&row.checked){updates.set(note.id,patchNote(note,row.index,link.itemId,false,now));changed=true}
@@ -111,7 +113,9 @@ export function applyChecklistChanges(calendar:StoredState,notes:PlannerTextFile
   // A concurrent edit wins; never replay a stale toggle over it.
   if(rows.length!==1||rows[0].checked!==change.checked)continue
   const mirror=note?tagCalendarOccurrences(current,note,change.itemId):[]
-  const leaves=mirror.length?mirror:current.events.filter(event=>event.eventKind!=='folder'&&!event.reminder&&!event.allDay&&!repeatsWithAncestors(event,current.events)&&event.checklistLinks?.some(link=>link.noteId===change.noteId&&link.itemId===change.itemId)).map(event=>({event,start:new Date(event.start),end:new Date(event.end)}))
+  const required=current.events.filter(event=>event.eventKind!=='folder'&&!event.reminder&&!event.allDay&&event.checklistLinks?.some(link=>link.noteId===change.noteId&&link.itemId===change.itemId))
+  const recurring=required.filter(event=>repeatsWithAncestors(event,current.events))
+  const leaves=mirror.length?mirror:[...required.filter(event=>!repeatsWithAncestors(event,current.events)).map(event=>({event,start:new Date(event.start),end:new Date(event.end)})),...nearestChecklistOccurrence(current.events,recurring.map(event=>event.id),now)]
   if(!leaves.length)continue
   const result=completeLeaves(current,currentNotes,leaves,change.checked,now)
   current=result.calendar;changed ||= result.changed;items++
@@ -222,5 +226,5 @@ export async function completeEventChecklist(
 export function registerEventChecklistTools(add:(name:string,description:string,schema:z.ZodRawShape,scope:string,readOnly:boolean,execute:(args:any)=>Promise<unknown>)=>void,username:string){
  add('planner_complete_event','Perform the calendar Done action for one linked one-off activity occurrence. Read the calendar first and pass its revision and exact occurrenceStart. Updates linked Work/To-do only after all required linked blocks are completed; recurring maintenance never completes automatically. Folders cannot be completed. Already completed events replay safely. Read calendar/checklist state back; do not infer completed work from elapsed time.',doneArgs.shape,'planner:write',false,async args=>{const row=await (await import('./planner-workspace.js')).calendarRow(username);if(row.state.events.find(e=>e.id===args.eventId)?.eventKind==='folder')throw new ApiError(400,'Complete individual events, not folders.');return completeEventChecklist(username,args)})
  add('planner_checklist_read','Read stable checklist IDs, row indices, labels, checked state and current calendar/Files revisions for Tasks, Work, or a custom checklist page. calendarItems identifies auto-maintained calendar mirrors, not new planning obligations; preserve those links. Use before explicitly linking blocks; never guess from similar titles.',{noteId:z.string().min(1).max(100)},'planner:read',true,args=>readChecklistLinks(username,args.noteId))
- add('planner_link_event_checklist','Link every real required homework/preparation/To-do activity block to its exact Work or To-do checklist row. Read checklist first; pass exact itemText and itemIndex plus both revisions. The tool installs an invisible stable item ID, preserving formatting. Multiple blocks can share a row; the Done button checks the parent only when ALL linked non-recurring blocks are done. Link all required blocks before use, not just the current one. Set completionReady=false on a parent with unscheduled/unknown required steps or prerequisite-only work; those blocks can record progress but cannot complete the parent. Only set true for every linked block once its complete required work is accounted for, not merely a booking/research prerequisite. Reuse the existing canonical checklist row; do not copy the same task into both Work and To-do merely to link it. Link both only when they are distinct obligations with their own completion criteria. Preserve item markers on note rewrites. The linked activity inherits its checklist page calendar tag. No date/time or checkmarks change. Folders are containers: link their real children. Recurring blocks, including children of repeating folders, have no Done action.',linkArgs.shape,'planner:write',false,args=>linkEventChecklist(username,args))
+ add('planner_link_event_checklist','Link every real required homework/preparation/To-do activity block to its exact Work or To-do checklist row. Read checklist first; pass exact itemText and itemIndex plus both revisions. The tool installs an invisible stable item ID, preserving formatting. Multiple blocks can share a row; the Done button checks the parent only when ALL linked non-recurring blocks are done. Link all required blocks before use, not just the current one. Set completionReady=false on a parent with unscheduled/unknown required steps or prerequisite-only work; those blocks can record progress but cannot complete the parent. Only set true for every linked block once its complete required work is accounted for, not merely a booking/research prerequisite. Reuse the existing canonical checklist row; do not copy the same task into both Work and To-do merely to link it. Link both only when they are distinct obligations with their own completion criteria. Preserve item markers on note rewrites. The linked activity inherits its checklist page calendar tag. No date/time or checkmarks change. Folders are containers: link their real children. Recurring blocks, including children of repeating folders, complete only the selected dated occurrence and never the entire standing routine.',linkArgs.shape,'planner:write',false,args=>linkEventChecklist(username,args))
 }
