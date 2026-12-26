@@ -49,7 +49,23 @@ export async function diagnosePrivateBrowser(dataDir,source,{initialize=googleBr
    if(!/Timeout.*exceeded/i.test(error.message||''))throw error
    result.checks.push({step:'navigation',ok:false})
   }
-  const text=await page.locator('body').innerText({timeout:10000})
+  let text
+  try{text=await page.locator('body').innerText({timeout:10000})}
+  catch(error){
+   // Compare the renderer directly with Playwright's frame model. Return only
+   // document metadata and sign-in indicators, never the actual page contents.
+   const context=connection.contexts()[0]
+   if(context.newCDPSession){
+    let session
+    try{
+     session=await context.newCDPSession(page)
+     const raw=await browserDeadline(session.send('Runtime.evaluate',{expression:"({host:location.hostname,readyState:document.readyState,bodyCharacters:document.body?.innerText?.length||0,hasCourses:/My Courses|Select a course|Course Selector|Log Out|Logout/i.test(document.body?.innerText||''),needsLogin:!!document.querySelector('input[type=password]')})",returnByValue:true}),3000)
+     result.rawDocument=raw.result?.value
+    }catch{/* The renderer may itself be unresponsive. */}
+    finally{await session?.detach().catch(()=>{})}
+   }
+   throw error
+  }
   const url=new URL(page.url()),expected=new URL(sources[source])
   const signIn=await page.locator('input[type=password]:visible').count()>0||/\/login(?:\/|$)/i.test(url.pathname)
   const authenticated=url.hostname===expected.hostname&&!signIn&&/My Courses|Select a course|Course Selector|Log Out|Log out|Logout/i.test(text)
