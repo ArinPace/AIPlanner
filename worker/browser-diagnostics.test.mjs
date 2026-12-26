@@ -20,3 +20,10 @@ test('diagnostics stop at the deadline and close a page that arrives late',async
  assert.equal(result.ok,false);assert.equal(result.failedStep,'new-page')
  ready(page);await new Promise(resolve=>setImmediate(resolve));assert.equal(closed,1)
 })
+
+test('a delayed DOMContentLoaded is only accepted after checking authenticated content',async()=>{
+ const page={goto:async()=>{throw Error('page.goto: Timeout 30000ms exceeded.')},url:()=> 'https://brightspace.nyu.edu/d2l/home',title:async()=> 'My Home',locator:selector=>selector==='body'?{innerText:async()=> 'My Courses'}:{count:async()=>0},close:async()=>{}}
+ const result=await diagnosePrivateBrowser('/test','brightspace',{send:async()=>Response.json({}),initialize:async()=>{},connect:async()=>({contexts:()=>[{newPage:async()=>page}],close:async()=>{}})})
+ assert(result.ok);assert(result.checks.some(check=>check.step==='navigation'&&!check.ok))
+ assert(result.checks.some(check=>check.step==='authenticated-page-read'&&check.ok))
+})

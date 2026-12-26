@@ -8,6 +8,11 @@ export async function diagnosePrivateBrowser(dataDir,source,{initialize=googleBr
  if(source!=='brightspace')throw Error('Unsupported browser diagnostic source.')
  const result={source,checks:[]},started=Date.now()
  try{
+  const at=Date.now(),response=await send(sources[source],{signal:AbortSignal.timeout(8000),redirect:'manual'})
+  result.checks.push({step:'site-http',ok:response.status>=200&&response.status<400,status:response.status,milliseconds:Date.now()-at})
+  await response.body?.cancel().catch(()=>{})
+ }catch{result.checks.push({step:'site-http',ok:false})}
+ try{
   const response=await send(googleCdp+'/json/version',{signal:AbortSignal.timeout(3000),redirect:'error'})
   result.checks.push({step:'discovery',ok:response.ok,status:response.status,milliseconds:Date.now()-started})
  }catch{result.checks.push({step:'discovery',ok:false,milliseconds:Date.now()-started})}
@@ -24,7 +29,13 @@ export async function diagnosePrivateBrowser(dataDir,source,{initialize=googleBr
   page=await connection.contexts()[0].newPage()
   if(finished){await page.close().catch(()=>{});return}
   step='navigation'
-  await page.goto(sources[source],{waitUntil:'domcontentloaded',timeout:30000})
+  try{await page.goto(sources[source],{waitUntil:'domcontentloaded',timeout:30000})}
+  catch(error){
+   // A slow deferred script can hold DOMContentLoaded after the authenticated
+   // document is visible. Verify the actual page rather than inferring logout.
+   if(!/Timeout.*exceeded/i.test(error.message||''))throw error
+   result.checks.push({step:'navigation',ok:false})
+  }
   const text=await page.locator('body').innerText({timeout:10000})
   const url=new URL(page.url()),expected=new URL(sources[source])
   const signIn=await page.locator('input[type=password]:visible').count()>0||/\/login(?:\/|$)/i.test(url.pathname)
