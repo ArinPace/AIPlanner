@@ -3767,7 +3767,7 @@ html body .checklist-sheet.is-fullscreen[open] { inset:0; width:100vw; height:10
 }
 
 @media(max-width:600px) {
- .checklist-sheet.has-notes-sidebar .checklist-sheet-actions { margin-left:calc(var(--checklist-sidebar-width) - var(--checklist-content-inset) - 24px + 8px); min-width:0; gap:0; flex:1; justify-content:space-between; }
+.checklist-sheet.has-notes-sidebar .checklist-sheet-actions { margin-left:8px; min-width:0; gap:0; flex:1; justify-content:space-between; }
  .checklist-sheet.has-notes-sidebar .checklist-sheet-actions :is(.icon-btn,.checklist-add-item,.apple-toolbar-trailing button) { min-width:22px; width:22px; height:30px; }
  .checklist-sheet.has-notes-sidebar .checklist-sheet-toolbar { gap:0; }
 }
@@ -3882,8 +3882,9 @@ html body .checklist-sheet.is-fullscreen[open] { inset:0; width:100vw; height:10
 .completion-toast{position:fixed;right:20px;bottom:24px;z-index:2147483647;display:flex;align-items:flex-start;gap:12px;width:max-content;max-width:min(420px,calc(100vw - 40px));padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--text);box-shadow:0 6px 28px #0004;font-size:14px;line-height:1.45}.completion-toast button{flex:none;border:0;background:transparent;color:var(--muted);font-size:20px;padding:0 2px;cursor:pointer}.completion-toast.is-error{border-color:var(--danger,#d34b40)}
 @media(max-width:600px){.completion-toast{bottom:calc(100px + env(safe-area-inset-bottom));right:12px;max-width:calc(100vw - 24px)}}
 .checklist-page-sidebar-row{display:flex;align-items:center;min-width:0}
-.checklist-sheet .checklist-notes-sidebar .checklist-page-sidebar-tools{display:flex;justify-content:flex-end;margin-bottom:4px}
-.checklist-sheet .checklist-notes-sidebar .checklist-page-sidebar-tools button,.checklist-sheet .checklist-notes-sidebar .checklist-page-edit{width:32px;flex:0 0 32px;padding:8px;justify-content:center;color:var(--muted)}
+.checklist-sidebar-controls{display:flex;align-items:center;justify-content:space-between;flex:none}
+.checklist-sheet.has-notes-sidebar .checklist-sidebar-controls{width:calc(var(--checklist-sidebar-width) - var(--checklist-content-inset) - 12px);margin-right:12px}
+.checklist-sheet .checklist-page-add{width:24px;min-width:24px;height:32px;padding:0}
 .checklist-sheet .checklist-notes-sidebar .checklist-page-open{flex:1;min-width:0}
 .checklist-page-open span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .checklist-page-editor-backdrop{position:absolute;inset:0;z-index:30;background:#0005;display:grid;place-items:center;padding:20px;border-radius:inherit}

@@ -21,6 +21,7 @@ function CombinedRowEditor({row,busy,onSave}:{row:{note:PlannerTextFile;index:nu
 }
 export function CombinedChecklist({active,events}:{active:boolean;events:CalendarEvent[]}){
  const [state,setState]=useState(()=>peekChecklistCache()),[error,setError]=useState(''),[busy,setBusy]=useState(false)
+ const undoChecks=useRef<{noteId:string;itemId:string|null;text:string;checked:boolean}[]>([]),redoChecks=useRef<typeof undoChecks.current>([]),pendingUndo=useRef<boolean|null>(null)
  const sort=useChecklistSort()
  const filters=useContext(ChecklistFiltersContext)
  useEffect(()=>{const changed=()=>{const cached=peekChecklistCache();if(cached)setState(cached)};changed();window.addEventListener('planner-checklists-changed',changed);return()=>window.removeEventListener('planner-checklists-changed',changed)},[])
@@ -29,7 +30,29 @@ export function CombinedChecklist({active,events}:{active:boolean;events:Calenda
   const labels=checklistSchedule(events,note.id)
   return note.content.split('\n').flatMap((line,index)=>{const match=line.match(/^\s*- \[([ xX])\] (.*)$/);if(!match)return [];const id=line.match(/\[item:([^\]]+)\]/)?.[1],urgency=line.match(/\[urgency:(\d+)\]/)?.[1];return [{note,index,checked:match[1].toLowerCase()==='x',urgency:urgency?Number(urgency):null,text:match[2].replace(/\[(?:item:[^\]]+|urgency:\d+)\]\s*/g,'').replace(/&amp;/g,'&'),label:id?labels[id]:undefined}]})
  }).filter(row=>matchesChecklistFilters(row.text,row.urgency,filters)).sort((a,b)=>Number(a.checked)-Number(b.checked)||(sort==='urgency'?(b.urgency??-1)-(a.urgency??-1):sort==='length'?taskLengthMinutes(a.text,a.label?.minutes)-taskLengthMinutes(b.text,b.label?.minutes):(a.label?.timestamp||Infinity)-(b.label?.timestamp||Infinity))),[state,events,filters,sort])
- async function toggle(row:typeof rows[number]){if(!state||busy)return;setBusy(true);setError('');const content=row.note.content.split('\n').map((line,index)=>index===row.index?line.replace(/\[([ xX])\]/,row.checked?'[ ]':'[x]'):line).join('\n');try{const next={...state,files:state.files.map(n=>n.id===row.note.id?{...n,content,richText:undefined,richTextSource:undefined,updatedAt:new Date().toISOString()}:n)};setState(next);previewChecklistCompletion(next.files.find(note=>note.id===row.note.id)!);const saved=await saveNoteVersion(row.note,next.files.find(note=>note.id===row.note.id)!,{syncChecks:true});if(saved.planningSyncError)setError(saved.planningSyncError);setState(await loadChecklistFiles())}catch(e){clearChecklistPreview(row.note.id);setError(e instanceof Error?e.message:'Could not save');setState(await loadChecklistFiles({refresh:true}))}finally{setBusy(false)}}
+ async function toggle(row:typeof rows[number],replaying=false){if(!state||busy)return false;setBusy(true);setError('');const content=row.note.content.split('\n').map((line,index)=>index===row.index?line.replace(/\[([ xX])\]/,row.checked?'[ ]':'[x]'):line).join('\n');try{const next={...state,files:state.files.map(n=>n.id===row.note.id?{...n,content,richText:undefined,richTextSource:undefined,updatedAt:new Date().toISOString()}:n)};setState(next);previewChecklistCompletion(next.files.find(note=>note.id===row.note.id)!);const saved=await saveNoteVersion(row.note,next.files.find(note=>note.id===row.note.id)!,{syncChecks:true});if(saved.planningSyncError)setError(saved.planningSyncError);setState(await loadChecklistFiles());if(!replaying){undoChecks.current.push({noteId:row.note.id,itemId:row.note.content.split('\n')[row.index].match(/\[item:([^\]]+)\]/)?.[1]||null,text:row.text,checked:row.checked});redoChecks.current=[]}return true}catch(e){clearChecklistPreview(row.note.id);setError(e instanceof Error?e.message:'Could not save');setState(await loadChecklistFiles({refresh:true}));return false}finally{setBusy(false)}}
+ async function reverseCheck(redo:boolean){
+  const source=redo?redoChecks.current:undoChecks.current,entry=source.at(-1)
+  if(!entry)return
+  const matches=rows.filter(row=>row.note.id===entry.noteId&&(entry.itemId?row.note.content.split('\n')[row.index].includes('[item:'+entry.itemId+']'):row.text===entry.text))
+  if(matches.length!==1||matches[0].checked!==(redo?entry.checked:!entry.checked)){source.pop();return}
+  if(await toggle(matches[0],true)){source.pop();(redo?undoChecks.current:redoChecks.current).push(entry)}
+ }
+ useEffect(()=>{
+  if(!active)return
+  const key=(event:KeyboardEvent)=>{
+   if(!(event.metaKey||event.ctrlKey)||event.altKey)return
+   const redo=event.key.toLowerCase()==='y'||event.key.toLowerCase()==='z'&&event.shiftKey
+   if(event.key.toLowerCase()!=='z'&&!redo)return
+   if(event.target instanceof Element&&event.target.closest('textarea,input:not([type=checkbox]),[contenteditable="true"]'))return
+   if(!(redo?redoChecks.current.length:undoChecks.current.length)&&!busy)return
+   event.preventDefault();event.stopPropagation()
+   if(busy)pendingUndo.current=redo;else void reverseCheck(redo)
+  }
+  document.addEventListener('keydown',key)
+  if(!busy&&pendingUndo.current!==null){const redo=pendingUndo.current;pendingUndo.current=null;void reverseCheck(redo)}
+  return()=>document.removeEventListener('keydown',key)
+ },[active,busy,rows])
  async function edit(row:typeof rows[number],text:string,urgency:number|null){if(busy)return;setBusy(true);setError('');try{const saved=await saveNoteVersion(row.note,editChecklistRow(row.note,row.index,text,urgency));setState(saved.state)}catch(e){setError(e instanceof Error?e.message:'Could not save');throw e}finally{setBusy(false)}}
  return <div className="apple-note-scroll combined-checklist"><h2 className="checklist-scroll-title">Combined</h2>{error&&<p role="alert">{error}</p>}{!rows.length&&(filters.query||filters.hideUnrated)&&<p role="status">No tasks match these filters.</p>}{rows.map(row=><div className="combined-checklist-row" data-long-task={isLongChecklistTask(row.text)} key={row.note.id+':'+(row.note.content.split('\n')[row.index].match(/\[item:([^\]]+)\]/)?.[1]||row.index)}><input type="checkbox" aria-label={'Complete '+row.text} checked={row.checked} disabled={busy} onChange={()=>void toggle(row)}/><CombinedRowEditor row={row} busy={busy} onSave={(text,urgency)=>edit(row,text,urgency)}/><button type="button" className="combined-time checklist-time-link" disabled={!row.label?.eventId} title={row.label?.title} aria-label={'Open calendar event: '+(row.label?.text||'No scheduled time')} onClick={()=>{if(row.label?.eventId)window.dispatchEvent(new CustomEvent('planner-open-checklist-event',{detail:{eventId:row.label.eventId,start:row.label.timestamp}}))}}>{row.label?.text||'--:--'}</button></div>)}</div>
 }

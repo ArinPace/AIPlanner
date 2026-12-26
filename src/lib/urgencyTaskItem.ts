@@ -1,5 +1,6 @@
 import TaskItem from '@tiptap/extension-task-item'
 import { TextSelection } from '@tiptap/pm/state'
+import {closeHistory} from '@tiptap/pm/history'
 import { urgencyColor } from './urgencyColor'
 import { checklistSortPlugin,SORT_CHECKLISTS,SETTLE_CHECKLISTS,CHECK_CHECKLISTS } from './checklistSort'
 
@@ -83,7 +84,8 @@ export const UrgencyTaskItem=TaskItem.extend({
     const position=props.getPos()
     if(typeof position==='number'){
      props.editor.view.dispatch(props.editor.state.tr.setSelection(TextSelection.create(props.editor.state.doc,position+2)))
-     props.editor.view.focus()
+     if(window.matchMedia('(any-hover:hover) and (any-pointer:fine)').matches)props.editor.view.focus()
+     else checkbox?.focus({preventScroll:true})
     }
    }})
    const checkbox=view.dom.querySelector<HTMLInputElement>('input[type=checkbox]')
@@ -93,8 +95,19 @@ export const UrgencyTaskItem=TaskItem.extend({
     const position=props.getPos()
     if(typeof position!=='number'||!props.editor.isEditable)return
     const node=props.editor.state.doc.nodeAt(position)
-    if(node)props.editor.view.dispatch(props.editor.state.tr.setNodeMarkup(position,undefined,{...node.attrs,checked:checkbox.checked}).setMeta(SORT_CHECKLISTS,true).setMeta(CHECK_CHECKLISTS,true))
+    if(node){
+     props.editor.view.dispatch(closeHistory(props.editor.state.tr).setNodeMarkup(position,undefined,{...node.attrs,checked:checkbox.checked}).setMeta(SORT_CHECKLISTS,true).setMeta(CHECK_CHECKLISTS,true))
+     props.editor.view.dispatch(closeHistory(props.editor.state.tr))
+     props.editor.view.focus()
+    }
    },true)
+   checkbox?.addEventListener('keydown',event=>{
+    if(!(event.metaKey||event.ctrlKey)||event.altKey)return
+    const key=event.key.toLowerCase()
+    if(key!=='z'&&key!=='y')return
+    event.preventDefault();event.stopPropagation()
+    if(key==='y'||event.shiftKey)props.editor.commands.redo();else props.editor.commands.undo()
+   })
    const update=view.update,stop=view.stopEvent,ignore=view.ignoreMutation
    view.update=(node,...rest)=>{const accepted=update?.(node,...rest)??false;if(accepted){sync(node);queueMicrotask(()=>{if(!destroyed)syncTime()})}return accepted}
    view.stopEvent=event=>(event.target===input||event.target===scheduled) || (stop?.(event)??false)

@@ -31,17 +31,18 @@ try{
  assert.equal(await page.locator('#checklist-notes-sidebar .checklist-page-open').filter({hasText:'Combined'}).locator('.checklist-tag-icon').count(),0)
  await page.getByRole('button',{name:'Add checklist page',exact:true}).click();await page.getByRole('textbox',{name:'Page name'}).fill('Errands');await page.getByRole('button',{name:'Save',exact:true}).click()
  await page.getByRole('heading',{name:'Errands',exact:true}).waitFor();const id=notes.find(note=>note.name==='Errands').id
- assert.equal(await page.getByRole('button',{name:/Edit page /}).count(),1)
+ assert.equal(await page.getByRole('button',{name:/Edit page /}).count(),0,'Tag pages have no redundant edit controls')
  assert.equal(await page.locator('#checklist-notes-sidebar .checklist-page-open').filter({hasText:'Errands'}).locator('.checklist-tag-icon').evaluate(node=>getComputedStyle(node).backgroundColor),'rgb(18, 171, 52)')
  await page.getByRole('button',{name:'Add item',exact:true}).click()
  const active=page.locator('[data-checklist-active="true"]');const urgency=active.getByRole('spinbutton',{name:'Urgency for checklist item'}).first();await urgency.fill('50');await urgency.press('Enter');await page.keyboard.type('Buy coffee filters');await page.keyboard.press('Enter')
  await page.waitForFunction(()=>window.api.peekChecklistCache()?.files.some(note=>note.content.includes('Buy coffee filters')))
- await page.getByRole('button',{name:'Edit page Errands'}).click();await page.getByRole('textbox',{name:'Page name'}).fill('Shopping');await page.getByRole('button',{name:'Save',exact:true}).click();await page.getByRole('heading',{name:'Shopping',exact:true}).waitFor()
+ await page.evaluate(async id=>window.api.changeChecklistPage({action:'rename',id,name:'Shopping',revision:window.api.peekChecklistCache().revision}),id);await page.getByRole('heading',{name:'Shopping',exact:true}).waitFor()
  assert(notes.find(note=>note.id===id).content.includes('Buy coffee filters'),'Rename preserves tasks')
  assert(notes.find(note=>note.id===id).tags.includes('tag:'+id),'Saving tasks preserves the calendar tag binding')
  await page.locator('#checklist-notes-sidebar .checklist-page-open').filter({hasText:'Combined'}).click();await page.getByRole('checkbox',{name:'Complete Buy coffee filters'}).waitFor()
  await page.locator('#checklist-notes-sidebar .checklist-page-open').filter({hasText:'Work'}).click();await page.keyboard.press('ArrowRight');await page.waitForFunction(id=>window.currentPage===id,id)
- page.once('dialog',dialog=>dialog.accept());await page.getByRole('button',{name:'Edit page Shopping'}).click();await page.getByRole('button',{name:'Delete page',exact:true}).click();await page.waitForFunction(()=>window.currentPage==='todo')
+ await page.evaluate(async id=>window.api.changeChecklistPage({action:'delete',id,revision:window.api.peekChecklistCache().revision}),id);await page.locator('#checklist-notes-sidebar .checklist-page-open').filter({hasText:'Tasks'}).click();await page.waitForFunction(()=>window.currentPage==='todo')
  assert(!notes.some(note=>note.id===id));assert.equal(notes.length,2);assert(notes.every(note=>note.content.includes('original task')));assert.deepEqual(mutations.map(input=>input.action),['create','rename','delete'])
- console.log('PASS: add page, left edit icon for custom pages only, edit tasks, rename without loss, Combined includes custom tasks, arrow navigation, delete with confirmation, protected defaults')
+ for(const width of [1200,390]){await page.setViewportSize({width,height:900});const toggle=await page.getByRole('button',{name:'Toggle task notes sidebar'}).boundingBox(),plus=await page.getByRole('button',{name:'Add checklist page',exact:true}).boundingBox();assert(Math.abs((toggle.y+toggle.height/2)-(plus.y+plus.height/2))<2,'Sidebar plus aligns with toggle');assert.equal(await page.getByRole('button',{name:/Edit page /}).count(),0)}
+ console.log('PASS: page creation, tag-managed rename/delete, no redundant edit icons, toolbar plus alignment on desktop and phone, task editing, Combined and protected defaults')
 }finally{await browser.close();fs.unlinkSync(file)}
