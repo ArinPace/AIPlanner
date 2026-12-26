@@ -1,6 +1,6 @@
 import {cachedWorkerConfig} from './polling-policy.mjs'
 import {canonicalWorkerOrigin} from './canonical-origin.mjs'
-import {recoverChrome} from './browser-recovery.mjs'
+import {recoverChrome,browserDeadline} from './browser-recovery.mjs'
 import {disconnectGoogleBrowser,googleBrowser} from './google-browser.mjs'
 import {diagnoseTerminal} from './terminal-diagnostics.mjs'
 import {diagnosePrivateBrowser} from './browser-diagnostics.mjs'
@@ -230,10 +230,14 @@ for (;;) {
           result = { reply: 'Authorize ChatGPT on OpenAIâ€™s page in your private browser, then return to Setup.', result: await connectPersonalChatGpt(dataDir, hostId) }
         }
         else if (job.kind === 'browser_login') result = { reply: 'Your private browser is ready. Sign-in is detected automatically.', result: await openLogin(dataDir, job.message.replace(/^(open|manage):/,''), job.message.startsWith('manage:') ? 'manage' : job.message.startsWith('open:') ? 'open' : 'connect') }
-        else if (job.kind === 'browser_check' && job.message==='diagnostic:browser-recovery') {
+        else if (job.kind === 'browser_check' && ['diagnostic:browser-recovery','diagnostic:browser-restart'].includes(job.message)) {
           if(liveBrowserOpen())throw Error('Finish the active private sign-in view before restarting its browser.')
           recoveringBrowser=true
-          try{result={reply:JSON.stringify(await recoverChrome({dataDir,disconnect:disconnectGoogleBrowser,initialize:googleBrowser}))}}finally{recoveringBrowser=false}
+          try{
+            // Stop new monitor claims first, then let an in-flight read finish.
+            await browserDeadline((async()=>{while(albertChecking)await new Promise(resolve=>setTimeout(resolve,250))})(),100000)
+            result={reply:JSON.stringify(await recoverChrome({dataDir,disconnect:disconnectGoogleBrowser,initialize:googleBrowser,forceRestart:job.message==='diagnostic:browser-restart'}))}
+          }finally{recoveringBrowser=false}
         }
         else if (job.kind === 'browser_check' && job.message==='diagnostic:terminal') {
           const diagnosis=await diagnoseTerminal({dataDir,root:path.dirname(fileURLToPath(import.meta.url))})

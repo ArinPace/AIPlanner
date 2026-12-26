@@ -33,12 +33,12 @@ export async function probeChrome({connect=connectLocalBrowser,send=fetch}={}){
  }catch{return {ok:false,httpOk}}
  finally{await browserDeadline(page?.close()||Promise.resolve(),1000).catch(()=>{});await browserDeadline(browser?.close()||Promise.resolve(),1000).catch(()=>{})}
 }
-export async function recoverChrome({dataDir,disconnect,initialize,probe=probeChrome,discover=()=>ownedChromeProcesses(dataDir),signal=(pid,name)=>process.kill(pid,name),delay=pause}={}){
+export async function recoverChrome({dataDir,disconnect,initialize,forceRestart=false,probe=probeChrome,discover=()=>ownedChromeProcesses(dataDir),signal=(pid,name)=>process.kill(pid,name),delay=pause}={}){
  const first=await probe()
- if(first.ok)return {ok:true,restarted:false}
+ if(first.ok&&!forceRestart)return {ok:true,restarted:false}
  await delay(1000)
  const second=await probe()
- if(second.ok)return {ok:true,restarted:false,transient:true}
+ if(second.ok&&!forceRestart)return {ok:true,restarted:false,transient:true}
  const targets=await discover()
  if(targets.length>1||(!targets.length&&(first.httpOk||second.httpOk)))throw Error('Browser recovery could not identify one owned Chrome process. No process was stopped.')
  await disconnect()

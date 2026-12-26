@@ -26,3 +26,10 @@ test('a missing browser starts normally; hung operations are bounded',async()=>{
  assert.equal(started,true);assert.equal(result.started,true)
  await assert.rejects(browserDeadline(new Promise(()=>{}),5),/timed out/)
 })
+
+test('an explicit restart still requires one verified owned process and preserves its profile',async()=>{
+ let running=true;const signals=[]
+ const result=await recoverChrome({dataDir:'/data',forceRestart:true,probe:async()=>({ok:true,httpOk:true}),discover:async()=>running?[{pid:44,start:'same'}]:[],disconnect:async()=>{},initialize:async()=>{},signal:(pid,name)=>{signals.push([pid,name]);running=false},delay:async()=>{}})
+ assert.equal(result.ok,true);assert.equal(result.profilePreserved,true);assert.deepEqual(signals,[[44,'SIGTERM']])
+ await assert.rejects(()=>recoverChrome({forceRestart:true,probe:async()=>({ok:true,httpOk:true}),discover:async()=>[],delay:async()=>{},signal:()=>assert.fail('Unidentified process must not be stopped')}),/identify/)
+})
