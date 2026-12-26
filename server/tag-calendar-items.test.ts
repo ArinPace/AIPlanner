@@ -132,3 +132,17 @@ test('an older finished recurring series retains its most recent historical occu
  assert.equal(result.notes[0].calendarItems?.length,1)
  assert.equal(Date.parse(result.notes[0].calendarItems![0].occurrenceStart),Date.parse('2010-01-03T16:00:00Z'))
 })
+
+test('renaming one member of a collapsed group keeps distinct row IDs and preserves unrelated manual rows',()=>{
+ const initial=populateTagCalendarItems(state([event('first'),event('duplicate',{start:'2037-01-02T16:00:00Z',end:'2037-01-02T17:00:00Z'})]),[note()],now)
+ const original=initial.notes[0].calendarItems![0].itemId
+ const changed={...initial.calendar,events:initial.calendar.events.map(row=>row.id==='first'?{...row,title:'Renamed practice'}:row)}
+ const result=populateTagCalendarItems(changed,initial.notes,now)
+ const ids=result.notes[0].calendarItems!.map(row=>row.itemId)
+ assert.equal(new Set(ids).size,2)
+ assert.equal(result.notes[0].calendarItems!.find(row=>row.eventIds.includes('duplicate'))!.itemId,original)
+ const manual=populateTagCalendarItems(state([event('first')]),[{...note(),content:'- [ ] Practice'}],now)
+ const renamed=populateTagCalendarItems({...manual.calendar,events:manual.calendar.events.map(row=>({...row,title:'Renamed practice'}))},manual.notes,now)
+ assert.equal(new Set(checklistItems(renamed.notes[0].content).map(row=>row.id)).size,2)
+ assert(renamed.notes[0].content.includes('Practice'))
+})

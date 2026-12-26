@@ -53,14 +53,19 @@ export function populateTagCalendarItems(calendar:StoredState,notes:PlannerTextF
    if(seen.has(key)){removed.add(row.index);continue}
    seen.set(key,row)
   }
-  const generated:{id:string;label:string;checked:boolean;urgency?:number}[]=[],metadata:NonNullable<PlannerTextFile['calendarItems']>=[]
+  const generated:{id:string;label:string;checked:boolean;urgency?:number}[]=[],metadata:NonNullable<PlannerTextFile['calendarItems']>=[],usedIds=new Set<string>()
   for(const [key,slots] of groups){
    slots.sort((a,b)=>a.start.getTime()-b.start.getTime())
    const first=slots.find(slot=>slot.end>=at)||slots[slots.length-1],eventIds=[...new Set(slots.map(slot=>slot.event.id))].sort()
    const nearest=slots.filter(slot=>slot.start.getTime()===first.start.getTime())
    const manual=seen.get(key)
-   const previous=(note.calendarItems||[]).find(item=>item.eventIds.some(id=>eventIds.includes(id)))
-   const itemId=manual?.id||previous?.itemId||randomUUID(),isGenerated=!manual
+   const previous=(note.calendarItems||[]).find(item=>{
+    if(usedIds.has(item.itemId)||(!item.generated&&manual?.id!==item.itemId)||!item.eventIds.some(id=>eventIds.includes(id)))return false
+    const original=rows.find(row=>row.id===item.itemId),oldKey=original?tagTaskKey(original.label):''
+    return !groups.has(oldKey)||oldKey===key
+   })
+   const candidate=manual?.id||previous?.itemId,itemId=candidate&&!usedIds.has(candidate)?candidate:randomUUID(),isGenerated=!manual
+   usedIds.add(itemId)
    if(manual)assign.set(manual.index,itemId)
    else {
     generated.push({id:itemId,label:first.event.title.replace(/\s+/g,' ').trim(),checked:nearest.every(slot=>occurrenceChecked(slot.event,slot.start)),urgency:first.event.urgency??undefined})
@@ -72,7 +77,7 @@ export function populateTagCalendarItems(calendar:StoredState,notes:PlannerTextF
   const lines=note.content.split('\n').flatMap((line,index)=>{
    if(removedLines.has(index))return []
    const id=assignedLines.get(index)
-   return [id&&!/\[item:[0-9a-f-]{36}\]/i.test(line)?line.replace(/(\[[ xX]\]\s+)/,`$1[item:${id}] `):line]
+   return [id?(/\[item:[0-9a-f-]{36}\]/i.test(line)?line.replace(/\[item:[0-9a-f-]{36}\]/i,`[item:${id}]`):line.replace(/(\[[ xX]\]\s+)/,`$1[item:${id}] `)):line]
   })
   const additions=generated.map(row=>`- [${row.checked?'x':' '}] ${row.urgency==null?'':`[urgency:${row.urgency}] `}[item:${row.id}] ${row.label}`)
   const content=[lines.join('\n').trimEnd(),...additions].filter(Boolean).join('\n')
