@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {diagnosePrivateBrowser} from './browser-diagnostics.mjs'
+import {diagnosePrivateBrowser,loginIPv4} from './browser-diagnostics.mjs'
+import {EventEmitter} from 'node:events'
 test('diagnostic reads authenticated Brightspace and reconnects without returning private content',async()=>{
  let connections=0,closed=0,pageClosed=false
  const page={goto:async(url)=>assert.equal(new URL(url).hostname,'brightspace.nyu.edu'),url:()=> 'https://brightspace.nyu.edu/d2l/home',title:async()=> 'My Home - Brightspace',locator:selector=>selector==='body'?{innerText:async()=> 'My Courses Private student contents'}:{count:async()=>0},close:async()=>{pageClosed=true}}
@@ -34,4 +35,13 @@ test('login probes test each resolved IPv4 address without changing browser DNS 
  assert.deepEqual(seen.sort(),['192.0.2.1','192.0.2.2'])
  assert.equal(result.network.filter(row=>row.kind==='ipv4'&&row.error==='TCP_TIMEOUT').length,2)
  assert(!JSON.stringify(result.network).includes('https://'))
+})
+
+test('an already resolved address cannot be mislabeled as a DNS timeout',async()=>{
+ const request=new EventEmitter();request.destroy=error=>request.emit('error',error)
+ const result=await loginIPv4('192.0.2.1',{deadline:5,get:(_url,options)=>{
+  options.lookup('shibboleth.nyu.edu',{all:true},(error,addresses)=>{assert.equal(error,null);assert.deepEqual(addresses,[{address:'192.0.2.1',family:4}])})
+  return request
+ }})
+ assert.equal(result.error,'TCP_TIMEOUT')
 })

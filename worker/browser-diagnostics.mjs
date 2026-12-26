@@ -5,13 +5,15 @@ import {browserDeadline} from './browser-recovery.mjs'
 import {lookup} from 'node:dns/promises'
 import https from 'node:https'
 
-function loginIPv4(address){return new Promise(resolve=>{
- let phase='dns'
+export function loginIPv4(address,{get=https.get,deadline=6000}={}){return new Promise(resolve=>{
+ // A pinned, already-resolved address performs no DNS lookup. Its lookup
+ // event may fire synchronously before the socket listener is installed.
+ let phase=address?'tcp':'dns'
  const options={family:4,timeout:5000,...(address?{lookup:(_hostname,options,callback)=>options.all?callback(null,[{address,family:4}]):callback(null,address,4)}:{})}
- const request=https.get('https://shibboleth.nyu.edu/',options,response=>{clearTimeout(timer);response.resume();resolve({status:response.statusCode})})
+ const request=get('https://shibboleth.nyu.edu/',options,response=>{clearTimeout(timer);response.resume();resolve({status:response.statusCode})})
  request.once('socket',socket=>{socket.once('lookup',()=>{phase='tcp'});socket.once('connect',()=>{phase='tls'});socket.once('secureConnect',()=>{phase='headers'})})
  const expire=()=>request.destroy(Object.assign(Error('Timed out'),{code:phase.toUpperCase()+'_TIMEOUT'}))
- const timer=setTimeout(expire,6000)
+ const timer=setTimeout(expire,deadline)
  request.once('timeout',expire)
  request.once('error',error=>{clearTimeout(timer);resolve({error:String(error.code||'request-failed')})})
 })}
