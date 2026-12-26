@@ -20,3 +20,12 @@ test('one unresponsive saved tab cannot block browser startup or healthy tabs',a
  const context={pages:()=>[hung,healthy],on:()=>{}}
  assert.equal(await applyBrowserTimezone(context,{pageTimeout:10}),context);assert.equal(checked,1)
 })
+
+test('a failed saved renderer does not block timezone setup on healthy pages',async()=>{
+ let checked=0
+ const failed={isClosed:()=>false,evaluate:async()=>{throw Error('Target crashed')}}
+ const healthy={isClosed:()=>false,evaluate:async()=>{checked++;return 'America/New_York'}}
+ const context={pages:()=>[failed,healthy],on:()=>{}}
+ assert.equal(await applyBrowserTimezone(context),context)
+ assert.equal(checked,1)
+})

@@ -6403,7 +6403,17 @@ function stageIssues(calendar, google) {
 		const start = Date.parse(google.timeMin), end = Date.parse(google.timeMax);
 		const from = new Date(Number.isFinite(start) ? start : Math.min(...candidates.map((e) => Date.parse(e.start))));
 		const until = new Date(Number.isFinite(end) ? end : Math.max(...candidates.map((e) => Date.parse(e.end))) + 1);
-		const timed = expandEvents(calendar.events, from, until).filter((o) => ids.has(o.event.id)).sort((a, b) => a.start.getTime() - b.start.getTime()), seen = /* @__PURE__ */ new Set();
+		const byId = new Map(calendar.events.map((event) => [event.id, event])), required = new Set(ids);
+		for (const event of candidates) {
+			let parent = event.folderId;
+			const visited = /* @__PURE__ */ new Set();
+			while (parent && !visited.has(parent)) {
+				visited.add(parent);
+				required.add(parent);
+				parent = byId.get(parent)?.folderId;
+			}
+		}
+		const timed = expandEvents(calendar.events.filter((event) => required.has(event.id)), from, until).filter((o) => ids.has(o.event.id)).sort((a, b) => a.start.getTime() - b.start.getTime()), seen = /* @__PURE__ */ new Set();
 		for (let i = 0; i < timed.length; i++) for (let j = i + 1; j < timed.length && timed[j].start < timed[i].end; j++) {
 			if (timed[i].event.id === timed[j].event.id) continue;
 			const id = "overlap:" + [timed[i].event.id, timed[j].event.id].sort().join(":");

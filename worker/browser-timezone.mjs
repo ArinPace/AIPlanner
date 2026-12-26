@@ -17,6 +17,8 @@ export async function applyBrowserTimezone(context,{pageTimeout=3000}={}){
   pending.set(page,operation);return operation
  }
  if(!watched.has(context)){watched.add(context);context.on('page',page=>{void apply(page).catch(()=>{})})}
- await Promise.all(context.pages().map(async page=>{try{await browserDeadline(apply(page),pageTimeout)}catch(error){if(!page.isClosed()&&error.message!=='Browser operation timed out.')throw error}}))
+ // A crashed/navigating saved tab must not make every source inaccessible.
+ // Operations against that tab still report their own errors to the caller.
+ await Promise.all(context.pages().map(async page=>{try{await browserDeadline(apply(page),pageTimeout)}catch{/* Best effort per tab, including renderer/CDP failures. */}}))
  return context
 }

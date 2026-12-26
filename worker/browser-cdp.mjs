@@ -10,5 +10,7 @@ export async function connectLocalBrowser(endpoint,{send=fetch,connect=(url,opti
  const version=await response.json(),socket=new URL(version.webSocketDebuggerUrl)
  if(socket.protocol!=='ws:'||!['127.0.0.1','localhost','[::1]'].includes(socket.hostname)||socket.port!==base.port||socket.username||socket.password||!/^\/devtools\/browser\/[^/]+$/.test(socket.pathname)||socket.search||socket.hash)throw Error('Private browser returned an invalid debugger address.')
  socket.hostname=base.hostname
- return connect(socket.href,{timeout})
+ // Several independent clients attach to the user's existing context. Avoid
+ // repeatedly applying global download/focus/media overrides on each attach.
+ return connect(socket.href,{timeout,noDefaults:true})
 }
