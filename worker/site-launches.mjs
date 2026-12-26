@@ -52,10 +52,12 @@ async function saveLaunches(dataDir,saved){
   const file=path.join(dataDir,'site-launches.json'),temporary=file+'.'+randomUUID()+'.tmp'
   await writeFile(temporary,JSON.stringify(saved),{mode:0o600});await rename(temporary,file)
 }
-export async function rememberBrowserProfile(dataDir,source) {
+export async function rememberBrowserProfile(dataDir,source,profile='stable') {
   if(!(source in sources))throw new Error('Choose a supported website.')
+ if(!['stable','legacy'].includes(profile))throw Error('Choose an existing browser profile.')
+ if(profile==='legacy'&&!await stat(path.join(dataDir,'browser','Default')).then(row=>row.isDirectory()).catch(()=>false))throw Error('There is no retained browser profile to restore.')
   const saved=await siteLaunches(dataDir)
-  saved.browserProfiles={...saved.browserProfiles,[source]:'stable'}
+  saved.browserProfiles={...saved.browserProfiles,[source]:profile}
   await saveLaunches(dataDir,saved)
 }
 export async function rememberLanding(dataDir, source, href) {

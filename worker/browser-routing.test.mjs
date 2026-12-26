@@ -55,6 +55,12 @@ test('profile migration preserves sessions and account choices without moving co
       assert.equal(browserEndpoint(sources[source],saved.browserProfiles),'http://127.0.0.1:9223')
     }
     assert.equal(await readFile(cookieMarker,'utf8'),'test marker, not actual cookies')
+    await rememberBrowserProfile(old,'brightspace','legacy')
+    const restored=await siteLaunches(old)
+    assert.equal(browserEndpoint(sources.brightspace,restored.browserProfiles),'http://127.0.0.1:9222')
+    assert.equal(restored.browserProfiles.gmail,'stable','Restoring one verified session preserves other profile choices')
+    assert.equal(restored.gmail,'https://mail.google.com/mail/u/2/')
+    await assert.rejects(()=>rememberBrowserProfile(fresh,'brightspace','legacy'),/no retained browser profile/)
     const newProfile=await siteLaunches(fresh)
     assert.deepEqual(newProfile.browserProfiles,{})
     assert.ok(Object.keys(sources).every(source=>stableProfile(source,newProfile.browserProfiles)))

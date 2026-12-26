@@ -17,9 +17,9 @@ function loginIPv4(address){return new Promise(resolve=>{
 })}
 
 // An operator-only queued check: no shell, arbitrary URL, credentials, or writes.
-export async function diagnosePrivateBrowser(dataDir,source,{initialize=googleBrowser,connect=connectLocalBrowser,send=fetch,resolve=lookup,probeIPv4=loginIPv4,timeout=50000}={}) {
+export async function diagnosePrivateBrowser(dataDir,source,{initialize=googleBrowser,connect=connectLocalBrowser,send=fetch,resolve=lookup,probeIPv4=loginIPv4,endpoint=googleCdp,timeout=50000}={}) {
  if(source!=='brightspace')throw Error('Unsupported browser diagnostic source.')
- const result={source,checks:[],network:[]},started=Date.now()
+ const result={source,profile:new URL(endpoint).port==='9222'?'legacy':'stable',checks:[],network:[]},started=Date.now()
  const record=value=>{if(result.network.length<20)result.network.push(value)}
  const host=value=>{try{return new URL(value).hostname}catch{return ''}}
  let addresses=[]
@@ -41,7 +41,7 @@ export async function diagnosePrivateBrowser(dataDir,source,{initialize=googleBr
   }
  }catch(error){result.checks.push({step:'site-http',ok:false});record({kind:'http-failure',host:host(target),error:String(error.cause?.code||error.code||error.name||'request-failed').slice(0,100)})}
  try{
-  const response=await send(googleCdp+'/json/version',{signal:AbortSignal.timeout(3000),redirect:'error'})
+  const response=await send(endpoint+'/json/version',{signal:AbortSignal.timeout(3000),redirect:'error'})
   result.checks.push({step:'discovery',ok:response.ok,status:response.status,milliseconds:Date.now()-started})
  }catch{result.checks.push({step:'discovery',ok:false,milliseconds:Date.now()-started})}
  let connection,page,finished=false,step='initialization'
@@ -50,7 +50,7 @@ export async function diagnosePrivateBrowser(dataDir,source,{initialize=googleBr
   await initialize(dataDir)
   if(finished)return
   step='connection'
-  connection=await connect(googleCdp)
+  connection=await connect(endpoint)
   if(finished){await connection.close().catch(()=>{});return}
   result.checks.push({step:'connection',ok:true})
   step='new-page'
@@ -89,7 +89,7 @@ export async function diagnosePrivateBrowser(dataDir,source,{initialize=googleBr
   const authenticated=url.hostname===expected.hostname&&!signIn&&/My Courses|Select a course|Course Selector|Log Out|Log out|Logout/i.test(text)
   result.checks.push({step:'authenticated-page-read',ok:authenticated,host:url.hostname,title:await page.title(),bodyCharacters:text.length,needsLogin:signIn})
   step='reconnect'
-  await browserDeadline(connection.close(),1000);connection=await connect(googleCdp)
+  await browserDeadline(connection.close(),1000);connection=await connect(endpoint)
   if(finished){await connection.close().catch(()=>{});return}
   result.checks.push({step:'reconnect',ok:true})
   result.ok=authenticated

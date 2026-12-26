@@ -10,12 +10,13 @@ import {runAlbertMonitor} from './albert-monitor.mjs'
 import {modelCatalog,generationOptions} from './model-options.mjs'
 import {browserToolApprovals,plannerToolApprovals} from './tool-approvals.mjs'
 import { sources as sourceUrls } from './browser-sources.mjs'
-import { readFile, writeFile, mkdir, rename, unlink } from 'node:fs/promises'
+import { readFile, writeFile, mkdir, rename, unlink,stat } from 'node:fs/promises'
+import {rememberBrowserProfile} from './site-launches.mjs'
 import { randomUUID } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import { CodexRpc } from './rpc.mjs'
-import { openLogin, checkSites, liveBrowserOpen, shutdownBrowser, closeLiveBrowser, observeSignIn } from './browser.mjs'
+import { browser,openLogin, checkSites, liveBrowserOpen, shutdownBrowser, closeLiveBrowser, observeSignIn } from './browser.mjs'
 import { idleUpdater } from './auto-update.mjs'
 import { tomlValue } from './config-args.mjs'
 import { connectPersonalChatGpt, disconnectPersonalChatGpt } from './oauth.mjs'
@@ -247,9 +248,15 @@ for (;;) {
           const diagnosis=await diagnoseTerminal({dataDir,root:path.dirname(fileURLToPath(import.meta.url))})
           result={reply:JSON.stringify(diagnosis)}
         }
-        else if (job.kind === 'browser_check' && job.message==='diagnostic:brightspace') {
+        else if (job.kind === 'browser_check' && ['diagnostic:brightspace','diagnostic:brightspace-legacy','repair:brightspace-profile'].includes(job.message)) {
           if(!remote.sources.includes('brightspace'))throw Error('Enable Brightspace before testing its browser session.')
-          result={reply:'Private browser diagnostic finished.',result:await diagnosePrivateBrowser(dataDir,'brightspace')}
+          const legacy=job.message!=='diagnostic:brightspace'
+          if(legacy&&!await stat(path.join(dataDir,'browser','Default')).then(row=>row.isDirectory()).catch(()=>false))throw Error('There is no retained browser profile to test; no settings changed.')
+          const diagnosis=await diagnosePrivateBrowser(dataDir,'brightspace',legacy?{initialize:browser,endpoint:'http://127.0.0.1:9222'}:{})
+          if(job.message==='repair:brightspace-profile'&&diagnosis.ok){
+            await rememberBrowserProfile(dataDir,'brightspace','legacy')
+            result={reply:'Brightspace restored to its verified signed-in retained browser profile.',result:{...diagnosis,sites:{brightspace:{ready:true}}}}
+          }else result={reply:'Private browser diagnostic finished; profile settings were preserved.',result:diagnosis}
         }
         else if (job.kind === 'browser_check') result = { reply: 'Website checks finished. Sites that still need login are shown in Setup.', result: await checkSites(dataDir, job.message?remote.sources.filter(source=>source===job.message):remote.sources,{preserveLiveView:Boolean(job.message)}) }
         else { clearInterval(timer); result = await chat(job, auth, remote) }
