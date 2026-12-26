@@ -146,3 +146,19 @@ test('renaming one member of a collapsed group keeps distinct row IDs and preser
  assert.equal(new Set(checklistItems(renamed.notes[0].content).map(row=>row.id)).size,2)
  assert(renamed.notes[0].content.includes('Practice'))
 })
+
+test('JSONB object-key reordering does not rewrite pages or links on subsequent syncs',()=>{
+ const initial=populateTagCalendarItems(state([event('first')]),[note()],now)
+ const roundTrip=JSON.parse(JSON.stringify(initial,(_key,item)=>item&&typeof item==='object'&&!Array.isArray(item)?Object.fromEntries(Object.keys(item).reverse().map(key=>[key,item[key]])):item))
+ const again=populateTagCalendarItems(roundTrip.calendar,roundTrip.notes,'2037-01-01T15:01:00Z')
+ assert.deepEqual(again.notes,roundTrip.notes)
+ assert.deepEqual(again.calendar,roundTrip.calendar)
+ assert.equal(again.notes[0].updatedAt,now)
+})
+
+test('editor ordering and Markdown escaping do not create a save-sync feedback loop',()=>{
+ const initial=populateTagCalendarItems(state([event('first',{title:'Read [notes] *today*'}),event('second',{title:'#Reminder',urgency:99})]),[note()],now)
+ const edited={...initial.notes[0],content:initial.notes[0].content.split('\n').reverse().map(line=>line.replace(' #Reminder',' \\#Reminder')).join('\n')}
+ const result=populateTagCalendarItems(initial.calendar,[edited],'2037-01-01T15:01:00Z')
+ assert.deepEqual(result.notes[0],edited)
+})

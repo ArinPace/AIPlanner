@@ -4,6 +4,7 @@ import {storage} from './mcp-auth.js'
 import {CHECKLIST_PAGE_TAG,CHECKLIST_TAG_PREFIX,checklistTagId,isCustomChecklistPage} from '../src/lib/checklistPages.js'
 import {deleteLinkedChecklistTasks} from './checklist-pages.js'
 import {populateTagCalendarItems} from './tag-calendar-items.js'
+import {canonicalJson} from '../src/lib/canonicalJson.js'
 import type {PlannerTextFile} from '../src/lib/files.js'
 import type {StoredState,Tag} from '../src/types.js'
 import type {PlanningProfile} from '../src/lib/planning.js'
@@ -48,8 +49,8 @@ export async function syncChecklistTagPages(username:string){
   const metadata=await (await import('./files-transfer.js')).readFilesMetadata(username)
   if(metadata.revision!==c.filesRevision)continue
   const result=reconcileChecklistTagPages(c.calendar.state,c.planning.state,c.notes,metadata.files.map(note=>note.name))
-  const changedNotes=result.notes.filter(note=>JSON.stringify(note)!==JSON.stringify(c.notes.find(old=>old.id===note.id)))
-  const changedCalendar=JSON.stringify(result.calendar)!==JSON.stringify(c.calendar.state)
+  const changedNotes=result.notes.filter(note=>canonicalJson(note)!==canonicalJson(c.notes.find(old=>old.id===note.id)))
+  const changedCalendar=canonicalJson(result.calendar)!==canonicalJson(c.calendar.state)
   if(!changedNotes.length&&!result.removed.length&&!changedCalendar)return {changed:false,calendarRevision:c.calendar.revision,filesRevision:c.filesRevision}
   const saved=await db().rpc('planner_commit_checklist_tag_pages',{p_username:username,p_calendar_revision:c.calendar.revision,p_files_revision:c.filesRevision,p_planning_revision:c.planning.revision,p_calendar:result.calendar,p_notes:changedNotes,p_remove_ids:result.removed,p_planning:result.planning})
   if(saved.error){if(saved.error.code==='P0001'&&attempt<3)continue;throw new ApiError(503,'Could not sync tag checklist pages. Please retry.')}

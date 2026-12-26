@@ -3,10 +3,12 @@ import {checklistItems} from '../src/lib/checklistItems.js'
 import {checklistTagId,isCustomChecklistPage} from '../src/lib/checklistPages.js'
 import {expandEvents} from '../src/lib/recurrence.js'
 import {occurrenceChecked,repeatsWithAncestors} from '../src/lib/eventChecklist.js'
+import {canonicalJson} from '../src/lib/canonicalJson.js'
 import type {PlannerTextFile} from '../src/lib/files.js'
 import type {StoredState,Occurrence} from '../src/types.js'
 
 export const tagTaskKey=(title:string)=>title.normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase()
+const rowLabel=(label:string)=>label.replace(/\[([^\]]+)\]\([^)]*\)/g,'$1').replace(/\\([\\`*_\[\]()#+.!<>|~-])/g,'$1')
 
 export function tagCalendarOccurrences(calendar:StoredState,note:PlannerTextFile,itemId:string){
  const entry=note.calendarItems?.find(row=>row.itemId===itemId)
@@ -48,7 +50,7 @@ export function populateTagCalendarItems(calendar:StoredState,notes:PlannerTextF
   const removed=new Set<number>(),assign=new Map<number,string>(),seen=new Map<string,typeof rows[number]>()
   for(const row of rows){
    if(row.id&&oldManaged.has(row.id)){removed.add(row.index);continue}
-   const key=tagTaskKey(row.label)
+   const key=tagTaskKey(rowLabel(row.label))
    if(!key)continue
    if(seen.has(key)){removed.add(row.index);continue}
    seen.set(key,row)
@@ -61,7 +63,7 @@ export function populateTagCalendarItems(calendar:StoredState,notes:PlannerTextF
    const manual=seen.get(key)
    const previous=(note.calendarItems||[]).find(item=>{
     if(usedIds.has(item.itemId)||(!item.generated&&manual?.id!==item.itemId)||!item.eventIds.some(id=>eventIds.includes(id)))return false
-    const original=rows.find(row=>row.id===item.itemId),oldKey=original?tagTaskKey(original.label):''
+    const original=rows.find(row=>row.id===item.itemId),oldKey=original?tagTaskKey(rowLabel(original.label)):''
     return !groups.has(oldKey)||oldKey===key
    })
    const candidate=manual?.id||previous?.itemId,itemId=candidate&&!usedIds.has(candidate)?candidate:randomUUID(),isGenerated=!manual
@@ -74,31 +76,46 @@ export function populateTagCalendarItems(calendar:StoredState,notes:PlannerTextF
    for(const id of new Set(nearest.map(slot=>slot.event.id))){const values=links.get(id)||[];values.push({noteId:note.id,itemId,calendarMirror:true});links.set(id,values)}
   }
   const removedLines=new Set(rows.filter(row=>removed.has(row.index)).map(row=>row.line)),assignedLines=new Map(rows.filter(row=>assign.has(row.index)).map(row=>[row.line,assign.get(row.index)!]))
+  const generatedById=new Map(generated.map(row=>[row.id,row])),rowsByLine=new Map(rows.map(row=>[row.line,row])),emitted=new Set<string>()
+  const markdown=(row:typeof generated[number])=>`- [${row.checked?'x':' '}] ${row.urgency==null?'':`[urgency:${row.urgency}] `}[item:${row.id}] ${row.label.replace(/([\\`*_\[\]<>])/g,'\\$1')}`
   const lines=note.content.split('\n').flatMap((line,index)=>{
+   const previous=rowsByLine.get(index),row=previous?.id?generatedById.get(previous.id):undefined
+   if(row){
+    emitted.add(row.id)
+    const score=line.match(/\[urgency:(\d{1,2})\]/)?.[1]
+    return [previous!.checked===row.checked&&rowLabel(previous!.label)===row.label&&(score===undefined?undefined:Number(score))===row.urgency?line:markdown(row)]
+   }
    if(removedLines.has(index))return []
    const id=assignedLines.get(index)
    return [id?(/\[item:[0-9a-f-]{36}\]/i.test(line)?line.replace(/\[item:[0-9a-f-]{36}\]/i,`[item:${id}]`):line.replace(/(\[[ xX]\]\s+)/,`$1[item:${id}] `)):line]
   })
-  const additions=generated.map(row=>`- [${row.checked?'x':' '}] ${row.urgency==null?'':`[urgency:${row.urgency}] `}[item:${row.id}] ${row.label}`)
+  const additions=generated.filter(row=>!emitted.has(row.id)).map(markdown)
   const content=[lines.join('\n').trimEnd(),...additions].filter(Boolean).join('\n')
-  if(content===note.content&&JSON.stringify(metadata)===JSON.stringify(note.calendarItems||[]))return note
+  if(content===note.content&&canonicalJson(metadata)===canonicalJson(note.calendarItems||[]))return note
   let richText:string|undefined
   if(note.richText&&note.richTextSource===note.content){
    try{
     const doc=JSON.parse(note.richText);let index=0
+    const retainedRich=new Set<string>()
     const visit=(node:any):any=>{
      if(node.type==='taskItem'){
       const text=(value:any):string=>(value.text||'')+(value.content||[]).map(text).join('')
       if(!text(node).trim()&&!node.attrs?.checklistId&&node.attrs?.urgency==null)return null
       const position=index++
-      if(removed.has(position)){if(node.content?.some((child:any)=>child.type==='taskList'))throw Error('Preserve nested task text through Markdown');return null}
+      const old=rows[position],replacement=old?.id?generatedById.get(old.id):undefined
+      if(replacement){
+       retainedRich.add(replacement.id);node.attrs={...node.attrs,checked:replacement.checked,checklistId:replacement.id,urgency:replacement.urgency??null}
+       const paragraph=node.content?.find((child:any)=>child.type==='paragraph')
+       if(paragraph&&text(paragraph)!==replacement.label)paragraph.content=[{type:'text',text:replacement.label}]
+      }else if(removed.has(position)){if(node.content?.some((child:any)=>child.type==='taskList'))throw Error('Preserve nested task text through Markdown');return null}
       if(assign.has(position))node.attrs={...node.attrs,checklistId:assign.get(position)}
      }
      if(node.content)node.content=node.content.map(visit).filter(Boolean)
      return node.type==='taskList'&&!node.content?.length?null:node
     }
     visit(doc)
-    if(generated.length)doc.content=[...(doc.content||[]),{type:'taskList',content:generated.map(row=>({type:'taskItem',attrs:{checked:row.checked,checklistId:row.id,urgency:row.urgency??null},content:[{type:'paragraph',content:[{type:'text',text:row.label}]}]}))}]
+    const added=generated.filter(row=>!retainedRich.has(row.id))
+    if(added.length)doc.content=[...(doc.content||[]),{type:'taskList',content:added.map(row=>({type:'taskItem',attrs:{checked:row.checked,checklistId:row.id,urgency:row.urgency??null},content:[{type:'paragraph',content:[{type:'text',text:row.label}]}]}))}]
     richText=JSON.stringify(doc)
    }catch{/* Fall back to the authoritative Markdown, preserving manual text. */}
   }
@@ -108,7 +125,7 @@ export function populateTagCalendarItems(calendar:StoredState,notes:PlannerTextF
  const events=calendar.events.map(event=>{
   const retained=(event.checklistLinks||[]).filter(link=>!link.calendarMirror||!customIds.has(link.noteId))
   const next=[...retained,...(links.get(event.id)||[])]
-  return JSON.stringify(next)===JSON.stringify(event.checklistLinks||[])?event:{...event,checklistLinks:next}
+  return canonicalJson(next)===canonicalJson(event.checklistLinks||[])?event:{...event,checklistLinks:next}
  })
  return {calendar:{...calendar,events},notes:updated}
 }
