@@ -2,15 +2,26 @@ import {connectLocalBrowser} from './browser-cdp.mjs'
 import {googleBrowser,sources} from './browser.mjs'
 import {googleCdp} from './browser-routing.mjs'
 import {browserDeadline} from './browser-recovery.mjs'
+import {lookup} from 'node:dns/promises'
+import https from 'node:https'
+
+function loginIPv4(){return new Promise(resolve=>{
+ const request=https.get('https://shibboleth.nyu.edu/',{family:4,timeout:5000},response=>{response.resume();resolve({status:response.statusCode})})
+ request.once('timeout',()=>request.destroy(Object.assign(Error('Timed out'),{code:'ETIMEDOUT'})))
+ request.once('error',error=>resolve({error:String(error.code||'request-failed')}))
+})}
 
 // An operator-only queued check: no shell, arbitrary URL, credentials, or writes.
-export async function diagnosePrivateBrowser(dataDir,source,{initialize=googleBrowser,connect=connectLocalBrowser,send=fetch,timeout=50000}={}) {
+export async function diagnosePrivateBrowser(dataDir,source,{initialize=googleBrowser,connect=connectLocalBrowser,send=fetch,resolve=lookup,probeIPv4=loginIPv4,timeout=50000}={}) {
  if(source!=='brightspace')throw Error('Unsupported browser diagnostic source.')
  const result={source,checks:[],network:[]},started=Date.now()
  const record=value=>{if(result.network.length<20)result.network.push(value)}
  const host=value=>{try{return new URL(value).hostname}catch{return ''}}
+ try{const addresses=await browserDeadline(resolve('shibboleth.nyu.edu',{all:true}),5000);record({kind:'dns',host:'shibboleth.nyu.edu',addresses:addresses.slice(0,10).map(row=>row.address)})}catch{record({kind:'dns',host:'shibboleth.nyu.edu',error:'lookup-failed'})}
+ record({kind:'ipv4',host:'shibboleth.nyu.edu',...await probeIPv4()})
+ try{const response=await send('https://shibboleth.nyu.edu/',{signal:AbortSignal.timeout(8000),redirect:'manual'});record({kind:'http-root',host:'shibboleth.nyu.edu',status:response.status});await response.body?.cancel().catch(()=>{})}catch(error){record({kind:'http-root',host:'shibboleth.nyu.edu',error:String(error.cause?.code||error.code||error.name||'request-failed').slice(0,100)})}
+ let target=sources[source]
  try{
-  let target=sources[source]
   for(let hop=0;hop<4;hop++){
    const at=Date.now(),response=await send(target,{signal:AbortSignal.timeout(8000),redirect:'manual'})
    if(!hop)result.checks.push({step:'site-http',ok:response.status>=200&&response.status<400,status:response.status,milliseconds:Date.now()-at})
@@ -21,7 +32,7 @@ export async function diagnosePrivateBrowser(dataDir,source,{initialize=googleBr
    if(next.protocol!=='https:'||next.username||next.password||!(next.hostname==='nyu.edu'||next.hostname.endsWith('.nyu.edu')))break
    target=next.href
   }
- }catch{result.checks.push({step:'site-http',ok:false})}
+ }catch(error){result.checks.push({step:'site-http',ok:false});record({kind:'http-failure',host:host(target),error:String(error.cause?.code||error.code||error.name||'request-failed').slice(0,100)})}
  try{
   const response=await send(googleCdp+'/json/version',{signal:AbortSignal.timeout(3000),redirect:'error'})
   result.checks.push({step:'discovery',ok:response.ok,status:response.status,milliseconds:Date.now()-started})

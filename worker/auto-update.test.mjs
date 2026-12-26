@@ -60,10 +60,11 @@ test('updates defer during live browsers, check at most every five minutes and p
     let calls = 0, requested, clock = 1
     const check = idleUpdater({ origin: 'https://planner.example/', dataDir: root, managed: true, now: () => clock,
       stage: async options => { calls++; assert.deepEqual(options.blocked, ['bad']); return 'release' }, request: async value => { requested = value } })
-    assert.equal(await check({ busy: true }), false); assert.equal(calls, 0)
+    assert.equal(check.due(),true)
+    assert.equal(await check({ busy: true }), false); assert.equal(calls, 0);assert.equal(check.due(),true)
     assert.equal(await check(), true); assert.equal(requested, 'release')
-    assert.equal(await check(), false); assert.equal(calls, 1)
-    clock += 300001; assert.equal(await check(), true); assert.equal(calls, 2)
+    assert.equal(await check(), false); assert.equal(calls, 1);assert.equal(check.due(),false)
+    clock += 300001;assert.equal(check.due(),true); assert.equal(await check(), true); assert.equal(calls, 2)
   } finally { await rm(root, { recursive: true, force: true }) }
 })
 test('healthy candidate is committed only after a real readiness message', async () => {

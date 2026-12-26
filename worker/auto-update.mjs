@@ -49,7 +49,7 @@ export async function stageUpdate({ origin, dataDir, baseDir = '/opt/planner', c
 
 export function idleUpdater({ origin, dataDir, current = process.env.PLANNER_WORKER_REVISION, send = fetch, now = Date.now, stage = stageUpdate, managed = typeof process.send === 'function', request = revision => new Promise((resolve, reject) => process.send({ type: 'update', revision }, error => error ? reject(error) : resolve())) }) {
   let nextCheck = 0
-  return async function check({ busy = false } = {}) {
+  const check=async function check({ busy = false } = {}) {
     if (!managed || busy || now() < nextCheck) return false
     nextCheck = now() + 5 * 60000
     const state = JSON.parse(await readFile(path.join(dataDir, 'worker-updates.json'), 'utf8').catch(() => '{}'))
@@ -58,4 +58,6 @@ export function idleUpdater({ origin, dataDir, current = process.env.PLANNER_WOR
     await request(revision)
     return true
   }
+  check.due=()=>managed&&now()>=nextCheck
+  return check
 }

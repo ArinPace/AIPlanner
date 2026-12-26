@@ -151,9 +151,12 @@ let albertMonitorEnabled=false
 let signedIn = false, identity = null, pendingSites = {}, workerReady = false
 const claudePending = path.join(dataDir, 'claude-login-pending')
 // Dedicated single-flight checker continues while the AI handles another task.
-let albertChecking=false,recoveringBrowser=false,nextBrowserHealth=0
+let albertChecking=false,recoveringBrowser=false,foregroundJob=false,nextBrowserHealth=0
 const monitorTimer=setInterval(async()=>{
  if(!albertMonitorEnabled||albertChecking||recoveringBrowser)return
+ // Let an overdue idle update get a turn between polls. The 5s monitor and
+ // 15s preflight timers can otherwise remain phase-locked indefinitely.
+ if(workerReady&&!foregroundJob&&!liveBrowserOpen()&&checkForUpdate.due())return
  albertChecking=true
  // The claim RPC already checks the enabled Albert source and watch.
  try{await runAlbertMonitor({api,dataDir})}catch{}finally{albertChecking=false}
@@ -205,6 +208,7 @@ for (;;) {
     if (activateClaude) await unlink(claudePending).catch(() => {})
     // Albert checks run independently through the single-flight timer.
     if (job) {
+      foregroundJob=true
       const timer = setInterval(() => void api('progress', { id: job.id, lease: job.lease, reply: '' }).catch(() => {}), 20000)
       try {
         let result
@@ -252,7 +256,7 @@ for (;;) {
         await api('finish', { id: job.id, lease: job.lease, ...result })
       } catch (error) {
         await api('finish', { id: job.id, lease: job.lease, reply: '', error: error.message }).catch(() => {})
-      } finally { clearInterval(timer) }
+      } finally { clearInterval(timer);foregroundJob=false }
     }
   } catch (error) {
     if (error.status === 401) { console.error('VM pairing was revoked. Stopping.'); process.exit(1) }
