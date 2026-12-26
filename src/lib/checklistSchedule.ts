@@ -5,7 +5,7 @@ import type {CalendarEvent} from '../types.js'
 import {expandEvents} from './recurrence.js'
 import {PlannerDate} from './timezone.js'
 export function isLongChecklistTask(text:string){return text.trim().split(/\s+/).length>5&&text.length>35}
-export type ScheduleLabels=Record<string,{text:string;title:string;timestamp?:number;minutes?:number;eventId?:string}>
+export type ScheduleLabels=Record<string,{text:string;title:string;timestamp?:number;endTimestamp?:number;minutes?:number;eventId?:string}>
 export function checklistSchedule(events:CalendarEvent[],noteId:string,now=new PlannerDate(),options:{calendarMirror?:boolean;occurrences?:{itemId:string;occurrenceStart:string}[]}={}):ScheduleLabels{
  const start=new PlannerDate(now);start.setDate(start.getDate()-(options.calendarMirror?366:7))
  const end=new PlannerDate(now);end.setDate(end.getDate()+(options.calendarMirror?366:90))
@@ -23,7 +23,7 @@ export function checklistSchedule(events:CalendarEvent[],noteId:string,now=new P
   const next=slots.find(slot=>slot.end.getTime()>=now.getTime())||slots[slots.length-1]
   const day=next.start.toLocaleDateString('en-US',{month:'short',day:'numeric'}),time=next.start.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})
   const duration=Math.max(0,(next.end.getTime()-next.start.getTime())/60000)
-  result[id]={eventId:next.eventId,minutes:options.calendarMirror?duration:slots.filter(s=>s.end.getTime()>=now.getTime()).reduce((sum,s)=>sum+Math.max(0,(s.end.getTime()-s.start.getTime())/60000),0)||duration,timestamp:next.start.getTime(),text:!next.allDay&&(options.calendarMirror||Math.abs(next.start.getTime()-now.getTime())<=2*86400000)?`${day}, ${time}`:day,title:(options.calendarMirror?[next]:slots).map(s=>s.start.toLocaleString('en-US')+' – '+s.end.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})).join('\n')+' (New York time)'}
+  result[id]={eventId:next.eventId,minutes:options.calendarMirror?duration:slots.filter(s=>s.end.getTime()>=now.getTime()).reduce((sum,s)=>sum+Math.max(0,(s.end.getTime()-s.start.getTime())/60000),0)||duration,timestamp:next.start.getTime(),endTimestamp:next.end.getTime(),text:!next.allDay&&(options.calendarMirror||Math.abs(next.start.getTime()-now.getTime())<=2*86400000)?`${day}, ${time}`:day,title:(options.calendarMirror?[next]:slots).map(s=>s.start.toLocaleString('en-US')+' – '+s.end.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})).join('\n')+' (New York time)'}
  }
  return result
 }

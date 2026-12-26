@@ -21,7 +21,7 @@ export function tagCalendarOccurrences(calendar:StoredState,note:PlannerTextFile
 // Calendar mirrors are views of existing activities, never new allocations.
 export function populateTagCalendarItems(calendar:StoredState,notes:PlannerTextFile[],now:string){
  notes=refreshRecurringChecklistRows(calendar,notes,now)
- const at=new Date(now),from=new Date(at.getTime()-366*86400000),until=new Date(at.getTime()+366*86400000)
+ const at=new Date(now),from=new Date(at.getTime()-1),until=new Date(at.getTime()+366*86400000)
  const pages=notes.filter(isCustomChecklistPage),tagIds=new Set(pages.map(checklistTagId))
  const byId=new Map(calendar.events.map(event=>[event.id,event])),needed=new Set<string>()
  for(const event of calendar.events)if(event.eventKind!=='folder'&&event.tagIds.some(id=>tagIds.has(id))){
@@ -32,12 +32,13 @@ export function populateTagCalendarItems(calendar:StoredState,notes:PlannerTextF
  const represented=new Set(occurrences.map(row=>row.event.id))
  for(const event of calendar.events)if(needed.has(event.id)&&event.eventKind!=='folder'&&!represented.has(event.id)){
   if(!event.title.trim())continue
-  if(!repeatsWithAncestors(event,calendar.events)){occurrences.push({event,start:new Date(event.start),end:new Date(event.end)});continue}
+  if(!repeatsWithAncestors(event,calendar.events)){if(Date.parse(event.end)>=at.getTime())occurrences.push({event,start:new Date(event.start),end:new Date(event.end)});continue}
   const ancestry=[event],seen=new Set([event.id]);let root=event
   while(root.folderId&&byId.has(root.folderId)&&!seen.has(root.folderId)){root=byId.get(root.folderId)!;ancestry.push(root);seen.add(root.id)}
   const recurrence=root.recurrence
   const days=(recurrence.frequency==='yearly'?366:recurrence.frequency==='monthly'||recurrence.customMode==='monthdates'?31:recurrence.frequency==='weekly'||recurrence.frequency==='custom'?7:1)*recurrence.interval
   const expires=recurrence.until?Date.parse(recurrence.until+'T23:59:59Z'):NaN
+  if(expires<at.getTime()-86400000)continue
   const anchor=expires<from.getTime()?expires:Date.parse(root.start)>until.getTime()?Date.parse(root.start):at.getTime()
   occurrences.push(...expandEvents(ancestry,new Date(anchor-(days*2+1)*86400000),new Date(anchor+(days*2+1)*86400000)).filter(row=>row.event.id===event.id))
  }
@@ -45,7 +46,7 @@ export function populateTagCalendarItems(calendar:StoredState,notes:PlannerTextF
  const updated=notes.map(note=>{
   if(!isCustomChecklistPage(note))return note
   const tag=checklistTagId(note),groups=new Map<string,Occurrence[]>()
-  for(const row of occurrences)if(row.event.tagIds.includes(tag!)){
+  for(const row of occurrences)if(row.end.getTime()>=at.getTime()&&row.event.tagIds.includes(tag!)){
    const key=tagTaskKey(row.event.title),group=groups.get(key)||[];group.push(row);groups.set(key,group)
   }
   const rows=checklistItems(note.content),oldManaged=new Set((note.calendarItems||[]).filter(row=>row.generated).map(row=>row.itemId))

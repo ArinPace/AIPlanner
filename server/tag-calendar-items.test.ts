@@ -24,7 +24,7 @@ test('calendar tags populate once per title and tag, preserve defaults, and sync
  const todo:PlannerTextFile={id:'todo',systemRole:'todo',name:'Tasks',format:'note',folderId:null,content:'- [ ] Practice',tags:[],updatedAt:now}
  const result=populateTagCalendarItems(calendar,[todo,note(),note('second',other.id)],now)
  assert.deepEqual(result.notes[0],todo,'Tasks is preserved even when it contains the same title')
- assert.deepEqual(checklistItems(result.notes[1].content).map(row=>row.label).sort(),['Meeting','Past lecture','Practice'])
+ assert.deepEqual(checklistItems(result.notes[1].content).map(row=>row.label).sort(),['Meeting','Practice'])
  assert.deepEqual(checklistItems(result.notes[2].content).map(row=>row.label),['Meeting'])
  const practice=result.notes[1].calendarItems!.find(row=>row.eventIds.includes('first'))!
  assert.deepEqual(practice.eventIds,['duplicate','first']);assert.equal(practice.occurrenceStart,'2037-01-01T16:00:00.000Z')
@@ -97,7 +97,7 @@ test('calendar mirrors do not shield an event when its source task is deleted',(
  assert.equal(deleted.calendar.events.length,0)
 })
 
-test('collapsed historical duplicates check only the nearest allocation and keep old dates visible',()=>{
+test('historical allocations stay out of tag pages while upcoming allocations retain their links',()=>{
  const calendar=state([event('old',{title:'Practice',start:'2010-01-01T16:00:00Z',end:'2010-01-01T17:00:00Z'}),event('next'),event('historical',{title:'Old exam',start:'2011-01-01T16:00:00Z',end:'2011-01-01T17:00:00Z'})])
  const result=populateTagCalendarItems(calendar,[note()],now),entry=result.notes[0].calendarItems!.find(row=>row.eventIds.includes('next'))!
  assert.equal(result.calendar.events.find(row=>row.id==='old')!.checklistLinks?.length||0,0)
@@ -105,9 +105,8 @@ test('collapsed historical duplicates check only the nearest allocation and keep
  const completed=applyChecklistChanges(result.calendar,[checked],[{noteId:'page',itemId:entry.itemId,checked:true}],now)
  assert.equal(completed.calendar.events.find(row=>row.id==='old')!.completedStarts?.length||0,0)
  assert.equal(completed.calendar.events.find(row=>row.id==='next')!.completedStarts?.length,1)
- const labels=checklistSchedule(result.calendar.events,'page',new Date(now),{calendarMirror:true,occurrences:result.notes[0].calendarItems})
- const old=result.notes[0].calendarItems!.find(row=>row.eventIds.includes('historical'))!
- assert.equal(labels[old.itemId].timestamp,Date.parse('2011-01-01T16:00:00Z'))
+ assert.equal(result.notes[0].calendarItems!.some(row=>row.eventIds.includes('historical')),false)
+ assert.equal(result.notes[0].content.includes('Old exam'),false)
 })
 
 test('yearly events beyond ninety days have their next date and time assigned',()=>{
@@ -126,11 +125,11 @@ test('deleting a collapsed calendar task removes its represented allocations wit
  assert.deepEqual(deleted.calendar.events.map(row=>row.id),['unrelated'])
 })
 
-test('an older finished recurring series retains its most recent historical occurrence once',()=>{
+test('an expired recurring series does not populate a current tag page',()=>{
  const repeated=event('expired',{start:'2010-01-01T16:00:00Z',end:'2010-01-01T17:00:00Z',recurrence:{frequency:'daily',interval:1,until:'2010-01-03'}})
  const result=populateTagCalendarItems(state([repeated]),[note()],now)
- assert.equal(result.notes[0].calendarItems?.length,1)
- assert.equal(Date.parse(result.notes[0].calendarItems![0].occurrenceStart),Date.parse('2010-01-03T16:00:00Z'))
+ assert.equal(result.notes[0].calendarItems?.length||0,0)
+ assert.equal(result.notes[0].content,'')
 })
 
 test('renaming one member of a collapsed group keeps distinct row IDs and preserves unrelated manual rows',()=>{
@@ -161,4 +160,15 @@ test('editor ordering and Markdown escaping do not create a save-sync feedback l
  const edited={...initial.notes[0],content:initial.notes[0].content.split('\n').reverse().map(line=>line.replace(' #Reminder',' \\#Reminder')).join('\n')}
  const result=populateTagCalendarItems(initial.calendar,[edited],'2037-01-01T15:01:00Z')
  assert.deepEqual(result.notes[0],edited)
+})
+
+test('refresh removes old imported rows and mirror links without deleting calendar history',()=>{
+ const past=event('past',{title:'Past exam',start:'2036-12-01T16:00:00Z',end:'2036-12-01T17:00:00Z'})
+ const initial=populateTagCalendarItems(state([past,event('future')]),[note()],'2036-11-30T15:00:00Z')
+ assert.equal(initial.notes[0].calendarItems?.length,2)
+ const refreshed=populateTagCalendarItems(initial.calendar,initial.notes,now)
+ assert.deepEqual(checklistItems(refreshed.notes[0].content).map(row=>row.label),['Practice'])
+ assert.equal(refreshed.calendar.events.length,2)
+ assert.equal(refreshed.calendar.events.find(event=>event.id==='past')!.checklistLinks?.length,0)
+ assert.deepEqual(populateTagCalendarItems(refreshed.calendar,refreshed.notes,now),refreshed)
 })

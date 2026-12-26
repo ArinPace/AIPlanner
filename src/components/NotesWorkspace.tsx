@@ -1,8 +1,9 @@
 import {isCustomChecklistPage} from '../lib/checklistPages'
 import {checklistSchedule} from '../lib/checklistSchedule'
+import {ChecklistFiltersContext} from '../lib/checklistFilters'
 import type {CalendarEvent} from '../types'
 import { PlannerDate as Date } from '../lib/timezone.js'
-import {useEffect,useState,useMemo} from 'react'
+import {useEffect,useState,useMemo,useContext} from 'react'
 import type {FilesState,PlannerTextFile} from '../lib/files'
 import {folderPath,isPermanentPlannerNote} from '../lib/files'
 import {NoteHistory} from './NoteHistory'
@@ -14,6 +15,8 @@ export function NotesWorkspace({checklistTitle,active=true,calendarEvents=[],sta
  useEffect(()=>{if(!standalone||!active)return;setScheduleClock(Date.now());const timer=window.setInterval(()=>setScheduleClock(Date.now()),60000);return()=>window.clearInterval(timer)},[standalone,active])
  const calendarMirror=Boolean(draft&&isCustomChecklistPage(draft))
  const scheduleLabels=useMemo(()=>standalone&&draft&&(!calendarMirror||active)?checklistSchedule(calendarEvents,draft.id,new Date(scheduleClock),{calendarMirror,occurrences:draft.calendarItems}):undefined,[standalone,draft?.id,draft?.calendarItems,calendarEvents,calendarMirror,active,scheduleClock])
+ const inheritedFilters=useContext(ChecklistFiltersContext)
+ const visibleFilters=useMemo(()=>standalone&&calendarMirror?{...inheritedFilters,hideChecked:true,hiddenItemIds:Object.entries(scheduleLabels||{}).filter(([,slot])=>slot.endTimestamp!==undefined&&slot.endTimestamp<scheduleClock).map(([id])=>id)}:inheritedFilters,[standalone,calendarMirror,inheritedFilters,scheduleLabels,scheduleClock])
  const historyEnabled=standalone||draft?.systemRole==='todo'||draft?.systemRole==='work'||(draft?.folderId===null&&/^(?:work|tasks|to[ -]?do(?: list)?)$/i.test(draft.name.trim()))
  const [tab,setTab]=useState<'note'|'history'>('note')
  const [more,setMore]=useState(false),[renaming,setRenaming]=useState(false),[location,setLocation]=useState(false),[copied,setCopied]=useState(false)
@@ -22,7 +25,7 @@ export function NotesWorkspace({checklistTitle,active=true,calendarEvents=[],sta
  function download(){if(!draft)return;const url=URL.createObjectURL(new Blob([draft.content],{type:'text/markdown;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download=draft.name.replace(/[/\\]/g,'_')+'.md';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);setMore(false)}
  useEffect(()=>{if(standalone&&draft&&!draft.name.trim())onChange({...draft,name:draft.systemRole==='work'?'Work':'To do'})},[standalone,draft,onChange])
  const noteHeader=standalone?<h2 className="checklist-scroll-title">{checklistTitle||(draft&&isCustomChecklistPage(draft)?draft.name:draft?.systemRole==='work'||draft?.name==='Work'?'Work':'Tasks')}</h2>:!standalone&&draft&&<div className="apple-note-heading"><time dateTime={draft.updatedAt}>{new Date(draft.updatedAt).toLocaleString(undefined,{month:'long',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'})}</time><textarea rows={1} className="apple-note-title" aria-label="Note title" placeholder="New Note" maxLength={100} value={draft.name} readOnly={draft.systemRole==='work'||draft.name==='Work' && draft.folderId===null} onChange={e=>onChange({...draft,name:e.target.value.replace(/\n/g,' ')})}/>{!standalone && draft.tags?.length?<div className="apple-note-tags">{draft.tags.map(tag=><button type="button" key={tag} onClick={()=>onSearch('#'+tag)}>#{tag}</button>)}</div>:null}</div>
- return <section className={"apple-notes-content notes-list-hidden unified-note-editor"+(standalone?" standalone-todo-editor":"")} aria-label="File editor">
+ return <ChecklistFiltersContext.Provider value={visibleFilters}><section className={"apple-notes-content notes-list-hidden unified-note-editor"+(standalone?" standalone-todo-editor":"")} aria-label="File editor">
   <section className="apple-note-detail" aria-label="Opened note">
    {draft?<><NoteEditor onToggleSidebar={standalone?undefined:onToggleSidebar} sidebarOpen={sidebarOpen} toolbarVisible={active} compactChecklist={standalone} scheduleLabels={scheduleLabels} onSave={onSave} dirty={dirty} saving={busy} showPin={!standalone} key={draft.id} protectedNote={isPermanentPlannerNote(draft)} noteTitle={draft.name} value={draft.content} richText={draft.richText} richTextSource={draft.richTextSource} header={noteHeader} pinned={Boolean(draft.pinned)} onChange={(content,richText,checkboxChanged)=>onChange({...draft,content,richText,richTextSource:content},checkboxChanged)} onNew={standalone?undefined:onNew} onDelete={onDelete} onShare={()=>void copyNote()} onHistory={historyEnabled?()=>{setMore(false);setTab('history')}:undefined} onPin={()=>onChange({...draft,pinned:!draft.pinned})} onSearch={standalone?undefined:()=>onSearch()} onMore={standalone?undefined:()=>setMore(v=>!v)}/>{historyEnabled&&tab==='history'&&<div className="note-history-overlay"><button type="button" className="note-history-back" onClick={()=>setTab('note')}><NoteIcon name="back"/>Back to note</button><NoteHistory key={draft.id} noteId={draft.id} dirty={dirty}/></div>}
     {more&&<div className="apple-note-more" role="menu" aria-label="Note actions"><button type="button" role="menuitem" onClick={()=>{setRenaming(true);setMore(false)}}>Rename Note...</button><button type="button" role="menuitem" onClick={()=>{onChange({...draft,pinned:!draft.pinned});setMore(false)}}>{draft.pinned?'Unpin Note':'Pin Note'}</button><button type="button" role="menuitem" onClick={()=>{setLocation(v=>!v);setMore(false)}}>Move Note...</button><button type="button" role="menuitem" onClick={()=>{void copyNote();setMore(false)}}>Send a Copy...</button><button type="button" role="menuitem" onClick={download}>Export Markdown...</button><button type="button" role="menuitem" onClick={()=>{setMore(false);window.print()}}>Print...</button><button type="button" role="menuitem" onClick={()=>{setMore(false);onDelete()}}>Delete Note</button></div>}
@@ -31,5 +34,5 @@ export function NotesWorkspace({checklistTitle,active=true,calendarEvents=[],sta
     <span className="sr-only" role="status">{copied?'Copied':busy?'Saving...':error?'Could not save':dirty?'Unsaved changes':notice || 'All changes saved'}</span>{notice.includes('Version History')&&<p className="quiet" role="status">{notice}</p>}{error&&<p className="apple-note-error" role="alert">{error}</p>}
    </>:<div className="apple-note-placeholder"><p>Choose a file</p>{error&&<p className="apple-note-error" role="alert">{error}</p>}</div>}
   </section>
- </section>
+ </section></ChecklistFiltersContext.Provider>
 }
