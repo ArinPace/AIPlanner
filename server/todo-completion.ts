@@ -1,8 +1,8 @@
 import {isCustomChecklistPage} from '../src/lib/checklistPages.js'
 import {repeatsWithAncestors} from '../src/lib/eventChecklist.js'
-import {checklistLabel} from '../src/lib/checklistItems.js'
+import {checklistItems,checklistLabel} from '../src/lib/checklistItems.js'
 import {createHash} from 'node:crypto'
-import type {FilesState} from '../src/lib/files.js'
+import type {FilesState,PlannerTextFile} from '../src/lib/files.js'
 import type {PlanningTask} from '../src/lib/planning.js'
 import type {CalendarEvent} from '../src/types.js'
 
@@ -38,6 +38,14 @@ export function completedTodoTasks(files:FilesState,tasks:PlanningTask[]){
   }
  }
  return completed
+}
+// A dated checkbox must not retire the scheduler's entire standing routine.
+export function recurringTodoTasks(events:CalendarEvent[],notes:PlannerTextFile[],tasks:PlanningTask[]){
+ const recurring=events.filter(event=>repeatsWithAncestors(event,events))
+ const ids=new Set(recurring.flatMap(event=>event.planning?.taskId?[event.planning.taskId]:[]))
+ const sources=notes.map(note=>({...note,content:checklistItems(note.content).filter(row=>row.id&&recurring.some(event=>event.checklistLinks?.some(link=>link.noteId===note.id&&link.itemId===row.id))).map(row=>`- [x] [item:${row.id}] ${row.label}`).join('\n')}))
+ for(const id of completedTodoTasks({folders:[],files:sources},tasks))ids.add(id)
+ return ids
 }
 export function removeCompletedTodoBlocks(events:CalendarEvent[],ids:Set<string>,now=Date.now()){
  return events.filter(event=>!(!event.checklistLinks?.length&&event.planning?.taskId&&ids.has(event.planning.taskId)&&event.eventKind!=='folder'&&!repeatsWithAncestors(event,events)&&Date.parse(event.end)>now))

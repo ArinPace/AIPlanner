@@ -7,6 +7,7 @@ import {deleteLinkedChecklistTasks} from './checklist-pages.js'
 import {checklistItems} from '../src/lib/checklistItems.js'
 import {expandEvents} from '../src/lib/recurrence.js'
 import {DEFAULT_PLANNING} from '../src/lib/planning.js'
+import {recurringTodoTasks,todoChecklist} from './todo-completion.js'
 import type {CalendarEvent,StoredState} from '../src/types.js'
 import type {PlannerTextFile} from '../src/lib/files.js'
 const now='2037-01-01T15:00:00Z',item='11111111-1111-4111-8111-111111111111',workItem='22222222-2222-4222-8222-222222222222'
@@ -76,4 +77,19 @@ test('calendar edits and deletes propagate by stable links without touching unre
  const deleted=populateTagCalendarItems(gone,reconcileCalendarChecklistNotes(changed,gone,edited.notes,now),now)
  assert(deleted.notes.slice(0,4).every(note=>checklistItems(note.content).length===0))
  assert.equal(deleted.notes[4].content,'- [ ] Practice')
+})
+
+test('recurring checkmarks do not retire the scheduler task, even without planning IDs on the event',()=>{
+ const pages=notes(),source=todoChecklist({folders:[],files:pages})[0].source
+ const task={id:'task',title:'Practice',source,status:'todo' as const,minutes:30,urgency:50,category:'personal',deadline:null,earliestDate:null,preferredDays:[],goal:''}
+ assert.deepEqual([...recurringTodoTasks([event()],pages,[task])],['task'])
+})
+
+test('deleting a recurring mirror preserves a later same-title standalone allocation',()=>{
+ const later=event('later',{start:'2037-01-03T16:00:00Z',end:'2037-01-03T17:00:00Z',recurrence:{frequency:'none',interval:1,until:null},checklistLinks:[]})
+ const initial=populateTagCalendarItems(state([event(),later]),notes(),now),source=initial.notes[2]
+ const result=deleteLinkedChecklistTasks(initial.calendar,structuredClone(DEFAULT_PLANNING),source,{...source,content:''},now)
+ assert.equal(result.calendar.events.length,2)
+ assert.deepEqual(result.calendar.events.find(event=>event.id==='repeat')!.excludedStarts,['2037-01-01T16:00:00.000Z'])
+ assert.equal(result.calendar.events.find(event=>event.id==='later')!.excludedStarts,undefined)
 })

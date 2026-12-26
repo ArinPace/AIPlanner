@@ -10,7 +10,7 @@ import {storage} from './mcp-auth.js'
 import {DEFAULT_PLANNING,type PlanningProfile} from '../src/lib/planning.js'
 import {checklistItems,type ChecklistChange} from '../src/lib/checklistItems.js'
 import {checklistLeaves,occurrenceChecked,repeatsWithAncestors} from '../src/lib/eventChecklist.js'
-import {completedTodoTasks} from './todo-completion.js'
+import {completedTodoTasks,recurringTodoTasks} from './todo-completion.js'
 import type {PlannerTextFile} from '../src/lib/files.js'
 import type {Occurrence,StoredState} from '../src/types.js'
 const iso=z.string().datetime({offset:true})
@@ -158,7 +158,7 @@ async function context(username:string){
 async function commit(username:string,c:Awaited<ReturnType<typeof context>>,calendar:StoredState,notes:PlannerTextFile[],syncTasks=false,reopenTaskIds:string[]=[],userInitiated=false){
  const files={folders:[],files:c.notes.map(n=>notes.find(v=>v.id===n.id)||n)}
  const profile=structuredClone(c.planning.profile),stored=structuredClone(c.planning.rawState)
- if(syncTasks){const done=completedTodoTasks(files,profile.tasks),before=completedTodoTasks({folders:[],files:c.notes},profile.tasks);for(const task of profile.tasks){if(done.has(task.id))task.status='done';else if(reopenTaskIds.includes(task.id)||before.has(task.id))task.status='todo'}}
+ if(syncTasks){const done=completedTodoTasks(files,profile.tasks),before=completedTodoTasks({folders:[],files:c.notes},profile.tasks),standing=recurringTodoTasks(calendar.events,files.files,profile.tasks);for(const task of profile.tasks){if(standing.has(task.id))task.status='todo';else if(done.has(task.id))task.status='done';else if(reopenTaskIds.includes(task.id)||before.has(task.id))task.status='todo'}}
  if(syncTasks&&JSON.stringify(profile.tasks)!==JSON.stringify(c.planning.profile.tasks))stored.tasks=profile.tasks
  const {data,error}=await db().rpc(userInitiated&&notes.length?'planner_commit_user_event_checks':'planner_commit_event_checks',{p_username:username,p_calendar_revision:c.calendar.revision,p_files_revision:c.filesRevision,p_planning_revision:c.planning.revision,p_calendar:calendar,p_notes:notes,p_planning:stored})
  if(error){console.error('Checklist transaction failed',{code:error.code});throw new ApiError(error.code==='P0001'?409:503,error.code==='P0001'?'Your calendar or checklist changed. Refresh and retry.':error.code==='57014'?'Saving this batch timed out. Read current state and retry with fewer event IDs.':'Could not save completion. Read current state before retrying.'+(error.code&&/^[A-Z0-9]{5,8}$/.test(error.code)?' ['+error.code+']':''))}

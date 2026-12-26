@@ -4,7 +4,7 @@ import {ApiError,db} from './cloud.js'
 import {storage} from './mcp-auth.js'
 import {checklistItems} from '../src/lib/checklistItems.js'
 import {CHECKLIST_PAGE_TAG,checklistTagId,isCustomChecklistPage} from '../src/lib/checklistPages.js'
-import {completedTodoTasks} from './todo-completion.js'
+import {completedTodoTasks,recurringTodoTasks} from './todo-completion.js'
 import {validateFilesState,type PlannerTextFile} from '../src/lib/files.js'
 import type {StoredState} from '../src/types.js'
 import type {PlanningProfile} from '../src/lib/planning.js'
@@ -92,7 +92,8 @@ export async function saveChecklistPage(username:string,note:PlannerTextFile,rev
   const completedNotes=reconciled.map(note=>completion.notes.find(saved=>saved.id===note.id)||note)
   const populated=populateTagCalendarItems(completion.calendar,completedNotes,now)
   const completed=completedTodoTasks({folders:[],files:populated.notes},result.planning.tasks),previouslyCompleted=completedTodoTasks({folders:[],files:c.notes},result.planning.tasks)
-  result.planning={...result.planning,tasks:result.planning.tasks.map(task=>completed.has(task.id)?{...task,status:'done' as const}:previouslyCompleted.has(task.id)||completion.reopenTaskIds.includes(task.id)?{...task,status:'todo' as const}:task)}
+  const standing=recurringTodoTasks(populated.calendar.events,populated.notes,result.planning.tasks)
+  result.planning={...result.planning,tasks:result.planning.tasks.map(task=>standing.has(task.id)?{...task,status:'todo' as const}:completed.has(task.id)?{...task,status:'done' as const}:previouslyCompleted.has(task.id)||completion.reopenTaskIds.includes(task.id)?{...task,status:'todo' as const}:task)}
   const changedNotes=populated.notes.filter(note=>canonicalJson(note)!==canonicalJson(c.notes.find(old=>old.id===note.id)))
   const response=await db().rpc('planner_commit_checklist_tag_pages',{p_username:username,p_files_revision:revision,p_calendar_revision:c.calendar.revision,p_planning_revision:c.planning.revision,p_notes:changedNotes,p_calendar:populated.calendar,p_planning:result.planning,p_remove_ids:remove?[savedNote.id]:[]})
   if(response.error){if(response.error.code==='P0001'&&attempt<2)continue;throw new ApiError(response.error.code==='P0001'?409:400,response.error.code==='P0001'?'Your workspace changed. Retry this edit.':response.error.message)}
