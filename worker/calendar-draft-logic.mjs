@@ -5897,6 +5897,16 @@ function saveEventGroup(events, event, children) {
 }
 function mergeAdjacentEvents(events) {
 	const result = [], redirects = /* @__PURE__ */ new Map();
+	const endings = /* @__PURE__ */ new Map();
+	const eligible = (event) => !event.allDay && !event.reminder && event.eventKind !== "folder";
+	const indexEnd = (event, index) => {
+		if (!eligible(event)) return;
+		const end = Date.parse(event.end);
+		if (!Number.isFinite(end)) return;
+		const bucket = endings.get(end) || /* @__PURE__ */ new Map();
+		bucket.set(index, event);
+		endings.set(end, bucket);
+	};
 	const comparable = (event) => JSON.stringify([
 		event.title,
 		[...event.tagIds].sort(),
@@ -5911,8 +5921,16 @@ function mergeAdjacentEvents(events) {
 		[...event.inheritedExcludedStarts || []].map(Date.parse).sort()
 	]);
 	for (const event of [...events].sort((a, b) => Date.parse(a.start) - Date.parse(b.start))) {
-		const previous = [...result].reverse().find((item) => Date.parse(item.end) === Date.parse(event.start) && !item.allDay && !item.reminder && item.eventKind !== "folder" && comparable(item) === comparable(event) && (event.recurrence.frequency === "none" || toDateInput(new PlannerDate(item.start)) === toDateInput(new PlannerDate(event.start))));
+		let previous, previousIndex = -1;
+		const candidates = endings.get(Date.parse(event.start)), signature = candidates?.size ? comparable(event) : void 0;
+		for (const [index, item] of candidates || []) if (index > previousIndex && comparable(item) === signature && (event.recurrence.frequency === "none" || toDateInput(new PlannerDate(item.start)) === toDateInput(new PlannerDate(event.start)))) {
+			previous = item;
+			previousIndex = index;
+		}
 		if (previous && !event.allDay && !event.reminder && event.eventKind !== "folder") {
+			const oldEnd = Date.parse(previous.end), bucket = endings.get(oldEnd);
+			bucket?.delete(previousIndex);
+			if (!bucket?.size) endings.delete(oldEnd);
 			previous.end = event.end;
 			previous.description = [...new Set([previous.description, event.description].filter(Boolean).flatMap((value) => value.split("\n\n")))].join("\n\n");
 			previous.urgency = Math.max(previous.urgency ?? 0, event.urgency ?? 0) || previous.urgency;
@@ -5922,7 +5940,12 @@ function mergeAdjacentEvents(events) {
 				...event.mergedEventIds || []
 			])];
 			redirects.set(event.id, previous.id);
-		} else result.push({ ...event });
+			indexEnd(previous, previousIndex);
+		} else {
+			const saved = { ...event };
+			result.push(saved);
+			indexEnd(saved, result.length - 1);
+		}
 	}
 	return result.map((event) => ({
 		...event,

@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {vmCalendarDraft} from './vm-calendar-draft.js'
+import {gzipSync} from 'node:zlib'
 test('VM draft prepare/read/edit make no staging writes; signed finished draft publishes once and rejects tampering',async()=>{
  const previous=globalThis.fetch,env={...process.env}
  process.env.SUPABASE_URL='https://local-draft.test';process.env.SUPABASE_SERVICE_ROLE_KEY='test-key';delete process.env.SUPABASE_SECRET_KEY
@@ -26,9 +27,13 @@ test('VM draft prepare/read/edit make no staging writes; signed finished draft p
   const tampered=structuredClone(edited.envelope);tampered.stage.payload.calendar.events[0].title='Tampered'
   await assert.rejects(()=>vmCalendarDraft('owner','publish',{id:edited.id,version:2,reviewSummary:'Reviewed the complete plan and retained all manual edits.'},tampered),/invalid/)
   await assert.rejects(()=>vmCalendarDraft('other','read',{},edited.envelope),/invalid/)
+  const compressed=(value:unknown)=>({encoding:'gzip-base64',data:gzipSync(JSON.stringify(value)).toString('base64')})
+  await assert.rejects(()=>vmCalendarDraft('owner','read',{},compressed(tampered)),/invalid/)
+  await assert.rejects(()=>vmCalendarDraft('owner','read',{},compressed('x'.repeat(8*1024*1024))),/too large/)
+  assert.equal((await vmCalendarDraft('owner','read',{},compressed(edited.envelope)) as any).id,edited.id)
   const newId='00000000-0000-4000-8000-000000000001'
   const args={id:edited.id,version:3,edits:[{args:{id:prepared.id,version:1,events:[{id:'study',title:'Finished plan'},{title:'New local event',start:'2026-12-15T16:00:00Z',end:'2026-12-15T17:00:00Z',scheduleType:'planned'}]},createdIds:[newId]},{args:{id:prepared.id,version:2,events:[{id:newId,title:'Locally refined event'}]},createdIds:[]}],reviewSummary:'Reviewed the complete plan and retained all manual edits.'}
-  assert.equal((await vmCalendarDraft('owner','publish',args,prepared.envelope) as any).publishedToPlanner,true)
+  assert.equal((await vmCalendarDraft('owner','publish',args,compressed(prepared.envelope)) as any).publishedToPlanner,true)
   assert.equal(writes,1);assert.equal(publishes,1);assert.equal(stage.payload.calendar.events.find((event:any)=>event.id===newId).title,'Locally refined event')
   assert.equal((await vmCalendarDraft('owner','publish',args,prepared.envelope) as any).publishedToPlanner,true)
   assert.equal(publishes,1,'Retry after a lost publication response must not publish twice')

@@ -7,6 +7,7 @@ import {StdioServerTransport} from '@modelcontextprotocol/sdk/server/stdio.js'
 import {ListToolsRequestSchema,CallToolRequestSchema} from '@modelcontextprotocol/sdk/types.js'
 import {mkdir,readFile,writeFile,rename} from 'node:fs/promises'
 import path from 'node:path'
+import {gzipSync} from 'node:zlib'
 const remote=new Client({name:'planner-vm-local-drafts',version:'1'})
 await remote.connect(new StreamableHTTPClientTransport(new URL('/api/agent/vm/worker/mcp',process.env.PLANNER_ORIGIN),{requestInit:{headers:{Authorization:'Bearer '+process.env.PLANNER_WORKER_TOKEN,'X-Planner-Job':process.env.PLANNER_JOB_ID,'X-Planner-Lease':process.env.PLANNER_JOB_LEASE}}}))
 const directory=path.join(process.env.PLANNER_DATA_DIR||'/var/lib/planner','calendar-drafts')
@@ -41,7 +42,20 @@ async function call({name,arguments:args={}}){
    return answer(visible)
   }catch(error){return {isError:true,content:[{type:'text',text:error.message}]}}
  }
- const result=await callRemote({name:'planner_vm_calendar_draft',arguments:{operation,args:{...args,...(operation==='publish'?{edits:draft.edits}:{})},...(draft?{envelope:draft.base}:{})}})
+ // Signed snapshots contain both base and working calendars. Compress only the
+ // transfer, preserving the original signed bytes and durable local draft.
+ const envelope=draft?(operation==='publish'?{encoding:'gzip-base64',data:gzipSync(JSON.stringify(draft.base)).toString('base64')}:draft.base):undefined
+ let result
+ const publicationReceipt=async()=>{
+  try{
+   const receipt=await callRemote({name:'planner_calendar_stage_read',arguments:{id:draft.stage.id}})
+   const saved=receipt.structuredContent?.result
+   if(!receipt.isError&&saved?.id===draft.stage.id&&['approved','published'].includes(saved.status)&&Number.isInteger(saved.approvedRevision))return answer({publishedToPlanner:true,revision:saved.approvedRevision,googleStatus:'Publication confirmed from the saved receipt after the response was interrupted. Check Google sync status separately.'})
+  }catch{/* Preserve the original error and local draft when no commit is verified. */}
+ }
+ try{result=await callRemote({name:'planner_vm_calendar_draft',arguments:{operation,args:{...args,...(operation==='publish'?{edits:draft.edits}:{})},...(draft?{envelope}:{})}})}
+ catch(error){if(operation==='publish')result=await publicationReceipt();if(!result)throw error}
+ if(result.isError&&operation==='publish')result=await publicationReceipt()||result
  const value=result.structuredContent?.result
  if(!result.isError&&operation==='prepare'&&value?.envelope){
   draft={base:value.envelope,stage:structuredClone(value.envelope.stage),edits:[]};await persist()

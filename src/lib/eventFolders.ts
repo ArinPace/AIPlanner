@@ -78,16 +78,34 @@ export function saveEventGroup(events:CalendarEvent[],event:CalendarEvent,childr
 
 export function mergeAdjacentEvents(events:CalendarEvent[]):CalendarEvent[]{
  const result:CalendarEvent[]=[],redirects=new Map<string,string>()
+ const endings=new Map<number,Map<number,CalendarEvent>>()
+ const eligible=(event:CalendarEvent)=>!event.allDay&&!event.reminder&&event.eventKind!=='folder'
+ const indexEnd=(event:CalendarEvent,index:number)=>{
+  if(!eligible(event))return
+  const end=Date.parse(event.end)
+  if(!Number.isFinite(end))return
+  const bucket=endings.get(end)||new Map<number,CalendarEvent>()
+  bucket.set(index,event);endings.set(end,bucket)
+ }
  const comparable=(event:CalendarEvent)=>JSON.stringify([event.title,[...event.tagIds].sort(),event.folderId||null,event.scheduleType||null,event.planning||null,event.checklistLinks||[],event.checklistLinks?.length?event.id:null,event.completedStarts||[],event.recurrence,[...(event.excludedStarts||[])].map(Date.parse).sort(),[...(event.inheritedExcludedStarts||[])].map(Date.parse).sort()])
  for(const event of [...events].sort((a,b)=>Date.parse(a.start)-Date.parse(b.start))){
-  const previous=[...result].reverse().find(item=>Date.parse(item.end)===Date.parse(event.start)&&!item.allDay&&!item.reminder&&item.eventKind!=='folder'&&comparable(item)===comparable(event)&&(event.recurrence.frequency==='none'||toDateInput(new PlannerDate(item.start))===toDateInput(new PlannerDate(event.start))))
+  // Adjacent candidates must end at this exact instant. Index that boundary
+  // rather than reparsing every preceding event for every replayed draft edit.
+  let previous:CalendarEvent|undefined,previousIndex=-1
+  const candidates=endings.get(Date.parse(event.start)),signature=candidates?.size?comparable(event):undefined
+  for(const [index,item] of candidates||[]){
+   if(index>previousIndex&&comparable(item)===signature&&(event.recurrence.frequency==='none'||toDateInput(new PlannerDate(item.start))===toDateInput(new PlannerDate(event.start)))){previous=item;previousIndex=index}
+  }
   if(previous&&!event.allDay&&!event.reminder&&event.eventKind!=='folder'){
+   const oldEnd=Date.parse(previous.end),bucket=endings.get(oldEnd)
+   bucket?.delete(previousIndex);if(!bucket?.size)endings.delete(oldEnd)
    previous.end=event.end
    previous.description=[...new Set([previous.description,event.description].filter(Boolean).flatMap(value=>value.split('\n\n')))].join('\n\n')
    previous.urgency=Math.max(previous.urgency??0,event.urgency??0)||previous.urgency
    previous.mergedEventIds=[...new Set([...(previous.mergedEventIds||[]),event.id,...(event.mergedEventIds||[])])]
    redirects.set(event.id,previous.id)
-  }else result.push({...event})
+   indexEnd(previous,previousIndex)
+  }else{const saved={...event};result.push(saved);indexEnd(saved,result.length-1)}
  }
  return result.map(event=>({...event,...(event.planning?.bufferForEventId&&redirects.has(event.planning.bufferForEventId)?{planning:{...event.planning,bufferForEventId:redirects.get(event.planning.bufferForEventId)}}:{})}))
 }

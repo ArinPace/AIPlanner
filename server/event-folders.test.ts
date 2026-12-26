@@ -1,9 +1,19 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type {CalendarEvent} from '../src/types.js'
-import {normalizeEventFolders,occurrenceFolderGroups,folderExpanded,saveEventGroup,validateEventFolders,folderOccurrenceKey} from '../src/lib/eventFolders.js'
+import {normalizeEventFolders,occurrenceFolderGroups,folderExpanded,saveEventGroup,validateEventFolders,folderOccurrenceKey,mergeAdjacentEvents} from '../src/lib/eventFolders.js'
 import {expandEvents} from '../src/lib/recurrence.js'
 const event=(id:string,extra:Partial<CalendarEvent>={}):CalendarEvent=>({id,title:id,description:'',start:'2026-10-27T14:00:00Z',end:'2026-10-27T14:30:00Z',allDay:false,tagIds:[],scheduleType:'planned',recurrence:{frequency:'none',interval:1,until:null},...extra})
+test('indexed adjacency keeps the latest matching row and moves merged end boundaries',()=>{
+ const first=event('first',{title:'Same',start:'2026-10-27T13:00:00Z'}),second=event('second',{title:'Same',start:'2026-10-27T13:30:00Z'})
+ const third=event('third',{title:'Same',start:'2026-10-27T14:30:00Z',end:'2026-10-27T15:00:00Z'})
+ const fourth=event('fourth',{title:'Same',start:'2026-10-27T15:00:00Z',end:'2026-10-27T15:30:00Z'})
+ const result=mergeAdjacentEvents([fourth,third,second,first])
+ assert.equal(result.length,2);assert.equal(result[0].end,first.end)
+ assert.equal(result[1].id,'second');assert.equal(result[1].end,fourth.end)
+ assert.deepEqual(result[1].mergedEventIds,['third','fourth'])
+ assert.equal(second.end,'2026-10-27T14:30:00Z','Input rows stay unchanged')
+})
 test('folders retain real child IDs and task links, derive bounds and keep removed children',()=>{
  const child=event('work',{folderId:'folder',planning:{kind:'task',taskId:'task',locked:false}}),folder=event('folder',{eventKind:'folder'})
  let events=normalizeEventFolders([folder,child,event('later',{folderId:'folder',start:'2026-10-27T15:00:00Z',end:'2026-10-27T15:30:00Z'})])
