@@ -29,7 +29,7 @@ export async function probeChrome({connect=connectLocalBrowser,send=fetch}={}){
   browser=await connect(googleCdp,{timeout:5000})
   page=await browserDeadline(browser.contexts()[0].newPage(),3000)
   await browserDeadline(page.evaluate(()=>1),3000)
-  return {ok:true,httpOk}
+  return {ok:true,httpOk,pageCount:browser.contexts()[0].pages().length}
  }catch{return {ok:false,httpOk}}
  finally{await browserDeadline(page?.close()||Promise.resolve(),1000).catch(()=>{});await browserDeadline(browser?.close()||Promise.resolve(),1000).catch(()=>{})}
 }
@@ -52,5 +52,5 @@ export async function recoverChrome({dataDir,disconnect,initialize,forceRestart=
  }
  await browserDeadline(initialize(dataDir),30000)
  const result=await probe()
- return {ok:result.ok,restarted:targets.length>0,started:targets.length===0,profilePreserved:true}
+ return {ok:result.ok,restarted:targets.length>0,started:targets.length===0,profilePreserved:true,...(Number.isInteger(first.pageCount)?{pagesBefore:first.pageCount}:{}),...(Number.isInteger(result.pageCount)?{pagesAfter:result.pageCount}:{})}
 }
