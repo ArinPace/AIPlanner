@@ -6,11 +6,21 @@ import {browserDeadline} from './browser-recovery.mjs'
 // An operator-only queued check: no shell, arbitrary URL, credentials, or writes.
 export async function diagnosePrivateBrowser(dataDir,source,{initialize=googleBrowser,connect=connectLocalBrowser,send=fetch,timeout=50000}={}) {
  if(source!=='brightspace')throw Error('Unsupported browser diagnostic source.')
- const result={source,checks:[]},started=Date.now()
+ const result={source,checks:[],network:[]},started=Date.now()
+ const record=value=>{if(result.network.length<20)result.network.push(value)}
+ const host=value=>{try{return new URL(value).hostname}catch{return ''}}
  try{
-  const at=Date.now(),response=await send(sources[source],{signal:AbortSignal.timeout(8000),redirect:'manual'})
-  result.checks.push({step:'site-http',ok:response.status>=200&&response.status<400,status:response.status,milliseconds:Date.now()-at})
-  await response.body?.cancel().catch(()=>{})
+  let target=sources[source]
+  for(let hop=0;hop<4;hop++){
+   const at=Date.now(),response=await send(target,{signal:AbortSignal.timeout(8000),redirect:'manual'})
+   if(!hop)result.checks.push({step:'site-http',ok:response.status>=200&&response.status<400,status:response.status,milliseconds:Date.now()-at})
+   record({kind:'http',host:host(target),status:response.status})
+   const location=response.headers.get('location');await response.body?.cancel().catch(()=>{})
+   if(response.status<300||response.status>=400||!location)break
+   const next=new URL(location,target);record({kind:'redirect',host:next.hostname})
+   if(next.protocol!=='https:'||next.username||next.password||!(next.hostname==='nyu.edu'||next.hostname.endsWith('.nyu.edu')))break
+   target=next.href
+  }
  }catch{result.checks.push({step:'site-http',ok:false})}
  try{
   const response=await send(googleCdp+'/json/version',{signal:AbortSignal.timeout(3000),redirect:'error'})
@@ -28,6 +38,9 @@ export async function diagnosePrivateBrowser(dataDir,source,{initialize=googleBr
   step='new-page'
   page=await connection.contexts()[0].newPage()
   if(finished){await page.close().catch(()=>{});return}
+  page.on?.('request',request=>{if(request.isNavigationRequest())record({kind:'browser-request',host:host(request.url())})})
+  page.on?.('response',response=>{if(response.request().isNavigationRequest())record({kind:'browser-response',host:host(response.url()),status:response.status()})})
+  page.on?.('requestfailed',request=>{if(request.isNavigationRequest())record({kind:'browser-failure',host:host(request.url()),error:(request.failure()?.errorText?.match(/net::[A-Z_]+/)||['navigation-failed'])[0]})})
   step='navigation'
   try{await page.goto(sources[source],{waitUntil:'domcontentloaded',timeout:30000})}
   catch(error){
@@ -48,7 +61,7 @@ export async function diagnosePrivateBrowser(dataDir,source,{initialize=googleBr
   result.ok=authenticated
   }
   await browserDeadline(inspect(),timeout)
- }catch(error){result.ok=false;result.failedStep=step;result.error=String(error.message||error).slice(0,500)}
+ }catch(error){result.ok=false;result.failedStep=step;result.finalHost=page?host(page.url()):undefined;result.error=String(error.message||error).slice(0,500)}
  finally{finished=true;await browserDeadline(page?.close()||Promise.resolve(),1000).catch(()=>{});await browserDeadline(connection?.close()||Promise.resolve(),1000).catch(()=>{})}
  result.milliseconds=Date.now()-started
  return result
