@@ -6,9 +6,13 @@ import {lookup} from 'node:dns/promises'
 import https from 'node:https'
 
 function loginIPv4(){return new Promise(resolve=>{
- const request=https.get('https://shibboleth.nyu.edu/',{family:4,timeout:5000},response=>{response.resume();resolve({status:response.statusCode})})
- request.once('timeout',()=>request.destroy(Object.assign(Error('Timed out'),{code:'ETIMEDOUT'})))
- request.once('error',error=>resolve({error:String(error.code||'request-failed')}))
+ let phase='dns'
+ const request=https.get('https://shibboleth.nyu.edu/',{family:4,timeout:5000},response=>{clearTimeout(timer);response.resume();resolve({status:response.statusCode})})
+ request.once('socket',socket=>{socket.once('lookup',()=>{phase='tcp'});socket.once('connect',()=>{phase='tls'});socket.once('secureConnect',()=>{phase='headers'})})
+ const expire=()=>request.destroy(Object.assign(Error('Timed out'),{code:phase.toUpperCase()+'_TIMEOUT'}))
+ const timer=setTimeout(expire,6000)
+ request.once('timeout',expire)
+ request.once('error',error=>{clearTimeout(timer);resolve({error:String(error.code||'request-failed')})})
 })}
 
 // An operator-only queued check: no shell, arbitrary URL, credentials, or writes.
