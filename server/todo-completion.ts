@@ -12,11 +12,14 @@ export function todoChecklist(files:FilesState){
  if(!notes.length)return []
  const rows:{title:string;normalized:string;checked:boolean;urgency:number|null;source:string}[]=[]
  for(const note of notes){let fenced=false
+ const calendarMirrors=new Set((note.calendarItems||[]).filter(row=>row.generated).map(row=>row.itemId))
  for(const line of note.content.split('\n')){
   if(/^\s*(```|~~~)/.test(line)){fenced=!fenced;continue}
   if(fenced)continue
   const match=line.match(/^\s*(?:[-+*]|\d+[.)])\s+\[([ xX])\]\s+(.+)$/)
   if(!match)continue
+  const itemId=match[2].match(/\[item:([0-9a-f-]{36})\]/i)?.[1]
+  if(itemId&&calendarMirrors.has(itemId))continue
   const title=plain(match[2]);if(!title)continue
   const urgency=match[2].match(/\[urgency:(\d{1,2})\]/)
   rows.push({title:checklistLabel(match[2]),normalized:title,checked:match[1].toLowerCase()==='x',urgency:urgency?Number(urgency[1]):null,source:'todo:'+note.id+':'+createHash('sha256').update(title).digest('hex')})

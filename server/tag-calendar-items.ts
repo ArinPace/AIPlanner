@@ -1,0 +1,109 @@
+import {randomUUID} from 'node:crypto'
+import {checklistItems} from '../src/lib/checklistItems.js'
+import {checklistTagId,isCustomChecklistPage} from '../src/lib/checklistPages.js'
+import {expandEvents} from '../src/lib/recurrence.js'
+import {occurrenceChecked,repeatsWithAncestors} from '../src/lib/eventChecklist.js'
+import type {PlannerTextFile} from '../src/lib/files.js'
+import type {StoredState,Occurrence} from '../src/types.js'
+
+export const tagTaskKey=(title:string)=>title.normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase()
+
+export function tagCalendarOccurrences(calendar:StoredState,note:PlannerTextFile,itemId:string){
+ const entry=note.calendarItems?.find(row=>row.itemId===itemId)
+ if(!entry)return []
+ const start=Date.parse(entry.occurrenceStart),ids=new Set(entry.eventIds)
+ return expandEvents(calendar.events,new Date(start-1),new Date(start+1)).filter(row=>ids.has(row.event.id)&&row.start.getTime()===start&&row.event.checklistLinks?.some(link=>link.calendarMirror&&link.noteId===note.id&&link.itemId===itemId))
+}
+
+// Calendar mirrors are views of existing activities, never new allocations.
+export function populateTagCalendarItems(calendar:StoredState,notes:PlannerTextFile[],now:string){
+ const at=new Date(now),from=new Date(at.getTime()-366*86400000),until=new Date(at.getTime()+366*86400000)
+ const pages=notes.filter(isCustomChecklistPage),tagIds=new Set(pages.map(checklistTagId))
+ const byId=new Map(calendar.events.map(event=>[event.id,event])),needed=new Set<string>()
+ for(const event of calendar.events)if(event.eventKind!=='folder'&&event.tagIds.some(id=>tagIds.has(id))){
+  let current:typeof event|undefined=event
+  while(current&&!needed.has(current.id)){needed.add(current.id);current=current.folderId?byId.get(current.folderId):undefined}
+ }
+ const occurrences=expandEvents(calendar.events.filter(event=>needed.has(event.id)),from,until).filter(row=>row.event.eventKind!=='folder'&&row.event.title.trim())
+ const represented=new Set(occurrences.map(row=>row.event.id))
+ for(const event of calendar.events)if(needed.has(event.id)&&event.eventKind!=='folder'&&!represented.has(event.id)){
+  if(!event.title.trim())continue
+  if(!repeatsWithAncestors(event,calendar.events)){occurrences.push({event,start:new Date(event.start),end:new Date(event.end)});continue}
+  const ancestry=[event],seen=new Set([event.id]);let root=event
+  while(root.folderId&&byId.has(root.folderId)&&!seen.has(root.folderId)){root=byId.get(root.folderId)!;ancestry.push(root);seen.add(root.id)}
+  const recurrence=root.recurrence
+  const days=(recurrence.frequency==='yearly'?366:recurrence.frequency==='monthly'||recurrence.customMode==='monthdates'?31:recurrence.frequency==='weekly'||recurrence.frequency==='custom'?7:1)*recurrence.interval
+  const expires=recurrence.until?Date.parse(recurrence.until+'T23:59:59Z'):NaN
+  const anchor=expires<from.getTime()?expires:Date.parse(root.start)>until.getTime()?Date.parse(root.start):at.getTime()
+  occurrences.push(...expandEvents(ancestry,new Date(anchor-(days*2+1)*86400000),new Date(anchor+(days*2+1)*86400000)).filter(row=>row.event.id===event.id))
+ }
+ const links=new Map<string,{noteId:string;itemId:string;calendarMirror:true}[]>()
+ const updated=notes.map(note=>{
+  if(!isCustomChecklistPage(note))return note
+  const tag=checklistTagId(note),groups=new Map<string,Occurrence[]>()
+  for(const row of occurrences)if(row.event.tagIds.includes(tag!)){
+   const key=tagTaskKey(row.event.title),group=groups.get(key)||[];group.push(row);groups.set(key,group)
+  }
+  const rows=checklistItems(note.content),oldManaged=new Set((note.calendarItems||[]).filter(row=>row.generated).map(row=>row.itemId))
+  const removed=new Set<number>(),assign=new Map<number,string>(),seen=new Map<string,typeof rows[number]>()
+  for(const row of rows){
+   if(row.id&&oldManaged.has(row.id)){removed.add(row.index);continue}
+   const key=tagTaskKey(row.label)
+   if(!key)continue
+   if(seen.has(key)){removed.add(row.index);continue}
+   seen.set(key,row)
+  }
+  const generated:{id:string;label:string;checked:boolean;urgency?:number}[]=[],metadata:NonNullable<PlannerTextFile['calendarItems']>=[]
+  for(const [key,slots] of groups){
+   slots.sort((a,b)=>a.start.getTime()-b.start.getTime())
+   const first=slots.find(slot=>slot.end>=at)||slots[slots.length-1],eventIds=[...new Set(slots.map(slot=>slot.event.id))].sort()
+   const nearest=slots.filter(slot=>slot.start.getTime()===first.start.getTime())
+   const manual=seen.get(key)
+   const previous=(note.calendarItems||[]).find(item=>item.eventIds.some(id=>eventIds.includes(id)))
+   const itemId=manual?.id||previous?.itemId||randomUUID(),isGenerated=!manual
+   if(manual)assign.set(manual.index,itemId)
+   else {
+    generated.push({id:itemId,label:first.event.title.replace(/\s+/g,' ').trim(),checked:nearest.every(slot=>occurrenceChecked(slot.event,slot.start)),urgency:first.event.urgency??undefined})
+   }
+   metadata.push({itemId,eventIds,generated:isGenerated,occurrenceStart:new Date(first.start.getTime()).toISOString()})
+   for(const id of new Set(nearest.map(slot=>slot.event.id))){const values=links.get(id)||[];values.push({noteId:note.id,itemId,calendarMirror:true});links.set(id,values)}
+  }
+  const removedLines=new Set(rows.filter(row=>removed.has(row.index)).map(row=>row.line)),assignedLines=new Map(rows.filter(row=>assign.has(row.index)).map(row=>[row.line,assign.get(row.index)!]))
+  const lines=note.content.split('\n').flatMap((line,index)=>{
+   if(removedLines.has(index))return []
+   const id=assignedLines.get(index)
+   return [id&&!/\[item:[0-9a-f-]{36}\]/i.test(line)?line.replace(/(\[[ xX]\]\s+)/,`$1[item:${id}] `):line]
+  })
+  const additions=generated.map(row=>`- [${row.checked?'x':' '}] ${row.urgency==null?'':`[urgency:${row.urgency}] `}[item:${row.id}] ${row.label}`)
+  const content=[lines.join('\n').trimEnd(),...additions].filter(Boolean).join('\n')
+  if(content===note.content&&JSON.stringify(metadata)===JSON.stringify(note.calendarItems||[]))return note
+  let richText:string|undefined
+  if(note.richText&&note.richTextSource===note.content){
+   try{
+    const doc=JSON.parse(note.richText);let index=0
+    const visit=(node:any):any=>{
+     if(node.type==='taskItem'){
+      const text=(value:any):string=>(value.text||'')+(value.content||[]).map(text).join('')
+      if(!text(node).trim()&&!node.attrs?.checklistId&&node.attrs?.urgency==null)return null
+      const position=index++
+      if(removed.has(position)){if(node.content?.some((child:any)=>child.type==='taskList'))throw Error('Preserve nested task text through Markdown');return null}
+      if(assign.has(position))node.attrs={...node.attrs,checklistId:assign.get(position)}
+     }
+     if(node.content)node.content=node.content.map(visit).filter(Boolean)
+     return node.type==='taskList'&&!node.content?.length?null:node
+    }
+    visit(doc)
+    if(generated.length)doc.content=[...(doc.content||[]),{type:'taskList',content:generated.map(row=>({type:'taskItem',attrs:{checked:row.checked,checklistId:row.id,urgency:row.urgency??null},content:[{type:'paragraph',content:[{type:'text',text:row.label}]}]}))}]
+    richText=JSON.stringify(doc)
+   }catch{/* Fall back to the authoritative Markdown, preserving manual text. */}
+  }
+  return {...note,content,calendarItems:metadata,richText,richTextSource:richText?content:undefined,updatedAt:now}
+ })
+ const customIds=new Set(pages.map(note=>note.id))
+ const events=calendar.events.map(event=>{
+  const retained=(event.checklistLinks||[]).filter(link=>!link.calendarMirror||!customIds.has(link.noteId))
+  const next=[...retained,...(links.get(event.id)||[])]
+  return JSON.stringify(next)===JSON.stringify(event.checklistLinks||[])?event:{...event,checklistLinks:next}
+ })
+ return {calendar:{...calendar,events},notes:updated}
+}

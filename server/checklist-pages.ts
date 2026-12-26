@@ -14,15 +14,17 @@ export function removedChecklistItems(before:PlannerTextFile,after?:PlannerTextF
 }
 export function deleteLinkedChecklistTasks(calendar:StoredState,planning:PlanningProfile,before:PlannerTextFile,after?:PlannerTextFile){
  const removedRows=removedChecklistItems(before,after),deleted=new Set(removedRows.flatMap(row=>row.id?[row.id]:[]))
+ const removedMirrorEvents=new Set((before.calendarItems||[]).filter(row=>!after||deleted.has(row.itemId)).flatMap(row=>row.eventIds))
  const removedSources={...before,content:removedRows.map(row=>`- [x] ${row.id?`[item:${row.id}] `:''}${row.label}`).join('\n')}
  const sourceTasks=completedTodoTasks({folders:[],files:[removedSources]},planning.tasks)
  const matches=(link:{noteId:string;itemId:string})=>link.noteId===before.id&&(!after||deleted.has(link.itemId))
  const removedIds=new Set<string>(),planningIds=new Set<string>(sourceTasks),parents=new Set<string>()
  let events=calendar.events.flatMap(event=>{
-  if(!event.checklistLinks?.some(matches)&&!(event.planning?.taskId&&sourceTasks.has(event.planning.taskId)))return [event]
+  if(!removedMirrorEvents.has(event.id)&&!event.checklistLinks?.some(matches)&&!(event.planning?.taskId&&sourceTasks.has(event.planning.taskId)))return [event]
   const remaining=(event.checklistLinks||[]).filter(link=>!matches(link))
+  const removingMirror=removedMirrorEvents.has(event.id)||event.checklistLinks?.some(link=>matches(link)&&link.calendarMirror)
   // A shared activity still belongs to the other explicitly linked tasks.
-  if(remaining.length)return [{...event,checklistLinks:remaining}]
+  if(!removingMirror&&remaining.some(link=>!link.calendarMirror))return [{...event,checklistLinks:remaining}]
   removedIds.add(event.id);if(event.folderId)parents.add(event.folderId);if(event.planning?.taskId)planningIds.add(event.planning.taskId)
   return []
  })

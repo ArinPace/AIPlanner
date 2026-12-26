@@ -16,6 +16,7 @@ export interface PlannerFolder {
 }
 
 export interface PlannerTextFile {
+  calendarItems?: {itemId:string;eventIds:string[];generated:boolean;occurrenceStart:string}[]
   color?: string
   contentLoaded?: boolean
   systemRole?: 'goals'|'todo'|'work'
@@ -126,6 +127,7 @@ export function validateFilesState(value: unknown, maxBytes = FILES_ACCOUNT_MAX_
     if (file.format !== undefined && file.format !== 'note') throw new Error('Invalid note format.')
     if(file.systemRole!==undefined&&(!['goals','todo','work'].includes(file.systemRole)||file.format!=='note'))throw new Error('Invalid permanent planning note.')
     if(file.pinned!==undefined && typeof file.pinned!=='boolean')throw new Error('Invalid pinned note.')
+    if(file.calendarItems!==undefined&&(!Array.isArray(file.calendarItems)||file.calendarItems.length>5000||file.calendarItems.some(row=>!row||typeof row.itemId!=='string'||!Array.isArray(row.eventIds)||row.eventIds.length>5000||row.eventIds.some(id=>typeof id!=='string'||id.length>100)||typeof row.generated!=='boolean'||!Number.isFinite(Date.parse(row.occurrenceStart)))))throw new Error('Invalid calendar checklist items.')
     if(file.tags!==undefined && (!Array.isArray(file.tags) || file.tags.length>20 || file.tags.some(t=>typeof t!=='string'||t.length>40)))throw new Error('Use up to 20 note tags, 40 characters each.')
     if(file.richText!==undefined){
       if(file.format!=='note' || typeof file.richText!=='string' || file.richText.length>1000000 || typeof file.richTextSource!=='string' || file.richTextSource.length>1000000)throw new Error('Invalid rich note.')

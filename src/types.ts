@@ -20,7 +20,7 @@ export interface Tag {
 }
 
 export interface CalendarEvent {
-  checklistLinks?: {noteId:string;itemId:string;completionReady?:boolean}[]
+  checklistLinks?: {noteId:string;itemId:string;completionReady?:boolean;calendarMirror?:boolean}[]
   completedStarts?: string[]
   detachedFrom?: string
   excludedStarts?: string[]

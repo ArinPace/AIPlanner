@@ -3,6 +3,7 @@ import {ApiError,db} from './cloud.js'
 import {storage} from './mcp-auth.js'
 import {CHECKLIST_PAGE_TAG,CHECKLIST_TAG_PREFIX,checklistTagId,isCustomChecklistPage} from '../src/lib/checklistPages.js'
 import {deleteLinkedChecklistTasks} from './checklist-pages.js'
+import {populateTagCalendarItems} from './tag-calendar-items.js'
 import type {PlannerTextFile} from '../src/lib/files.js'
 import type {StoredState,Tag} from '../src/types.js'
 import type {PlanningProfile} from '../src/lib/planning.js'
@@ -37,8 +38,9 @@ export function reconcileChecklistTagPages(calendar:StoredState,planning:Plannin
   updates.push({id:randomUUID(),name:checklistStorageName(tag.name,names),format:'note',folderId:null,tags:[CHECKLIST_PAGE_TAG,CHECKLIST_TAG_PREFIX+tag.id],color:tag.color,content:'',updatedAt:now});used.add(tag.id)
  }
  const byNote=new Map(updates.map(note=>[note.id,checklistTagId(note)!]))
- const events=current.events.map(event=>{const inherited=(event.checklistLinks||[]).flatMap(link=>byNote.has(link.noteId)?[byNote.get(link.noteId)!]:[]);const tagIds=[...new Set([...event.tagIds,...inherited])];return tagIds.length===event.tagIds.length?event:{...event,tagIds}})
- return {calendar:{...current,tags,events},planning:profile,notes:updates,removed}
+ const events=current.events.map(event=>{const inherited=(event.checklistLinks||[]).flatMap(link=>!link.calendarMirror&&byNote.has(link.noteId)?[byNote.get(link.noteId)!]:[]);const tagIds=[...new Set([...event.tagIds,...inherited])];return tagIds.length===event.tagIds.length?event:{...event,tagIds}})
+ const populated=populateTagCalendarItems({...current,tags,events},updates,now)
+ return {...populated,planning:profile,removed}
 }
 export async function syncChecklistTagPages(username:string){
  for(let attempt=0;attempt<4;attempt++){

@@ -10,7 +10,10 @@ import {NoteEditor} from './NoteEditor'
 import {NoteIcon} from './NoteIcons'
 
 export function NotesWorkspace({checklistTitle,active=true,calendarEvents=[],standalone=false,state,draft,busy,error,dirty,notice,onChange,onSearch,onToggleSidebar,sidebarOpen=false,onNew,onDelete,onSave,onMove}:{checklistTitle?:string;active?:boolean;calendarEvents?:CalendarEvent[];standalone?:boolean;state:FilesState;draft:PlannerTextFile|null;busy:boolean;error:string;dirty:boolean;notice:string;onChange:(note:PlannerTextFile,checkboxChanged?:boolean)=>void;onSearch:(query?:string)=>void;onToggleSidebar?:()=>void;sidebarOpen?:boolean;onNew:()=>void;onDelete:()=>void;onSave:()=>void;onMove:(id:string|null)=>void}){
- const scheduleLabels=useMemo(()=>standalone&&draft?checklistSchedule(calendarEvents,draft.id):undefined,[standalone,draft?.id,calendarEvents])
+ const [scheduleClock,setScheduleClock]=useState(()=>Date.now())
+ useEffect(()=>{if(!standalone||!active)return;setScheduleClock(Date.now());const timer=window.setInterval(()=>setScheduleClock(Date.now()),60000);return()=>window.clearInterval(timer)},[standalone,active])
+ const calendarMirror=Boolean(draft&&isCustomChecklistPage(draft))
+ const scheduleLabels=useMemo(()=>standalone&&draft&&(!calendarMirror||active)?checklistSchedule(calendarEvents,draft.id,new Date(scheduleClock),{calendarMirror,occurrences:draft.calendarItems}):undefined,[standalone,draft?.id,draft?.calendarItems,calendarEvents,calendarMirror,active,scheduleClock])
  const historyEnabled=standalone||draft?.systemRole==='todo'||draft?.systemRole==='work'||(draft?.folderId===null&&/^(?:work|tasks|to[ -]?do(?: list)?)$/i.test(draft.name.trim()))
  const [tab,setTab]=useState<'note'|'history'>('note')
  const [more,setMore]=useState(false),[renaming,setRenaming]=useState(false),[location,setLocation]=useState(false),[copied,setCopied]=useState(false)

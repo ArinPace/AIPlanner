@@ -401,8 +401,11 @@ function CalendarApp({ username, onLogout }: { username: string; onLogout: () =>
     return open.length?'Block saved. '+open.map(item=>item.blocked?'The task stays open because additional required work is not yet fully mapped. Check it off in Tasks or Work if the whole task is finished.':item.recurring?'Recurring checklist stays open.':`${item.completed} of ${item.total} required blocks done.`).join(' '):'Block saved and linked checklist item checked off.'
   }
 
+  const checklistOpen=tab==='combined'||tab==='todo'||tab==='work'
+  const [checklistMinute,setChecklistMinute]=useState(0)
+  useEffect(()=>{if(!checklistOpen)return;const timer=window.setInterval(()=>setChecklistMinute(value=>value+1),60000);return()=>window.clearInterval(timer)},[checklistOpen])
   useEffect(()=>{
-    if(!loaded||loadError)return
+    if(!loaded||loadError||filesUnsaved)return
     let cancelled=false
     const timer=window.setTimeout(()=>{
       saveQueue.current=saveQueue.current.catch(()=>undefined).then(async()=>{
@@ -423,7 +426,7 @@ function CalendarApp({ username, onLogout }: { username: string; onLogout: () =>
       }).catch(error=>setSaveError(error instanceof Error?error.message:'Could not import tag checklist pages.'))
     },600)
     return()=>{cancelled=true;window.clearTimeout(timer)}
-  },[loaded,loadError,JSON.stringify(tags),applyState])
+  },[loaded,loadError,JSON.stringify(tags),events,checklistOpen,checklistMinute,filesUnsaved,applyState])
 
   useCalendarPinch(mainRef, zoom, setZoom, loaded && tab === 'calendar')
 

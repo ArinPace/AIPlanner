@@ -1,4 +1,5 @@
 import {checklistTagId} from '../src/lib/checklistPages.js'
+import {tagCalendarOccurrences} from './tag-calendar-items.js'
 import {restoreLinkedChecklistItem} from './checklist-link-recovery.js'
 import {expandEvents} from '../src/lib/recurrence.js'
 import {randomUUID} from 'node:crypto'
@@ -69,9 +70,12 @@ function completeLeaves(copy:StoredState,notes:PlannerTextFile[],leaves:Occurren
   const recurring=required.some(e=>repeatsWithAncestors(e,copy.events))
   const completed=required.filter(e=>!repeatsWithAncestors(e,copy.events)&&occurrenceChecked(e,new Date(e.start))).length
   const note=updates.get(link.noteId)||notes.find(n=>n.id===link.noteId)!,row=checklistItems(note.content).find(r=>r.id===link.itemId)!
-  if(!recurring&&!blocked&&completed===required.length&&!row.checked){updates.set(note.id,patchNote(note,row.index,link.itemId,true,now));changed=true}
-  if(!checked&&row.checked){updates.set(note.id,patchNote(note,row.index,link.itemId,false,now));changed=true}
-  progress.push({...link,completed,total:required.length,checked:checked&&(row.checked||(!recurring&&!blocked&&completed===required.length)),recurring,blocked})
+  const mirror=link.calendarMirror?tagCalendarOccurrences(copy,note,link.itemId):[]
+  const mirrorChecked=mirror.length?mirror.every(slot=>occurrenceChecked(slot.event,slot.start)):undefined
+  const done=mirrorChecked??(!recurring&&!blocked&&completed===required.length)
+  if(done&&!row.checked){updates.set(note.id,patchNote(note,row.index,link.itemId,true,now));changed=true}
+  if((mirrorChecked===false||(!checked&&mirrorChecked===undefined))&&row.checked){updates.set(note.id,patchNote(note,row.index,link.itemId,false,now));changed=true}
+  progress.push({...link,completed,total:required.length,checked:mirrorChecked??(checked&&(row.checked||done)),recurring,blocked})
  }
  return {calendar:copy,notes:[...updates.values()],progress,changed,blocks:leaves.length}
 }
@@ -106,7 +110,8 @@ export function applyChecklistChanges(calendar:StoredState,notes:PlannerTextFile
   const note=currentNotes.find(note=>note.id===change.noteId),rows=note?checklistItems(note.content).filter(row=>row.id===change.itemId):[]
   // A concurrent edit wins; never replay a stale toggle over it.
   if(rows.length!==1||rows[0].checked!==change.checked)continue
-  const leaves=current.events.filter(event=>event.eventKind!=='folder'&&!event.reminder&&!event.allDay&&!repeatsWithAncestors(event,current.events)&&event.checklistLinks?.some(link=>link.noteId===change.noteId&&link.itemId===change.itemId)).map(event=>({event,start:new Date(event.start),end:new Date(event.end)}))
+  const mirror=note?tagCalendarOccurrences(current,note,change.itemId):[]
+  const leaves=mirror.length?mirror:current.events.filter(event=>event.eventKind!=='folder'&&!event.reminder&&!event.allDay&&!repeatsWithAncestors(event,current.events)&&event.checklistLinks?.some(link=>link.noteId===change.noteId&&link.itemId===change.itemId)).map(event=>({event,start:new Date(event.start),end:new Date(event.end)}))
   if(!leaves.length)continue
   const result=completeLeaves(current,currentNotes,leaves,change.checked,now)
   current=result.calendar;changed ||= result.changed;items++
@@ -155,7 +160,7 @@ async function commit(username:string,c:Awaited<ReturnType<typeof context>>,cale
  if(error){console.error('Checklist transaction failed',{code:error.code});throw new ApiError(error.code==='P0001'?409:503,error.code==='P0001'?'Your calendar or checklist changed. Refresh and retry.':error.code==='57014'?'Saving this batch timed out. Read current state and retry with fewer event IDs.':'Could not save completion. Read current state before retrying.'+(error.code&&/^[A-Z0-9]{5,8}$/.test(error.code)?' ['+error.code+']':''))}
  return data as {calendarRevision:number;filesRevision:number}
 }
-export async function readChecklistLinks(username:string,noteId:string){const c=await context(username),note=c.notes.find(n=>n.id===noteId);if(!note)throw new ApiError(404,'Choose Tasks, Work, or a custom checklist page.');return {calendarRevision:c.calendar.revision,filesRevision:c.filesRevision,noteId,items:checklistItems(note.content)}}
+export async function readChecklistLinks(username:string,noteId:string){const c=await context(username),note=c.notes.find(n=>n.id===noteId);if(!note)throw new ApiError(404,'Choose Tasks, Work, or a custom checklist page.');return {calendarRevision:c.calendar.revision,filesRevision:c.filesRevision,noteId,items:checklistItems(note.content),calendarItems:note.calendarItems||[]}}
 export async function linkEventChecklist(username:string,input:unknown){
  const args=linkArgs.parse(input),c=await context(username)
  if(c.calendar.revision!==args.calendarRevision||c.filesRevision!==args.filesRevision)throw new ApiError(409,'Calendar or Files changed. Read current revisions.')
@@ -216,6 +221,6 @@ export async function completeEventChecklist(
 }
 export function registerEventChecklistTools(add:(name:string,description:string,schema:z.ZodRawShape,scope:string,readOnly:boolean,execute:(args:any)=>Promise<unknown>)=>void,username:string){
  add('planner_complete_event','Perform the calendar Done action for one linked one-off activity occurrence. Read the calendar first and pass its revision and exact occurrenceStart. Updates linked Work/To-do only after all required linked blocks are completed; recurring maintenance never completes automatically. Folders cannot be completed. Already completed events replay safely. Read calendar/checklist state back; do not infer completed work from elapsed time.',doneArgs.shape,'planner:write',false,async args=>{const row=await (await import('./planner-workspace.js')).calendarRow(username);if(row.state.events.find(e=>e.id===args.eventId)?.eventKind==='folder')throw new ApiError(400,'Complete individual events, not folders.');return completeEventChecklist(username,args)})
- add('planner_checklist_read','Read stable checklist IDs, row indices, labels, checked state and current calendar/Files revisions for Tasks, Work, or a custom checklist page. Use before explicitly linking blocks; never guess from similar titles.',{noteId:z.string().min(1).max(100)},'planner:read',true,args=>readChecklistLinks(username,args.noteId))
+ add('planner_checklist_read','Read stable checklist IDs, row indices, labels, checked state and current calendar/Files revisions for Tasks, Work, or a custom checklist page. calendarItems identifies auto-maintained calendar mirrors, not new planning obligations; preserve those links. Use before explicitly linking blocks; never guess from similar titles.',{noteId:z.string().min(1).max(100)},'planner:read',true,args=>readChecklistLinks(username,args.noteId))
  add('planner_link_event_checklist','Link every real required homework/preparation/To-do activity block to its exact Work or To-do checklist row. Read checklist first; pass exact itemText and itemIndex plus both revisions. The tool installs an invisible stable item ID, preserving formatting. Multiple blocks can share a row; the Done button checks the parent only when ALL linked non-recurring blocks are done. Link all required blocks before use, not just the current one. Set completionReady=false on a parent with unscheduled/unknown required steps or prerequisite-only work; those blocks can record progress but cannot complete the parent. Only set true for every linked block once its complete required work is accounted for, not merely a booking/research prerequisite. Reuse the existing canonical checklist row; do not copy the same task into both Work and To-do merely to link it. Link both only when they are distinct obligations with their own completion criteria. Preserve item markers on note rewrites. The linked activity inherits its checklist page calendar tag. No date/time or checkmarks change. Folders are containers: link their real children. Recurring blocks, including children of repeating folders, have no Done action.',linkArgs.shape,'planner:write',false,args=>linkEventChecklist(username,args))
 }
