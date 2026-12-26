@@ -6,6 +6,7 @@ import {applyChecklistChanges,completeChecklistBlocks} from './event-checklist.j
 import {deleteLinkedChecklistTasks} from './checklist-pages.js'
 import {checklistItems} from '../src/lib/checklistItems.js'
 import {expandEvents} from '../src/lib/recurrence.js'
+import {removeEventOccurrence} from '../src/lib/eventFolders.js'
 import {DEFAULT_PLANNING} from '../src/lib/planning.js'
 import {recurringTodoTasks,todoChecklist} from './todo-completion.js'
 import type {CalendarEvent,StoredState} from '../src/types.js'
@@ -92,4 +93,14 @@ test('deleting a recurring mirror preserves a later same-title standalone alloca
  assert.equal(result.calendar.events.length,2)
  assert.deepEqual(result.calendar.events.find(event=>event.id==='repeat')!.excludedStarts,['2037-01-01T16:00:00.000Z'])
  assert.equal(result.calendar.events.find(event=>event.id==='later')!.excludedStarts,undefined)
+})
+
+test('calendar Delete skips only the selected date for routines and recurring folder children',()=>{
+ const parent=event('folder',{eventKind:'folder',checklistLinks:undefined,tagIds:[]}),child=event('child',{folderId:'folder',recurrence:{frequency:'none',interval:1,until:null}})
+ for(const id of ['folder','child']){
+  const remaining=removeEventOccurrence([parent,child],id,'2037-01-01T16:00:00Z')
+  assert.equal(remaining.length,2)
+  const slots=expandEvents(remaining,new Date('2037-01-01T15:00:00Z'),new Date('2037-01-02T18:00:00Z')).filter(slot=>slot.event.id==='child')
+  assert.deepEqual(slots.map(slot=>slot.start.getTime()),[Date.parse('2037-01-02T16:00:00Z')])
+ }
 })

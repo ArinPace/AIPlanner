@@ -9,7 +9,7 @@ import {mergeCalendarCompletion} from './lib/mergeCalendarCompletion'
 import {FlowLoading} from './components/FlowLoading'
 import {useIntensityCalibration} from './lib/intensityCalibration'
 import {CombinedChecklist} from './components/CombinedChecklist'
-import {occurrenceChecked} from './lib/eventChecklist'
+import {occurrenceChecked,repeatsWithAncestors} from './lib/eventChecklist'
 import {ChecklistSheet} from './components/ChecklistSheet'
 import {WeekCardsView} from './components/WeekCardsView'
 import {FREE_TIME_TAG_ID} from './lib/freeTime'
@@ -40,7 +40,7 @@ import { YearView } from './components/YearView'
 import { adoptCalendarRevision, emptyCalendar, getSession, getToken, loadCalendar, loadCalendarUpdate, logout, saveCalendar, setToken } from './lib/api'
 import { isEventVisible } from './lib/colors'
 import {eventType,type ScheduleType} from './lib/eventType'
-import {saveEventGroup,removeEventSeries,removeTaggedEvents,detachEventOccurrence} from './lib/eventFolders'
+import {saveEventGroup,removeEventSeries,removeEventOccurrence,removeTaggedEvents,detachEventOccurrence} from './lib/eventFolders'
 import {
   addDays,
   addMonths,
@@ -537,8 +537,10 @@ function CalendarApp({ username, onLogout }: { username: string; onLogout: () =>
   function deleteEvent() {
     if (!editingId) return
     const selected=events.find(event=>event.id===editingId)
-    if (!window.confirm(selected?.eventKind==='folder'?(selected.recurrence.frequency!=='none'?'Delete this recurring folder and all events and nested folders inside it for every date?':selected.detachedFrom?'Delete this standalone folder and all events inside it?':'Delete this folder? Its events will stay on the calendar.'):'Delete this event? If it repeats, the whole series will be removed.')) return
-    setEvents((current) => removeEventSeries(current,[editingId]))
+    const recurring=selected&&repeatsWithAncestors(selected,events)
+    if(recurring&&!editingOccurrence){setSaveError('Select the dated occurrence you want to delete.');return}
+    if (!window.confirm(recurring?'Delete only this occurrence? Later repeats will stay on the calendar.':selected?.eventKind==='folder'?(selected.detachedFrom?'Delete this standalone folder and all events inside it?':'Delete this folder? Its events will stay on the calendar.'):'Delete this event?')) return
+    setEvents((current) => recurring?removeEventOccurrence(current,editingId,editingOccurrence!):removeEventSeries(current,[editingId]))
     closeModal()
   }
 

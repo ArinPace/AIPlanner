@@ -121,6 +121,15 @@ export function removeEventSeries(events:CalendarEvent[],ids:string[]){
  return normalizeEventFolders(events.filter(event=>!selected.has(event.id)).map(event=>event.folderId&&selected.has(event.folderId)?{...event,folderId:null}:event))
 }
 
+/** Skip one dated slot; the template, later repeats and other folder children survive. */
+export function removeEventOccurrence(events:CalendarEvent[],id:string,start:string){
+ const instant=Date.parse(start),source=events.find(event=>event.id===id)
+ if(!source||!Number.isFinite(instant))throw Error('Select an existing dated occurrence.')
+ const occurrence=expandEvents(events,new PlannerDate(instant-1),new PlannerDate(instant+1)).find(item=>item.event.id===id&&item.start.getTime()===instant)
+ if(!occurrence)throw Error('The selected occurrence is no longer available.')
+ return normalizeEventFolders(events.map(event=>event.id===id?{...event,excludedStarts:[...new Set([...(event.excludedStarts||[]),new globalThis.Date(instant).toISOString()])]}:event))
+}
+
 export function detachEventOccurrence(events:CalendarEvent[],id:string,start:string){
  const instant=Date.parse(start),source=events.find(event=>event.id===id)
  if(!source||source.recurrence.frequency==='none'||!Number.isFinite(instant))throw Error('Select an exact occurrence of a recurring event.')
