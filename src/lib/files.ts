@@ -159,6 +159,6 @@ export function validateFilesState(value: unknown, maxBytes = FILES_ACCOUNT_MAX_
 }
 
 // Keep the saved instruction snapshot available to agents without listing it in Files.
-export function isVisiblePlannerFile(file:{name:string;systemRole?:string;folderId?:string|null;tags?:string[]}){return !file.tags?.includes(CHECKLIST_PAGE_TAG) && file.systemRole!=='work' && !(file.name==='Work' && file.folderId===null) && file.systemRole!=='todo' && !/^to[ -]?do(?: list)?$/i.test(file.name.trim()) && file.name.trim().toLowerCase()!=='system prompt.txt'}
+export function isVisiblePlannerFile(file:{name:string;systemRole?:string;folderId?:string|null;tags?:string[]}){return !file.tags?.includes(CHECKLIST_PAGE_TAG) && file.name.trim().toLowerCase()!=='system prompt.txt'}
 
-export function isPermanentPlannerNote(file:{name:string;systemRole?:string;folderId?:string|null}){return Boolean(file.systemRole) || (file.name==='Work' && file.folderId===null)}
+export function isPermanentPlannerNote(file:{name:string;systemRole?:string;folderId?:string|null}){return file.systemRole==='goals'}

@@ -4,7 +4,7 @@ import { buildTrash, restoreFiles, selection } from './files-bin.js'
 import { validateFilesState } from '../src/lib/files.js'
 test('planning notes cannot be removed directly, in bulk, or through their containing folder',()=>{
  const state:FilesState={folders:[{id:'folder',parentId:null,name:'Plans',color:'#123456',labels:[],updatedAt:'2026-10-18T00:00:00Z'}],files:[{id:'goals',systemRole:'goals',format:'note',folderId:'folder',name:'Goals',content:'Keep me',updatedAt:'2026-10-18T00:00:00Z'},{id:'regular',folderId:null,name:'Regular',content:'Unrelated',updatedAt:'2026-10-18T00:00:00Z'}]}
- for(const ids of [['goals'],['goals','regular'],['folder']])assert.throws(()=>buildTrash(state,ids),/permanent planning notes/)
+ for(const ids of [['goals'],['goals','regular'],['folder']])assert.throws(()=>buildTrash(state,ids),/permanent planning note/)
  assert.equal(buildTrash(state,['regular']).state.files[0].content,'Keep me')
 })
 
@@ -44,8 +44,8 @@ test('restoring never overwrites newer IDs or names and missing parents use a re
   assert.equal(recovered.files[0].folderId,recovered.folders[0].id)
 })
 
-test('Work cannot be moved to Bin directly or in a bulk selection',()=>{
+test('Work can be moved to Bin directly or in a bulk selection',()=>{
  const state={folders:[],files:[{id:'work',folderId:null,format:'note' as const,name:'Work',content:'- [ ] Homework',updatedAt:'2026-10-30T00:00:00Z'},{id:'other',folderId:null,name:'Other',content:'',updatedAt:'2026-10-30T00:00:00Z'}]}
- for(const ids of [['work'],['work','other']])assert.throws(()=>buildTrash(state,ids),/permanent planning notes/)
+ for(const ids of [['work'],['work','other']])assert.equal(buildTrash(state,ids).state.files.some(note=>note.id==='work'),false)
  assert.equal(buildTrash(state,['other']).state.files[0].id,'work')
 })

@@ -5,7 +5,7 @@ import {taskListReviewSource,workspaceReviewEvents,authorizeReviewTick} from './
 const note={id:'todo',name:'To do',format:'note' as const,systemRole:'todo' as const,folderId:null,content:'- [ ] Task',updatedAt:'2026-12-14T00:00:00Z'}
 test('only eligible task/Work content changes request review',()=>{
  assert.equal(taskListReviewSource(note,{...note,content:'- [x] Task'}),null)
- assert.equal(taskListReviewSource({...note,systemRole:'work'},{...note,systemRole:'work',content:'- [ ] Updated'}),'work')
+ assert.equal(taskListReviewSource({...note,systemRole:'work'},{...note,systemRole:'work',content:'- [ ] Updated'}),null)
  assert.equal(taskListReviewSource(note,{...note,updatedAt:'2026-12-15T00:00:00Z'}),null)
  assert.equal(taskListReviewSource({...note,name:'Other',systemRole:undefined},{...note,name:'Other',systemRole:undefined,content:'Updated'}),null)
  assert.deepEqual(workspaceReviewEvents({folders:[],files:[note]},{folders:[],files:[{...note,content:'- [ ] [urgency:99] Task'}]}),[{source:'task',noteId:'todo'}])
@@ -38,5 +38,5 @@ test('only changed Tasks above 85 trigger; formatting and sorting do not',()=>{
  assert.equal(taskListReviewSource(urgent,{...urgent,content:urgent.content.split('\n').reverse().join('\n')}),null)
  assert.equal(taskListReviewSource(urgent,{...urgent,content:urgent.content.replace('Important','**Important**')}),null)
  const work={...urgent,systemRole:'work' as const}
- assert.equal(taskListReviewSource(work,{...work,content:work.content.replace('Later','Work change')}),'work')
+ assert.equal(taskListReviewSource(work,{...work,content:work.content.replace('Later','Work change')}),null)
 })

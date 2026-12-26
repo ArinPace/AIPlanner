@@ -27,7 +27,7 @@ export function reconcileChecklistTagPages(calendar:StoredState,planning:Plannin
   // A deleted custom calendar tag removes its paired page, using the same
   // task deletion rules, rather than resurrecting the deleted category.
   if(id&&!existing&&isCustomChecklistPage(original)){
-   const result=deleteLinkedChecklistTasks(current,profile,original);current=result.calendar;profile=result.planning;removed.push(original.id);continue
+   const result=deleteLinkedChecklistTasks(current,profile,original);current={...result.calendar,events:result.calendar.events.map(event=>({...event,checklistLinks:event.checklistLinks?.filter(link=>link.noteId!==original.id)}))};profile=result.planning;removed.push(original.id);continue
   }
   let tag=existing
   if(!tag){const aliases=original.systemRole==='todo'?['to-do','to do','todo','tasks']:original.systemRole==='work'?['work']:[original.name.toLowerCase()];tag=tags.find(tag=>!used.has(tag.id)&&aliases.includes(tag.name.trim().toLowerCase()))}

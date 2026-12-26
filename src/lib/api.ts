@@ -1,4 +1,4 @@
-import {isCustomChecklistPage} from './checklistPages'
+import {isChecklistNote} from './checklistPages'
 import {completionNotice} from './completionNotice'
 import {clearChecklistPreview} from './checklistPreview'
 import {mergeNote} from './mergeNote'
@@ -193,7 +193,7 @@ export function loadChecklistFiles({refresh=false}:{refresh?:boolean}={}):Promis
  const promise=(async()=>{
   for(let attempt=0;attempt<2;attempt++){
    const metadata=await loadFiles({maxAge:refresh||attempt?0:30000})
-   const notes=await Promise.all([...(['todo','work'] as const).map(role=>loadCanonicalNote(role).catch(error=>{if(error?.status===404)return null;throw error})),...metadata.files.filter(isCustomChecklistPage).map(note=>loadOpenedFile(note.id).then(result=>({revision:result.revision,files:[result.item]})))])
+   const notes=await Promise.all(metadata.files.filter(isChecklistNote).map(note=>loadOpenedFile(note.id).then(result=>({revision:result.revision,files:[result.item]}))))
    if(notes.some(note=>note&&note.revision!==metadata.revision)){if(!attempt)continue;throw Error('Checklists changed while opening. Please retry.')}
    if(token!==getToken())throw Error('Your account changed. Reload your checklists.')
    const loaded=notes.flatMap(note=>note?.files||[])
@@ -377,6 +377,6 @@ export async function changeChecklistPage(input:{action:'create'|'rename'|'delet
 
 export async function syncChecklistTags(){
  const result=await request<{changed:boolean;calendarRevision:number;filesRevision:number;calendar?:StoredState}>('/api/checklist-pages/sync-tags',{method:'POST',body:'{}'})
- if(result.changed){clearFilesCache();await loadChecklistFiles({refresh:true})}
+ if(result.changed||peekChecklistCache()?.revision!==result.filesRevision){clearFilesCache();await loadChecklistFiles({refresh:true})}
  return result
 }

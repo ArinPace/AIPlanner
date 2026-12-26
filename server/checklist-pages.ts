@@ -109,8 +109,8 @@ export async function changeChecklistPage(username:string,input:unknown){
  const c=await workspace(username)
  if(c.filesRevision!==args.revision)throw new ApiError(409,'Checklists changed. Reload and retry.')
  const old=args.id?c.notes.find(note=>note.id===args.id):undefined
- if(args.action!=='create'&&(!old||!isCustomChecklistPage(old)))throw new ApiError(400,'The three default pages cannot be renamed or deleted.')
- if(args.name&&/^(combined|tasks|work|to[ -]?do)$/i.test(args.name))throw new ApiError(400,'Choose a name different from the default pages.');
+ if(args.action!=='create'&&(!old||!isCustomChecklistPage(old)))throw new ApiError(400,'Choose an existing tag checklist page.')
+ if(args.name&&/^combined$/i.test(args.name))throw new ApiError(400,'Combined is reserved for the aggregate view.');
  if(args.action!=='delete'&&!args.name)throw new ApiError(400,'Enter a page name.')
  if(args.action==='create'&&c.notes.filter(isCustomChecklistPage).length>=100)throw new ApiError(400,'Use up to 100 custom checklist pages.')
  const note:PlannerTextFile=old?{...old,name:args.name||old.name,updatedAt:new Date().toISOString()}:{id:randomUUID(),folderId:null,name:args.name!,format:'note',tags:[CHECKLIST_PAGE_TAG],content:'',updatedAt:new Date().toISOString()}
@@ -123,14 +123,16 @@ export async function saveCalendarChecklistState(username:string,calendar:Stored
   const c=await workspace(username)
   if(c.calendar.revision!==revision)throw new ApiError(409,'Your calendar changed. Reload before saving.')
   const now=new Date().toISOString(),notes=reconcileCalendarChecklistNotes(c.calendar.state,calendar,c.notes,now)
-  const populated=populateTagCalendarItems(calendar,notes,now)
+  let fileNames=notes.map(note=>note.name)
+  if(calendar.tags.some(tag=>!notes.some(note=>checklistTagId(note)===tag.id))){const metadata=await (await import('./files-transfer.js')).readFilesMetadata(username);if(metadata.revision!==c.filesRevision)continue;fileNames=metadata.files.map(note=>note.name)}
+  const populated=(await import('./checklist-tag-pages.js')).reconcileChecklistTagPages(calendar,c.planning.state,notes,fileNames,now)
   const changedNotes=populated.notes.filter(note=>canonicalJson(note)!==canonicalJson(c.notes.find(old=>old.id===note.id)))
   const remainingTasks=new Set(populated.calendar.events.flatMap(event=>event.planning?.taskId?[event.planning.taskId]:[])),removedTasks=new Set(c.calendar.state.events.filter(event=>event.planning?.taskId&&!remainingTasks.has(event.planning.taskId)&&!populated.calendar.events.some(next=>next.id===event.id)).map(event=>event.planning!.taskId!))
-  const planning={...c.planning.state,tasks:c.planning.state.tasks.filter(task=>!removedTasks.has(task.id))}
-  const response=await db().rpc('planner_commit_checklist_tag_pages',{p_username:username,p_calendar_revision:revision,p_files_revision:c.filesRevision,p_planning_revision:c.planning.revision,p_calendar:populated.calendar,p_notes:changedNotes,p_remove_ids:[],p_planning:planning})
+  const planning={...populated.planning,tasks:populated.planning.tasks.filter(task=>!removedTasks.has(task.id))}
+  const response=await db().rpc('planner_commit_checklist_tag_pages',{p_username:username,p_calendar_revision:revision,p_files_revision:c.filesRevision,p_planning_revision:c.planning.revision,p_calendar:populated.calendar,p_notes:changedNotes,p_remove_ids:populated.removed,p_planning:planning})
   if(response.error){if(response.error.code==='P0001'&&attempt<2)continue;throw new ApiError(response.error.code==='P0001'?409:503,'Your calendar or checklist changed. Reload and retry.')}
   const saved=storage(response) as {calendarRevision:number;filesRevision:number}
-  return {ok:true,revision:saved.calendarRevision,filesRevision:saved.filesRevision,completionChangedFiles:changedNotes.length>0,...(canonicalJson(populated.calendar)!==canonicalJson(calendar)?{calendar:{...populated.calendar,revision:saved.calendarRevision}}:{})}
+  return {ok:true,revision:saved.calendarRevision,filesRevision:saved.filesRevision,completionChangedFiles:changedNotes.length>0||populated.removed.length>0,...(canonicalJson(populated.calendar)!==canonicalJson(calendar)?{calendar:{...populated.calendar,revision:saved.calendarRevision}}:{})}
  }
  throw new ApiError(409,'Your workspace is busy. Retry this edit.')
 }
