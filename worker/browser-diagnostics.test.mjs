@@ -12,3 +12,11 @@ test('failed connection is not reported as signed out; unsupported sources never
  assert.equal(result.ok,false);assert.equal(result.checks[0].ok,false);assert.equal(result.needsLogin,undefined)
  await assert.rejects(()=>diagnosePrivateBrowser('/test','unrelated'),/Unsupported/)
 })
+
+test('diagnostics stop at the deadline and close a page that arrives late',async()=>{
+ let ready,closed=0
+ const page={close:async()=>{closed++}}
+ const result=await diagnosePrivateBrowser('/test','brightspace',{timeout:10,send:async()=>Response.json({}),initialize:async()=>{},connect:async()=>({contexts:()=>[{newPage:()=>new Promise(resolve=>{ready=resolve})}],close:async()=>{}})})
+ assert.equal(result.ok,false);assert.equal(result.failedStep,'new-page')
+ ready(page);await new Promise(resolve=>setImmediate(resolve));assert.equal(closed,1)
+})
