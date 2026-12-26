@@ -5,9 +5,10 @@ import {browserDeadline} from './browser-recovery.mjs'
 import {lookup} from 'node:dns/promises'
 import https from 'node:https'
 
-function loginIPv4(){return new Promise(resolve=>{
+function loginIPv4(address){return new Promise(resolve=>{
  let phase='dns'
- const request=https.get('https://shibboleth.nyu.edu/',{family:4,timeout:5000},response=>{clearTimeout(timer);response.resume();resolve({status:response.statusCode})})
+ const options={family:4,timeout:5000,...(address?{lookup:(_hostname,options,callback)=>options.all?callback(null,[{address,family:4}]):callback(null,address,4)}:{})}
+ const request=https.get('https://shibboleth.nyu.edu/',options,response=>{clearTimeout(timer);response.resume();resolve({status:response.statusCode})})
  request.once('socket',socket=>{socket.once('lookup',()=>{phase='tcp'});socket.once('connect',()=>{phase='tls'});socket.once('secureConnect',()=>{phase='headers'})})
  const expire=()=>request.destroy(Object.assign(Error('Timed out'),{code:phase.toUpperCase()+'_TIMEOUT'}))
  const timer=setTimeout(expire,6000)
@@ -21,8 +22,10 @@ export async function diagnosePrivateBrowser(dataDir,source,{initialize=googleBr
  const result={source,checks:[],network:[]},started=Date.now()
  const record=value=>{if(result.network.length<20)result.network.push(value)}
  const host=value=>{try{return new URL(value).hostname}catch{return ''}}
- try{const addresses=await browserDeadline(resolve('shibboleth.nyu.edu',{all:true}),5000);record({kind:'dns',host:'shibboleth.nyu.edu',addresses:addresses.slice(0,10).map(row=>row.address)})}catch{record({kind:'dns',host:'shibboleth.nyu.edu',error:'lookup-failed'})}
- record({kind:'ipv4',host:'shibboleth.nyu.edu',...await probeIPv4()})
+ let addresses=[]
+ try{addresses=await browserDeadline(resolve('shibboleth.nyu.edu',{all:true}),5000);record({kind:'dns',host:'shibboleth.nyu.edu',addresses:addresses.slice(0,10).map(row=>row.address)})}catch{record({kind:'dns',host:'shibboleth.nyu.edu',error:'lookup-failed'})}
+ const candidates=addresses.filter(row=>row.family===4).slice(0,3)
+ await Promise.all((candidates.length?candidates:[{}]).map(async({address})=>record({kind:'ipv4',host:'shibboleth.nyu.edu',...(address?{address}:{}),...await probeIPv4(address)})))
  try{const response=await send('https://shibboleth.nyu.edu/',{signal:AbortSignal.timeout(8000),redirect:'manual'});record({kind:'http-root',host:'shibboleth.nyu.edu',status:response.status});await response.body?.cancel().catch(()=>{})}catch(error){record({kind:'http-root',host:'shibboleth.nyu.edu',error:String(error.cause?.code||error.code||error.name||'request-failed').slice(0,100)})}
  let target=sources[source]
  try{

@@ -27,3 +27,11 @@ test('a delayed DOMContentLoaded is only accepted after checking authenticated c
  assert(result.ok);assert(result.checks.some(check=>check.step==='navigation'&&!check.ok))
  assert(result.checks.some(check=>check.step==='authenticated-page-read'&&check.ok))
 })
+
+test('login probes test each resolved IPv4 address without changing browser DNS or returning request URLs',async()=>{
+ const seen=[]
+ const result=await diagnosePrivateBrowser('/test','brightspace',{resolve:async()=>[{family:4,address:'192.0.2.1'},{family:4,address:'192.0.2.2'},{family:6,address:'2001:db8::1'}],probeIPv4:async address=>{seen.push(address);return {error:'TCP_TIMEOUT'}},send:async()=>Response.json({}),initialize:async()=>{throw Error('Stop after network probes')}})
+ assert.deepEqual(seen.sort(),['192.0.2.1','192.0.2.2'])
+ assert.equal(result.network.filter(row=>row.kind==='ipv4'&&row.error==='TCP_TIMEOUT').length,2)
+ assert(!JSON.stringify(result.network).includes('https://'))
+})
