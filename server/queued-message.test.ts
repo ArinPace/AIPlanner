@@ -8,7 +8,7 @@ test('queued editing preserves order and attachments; returning to draft is owne
  const attachment={id:'attachment',data:'private-payload'}
  let job={id:'job',chat_id:'chat',username:'owner',kind:'chat',status:'waiting',message:'Before',created_at:'2026-12-26T12:00:00Z',attachment_payload:[attachment],result:{}}
  globalThis.fetch=async(input,init)=>{
-  const req=new Request(input,init),url=new URL(req.url),patch=await req.json()
+  const req=new Request(input,init),url=new URL(req.url),patch=await req.json() as Partial<typeof job>
   assert.equal(req.method,'PATCH')
   for(const [key,value] of Object.entries({username:'owner',id:'job',chat_id:'chat',kind:'chat',status:'waiting'}))assert.equal(url.searchParams.get(key),'eq.'+value)
   if(job.status!=='waiting')return Response.json([])
