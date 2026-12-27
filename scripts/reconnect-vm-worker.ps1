@@ -1,5 +1,5 @@
 # Repair the existing guest without the Multipass daemon or re-enrollment.
-param([switch]$Diagnose,[switch]$RepairDns,[switch]$RepairOrigin,[switch]$RepairSandbox)
+param([switch]$Diagnose,[switch]$RepairDns,[switch]$RepairOrigin,[switch]$RepairSandbox,[string[]]$DnsServers)
 $ErrorActionPreference = 'Stop'
 $vmName = 'planner-arin'
 $admin = [Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())
@@ -63,8 +63,19 @@ if (new URL(config.origin).origin !== 'https://flowgetapp.vercel.app') {
     if ($LASTEXITCODE -ne 0) { throw 'Worker URL verified, but the VM still cannot reach the new hostname. DNS/network repair is required.' }
   }
   if ($RepairDns) {
+    if (!$DnsServers.Count) {
+      $route = Get-NetRoute -AddressFamily IPv4 -DestinationPrefix '0.0.0.0/0' | Sort-Object RouteMetric | Select-Object -First 1
+      if ($route) { $DnsServers = @((Get-DnsClientServerAddress -InterfaceIndex $route.InterfaceIndex -AddressFamily IPv4).ServerAddresses) }
+    }
+    if (!$DnsServers.Count) { throw 'No host DNS servers found. Pass -DnsServers with the working Windows IPv4 DNS addresses.' }
+    foreach ($server in $DnsServers) {
+      $parsed = $null
+      if ($server -notmatch '^\d{1,3}(\.\d{1,3}){3}$' -or ![Net.IPAddress]::TryParse($server, [ref]$parsed)) { throw 'Use valid IPv4 DNS server addresses.' }
+    }
+    $dnsList = ($DnsServers | Select-Object -Unique) -join ' '
+    Write-Host ('Using Windows DNS servers: ' + $dnsList)
     $dnsRepair = @'
-set -eu
+set -Eeu
 config=/etc/systemd/resolved.conf.d/flow-dns.conf
 mkdir -p /etc/systemd/resolved.conf.d
 backup=$(mktemp)
@@ -78,13 +89,13 @@ restore() {
 trap restore ERR
 cat > "$config" <<'DNS'
 [Resolve]
-DNS=1.1.1.1 8.8.8.8
-FallbackDNS=1.0.0.1 8.8.4.4
+DNS=__FLOW_HOST_DNS__
+FallbackDNS=
 Domains=~.
 DNS
 systemctl restart systemd-resolved
 resolvectl flush-caches
-if ! curl -fsSI --connect-timeout 10 --max-time 25 https://flowgetapp.vercel.app; then
+if ! curl -fsSI --connect-timeout 10 --max-time 25 https://flowgetapp.vercel.app || ! curl -fsSI --connect-timeout 10 --max-time 25 https://shibboleth.nyu.edu/; then
   echo 'DNS repair could not restore HTTPS. Restoring previous DNS configuration.'
   restore
   trap - ERR
@@ -92,8 +103,9 @@ if ! curl -fsSI --connect-timeout 10 --max-time 25 https://flowgetapp.vercel.app
 fi
 trap - ERR
 rm -f "$backup"
-echo 'DNS and HTTPS verified. DNS configuration will survive reboot.'
+echo 'Planner and NYU HTTPS verified. DNS configuration will survive reboot; rerun this repair if the host network DNS changes.'
 '@
+    $dnsRepair = $dnsRepair.Replace('__FLOW_HOST_DNS__', $dnsList)
     $encoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($dnsRepair.Replace("`r`n","`n")))
     & $ssh @options ('ubuntu@'+$address) ('echo '+$encoded+' | base64 -d | sudo bash')
     if ($LASTEXITCODE -ne 0) { throw 'DNS/HTTPS verification failed; previous resolver settings restored. Worker was not restarted.' }
