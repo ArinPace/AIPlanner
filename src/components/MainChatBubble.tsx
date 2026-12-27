@@ -1,10 +1,10 @@
-import {isIPhoneApp} from '../lib/platform'
+import {usesPhoneLayout} from '../lib/platform'
 import {useCallback,useEffect,useRef,useState} from 'react'
 import {SubscriptionChatView} from './SubscriptionChatView'
 import {CloseIcon} from './Icons'
 export function MainChatBubble({username,open,onOpenChange,blocked=false}:{username:string;open:boolean;blocked?:boolean;onOpenChange:(open:boolean)=>void}){
- const [desktop,setDesktop]=useState(()=>!isIPhoneApp()&&matchMedia('(min-width:700px) and (any-hover:hover) and (any-pointer:fine)').matches)
- useEffect(()=>{const media=matchMedia('(min-width:700px) and (any-hover:hover) and (any-pointer:fine)'),update=()=>setDesktop(!isIPhoneApp()&&media.matches);media.addEventListener('change',update);return()=>media.removeEventListener('change',update)},[])
+ const [desktop,setDesktop]=useState(()=>!usesPhoneLayout()&&matchMedia('(min-width:700px) and (any-hover:hover) and (any-pointer:fine)').matches)
+ useEffect(()=>{const media=matchMedia('(min-width:700px) and (any-hover:hover) and (any-pointer:fine)'),update=()=>setDesktop(!usesPhoneLayout()&&media.matches);media.addEventListener('change',update);return()=>media.removeEventListener('change',update)},[])
  const dialog=useRef<HTMLDialogElement>(null),launcher=useRef<HTMLButtonElement>(null)
  const [height,setHeight]=useState<number|null>(null),[offset,setOffset]=useState(0),[closing,setClosing]=useState(false)
  const drag=useRef<{y:number;height:number}|null>(null),closeTimer=useRef<ReturnType<typeof setTimeout>|null>(null),closeRef=useRef(onOpenChange);closeRef.current=onOpenChange

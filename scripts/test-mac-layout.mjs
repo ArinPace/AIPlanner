@@ -9,7 +9,7 @@ try{
   window.plannerNativeDesktop=true;window.plannerNativeScreenTime=false
   window.plannerNativeChatGPTPortal=true;window.plannerNativeChatGPTRelayVersion=10;window.plannerNativeCodexCloudRelay=true
   window.webkit={messageHandlers:{plannerNative:{postMessage:async()=>({})}}}
-  document.addEventListener('DOMContentLoaded',()=>document.documentElement.dataset.macApp='true')
+  document.addEventListener('DOMContentLoaded',()=>{document.documentElement.dataset.macApp='true';document.documentElement.dataset.edgeToEdge='true'})
   const original=window.fetch
   window.fetch=async(input,options)=>{
    const url=new URL(typeof input==='string'?input:input.url,location.href)
@@ -25,6 +25,23 @@ try{
  assert.deepEqual(platform,{phone:false,native:true,screenTime:false},'Desktop layout retains native relay capabilities')
  assert(await page.locator('.sidebar').isVisible(),'Desktop sidebar opens by default')
  for(const dock of await page.locator('.bottom-workspace-nav').all())assert.equal(await dock.isVisible(),false,'Phone dock stays hidden')
+ // This Chrome version cannot emulate WebKit's native safe-area environment.
+ // Substitute only that environment value, keeping the production layout rules.
+ await page.evaluate(()=>{
+  function visit(rules){for(const rule of rules){
+   if(rule.style)rule.style.cssText=rule.style.cssText.replace(/env\(safe-area-inset-top(?:,\s*0px)?\)/g,'var(--test-safe-area-top)')
+   if(rule.cssRules)visit(rule.cssRules)
+  }}
+  for(const sheet of document.styleSheets){if(sheet.href&&new URL(sheet.href).origin!==location.origin)continue;visit(sheet.cssRules)}
+ })
+ for(const top of [0,32]){
+  await page.evaluate(value=>document.documentElement.style.setProperty('--test-safe-area-top',value+'px'),top)
+  const header=await page.locator('.app-header').boundingBox(),button=await page.getByRole('button',{name:'Open Main Chat',exact:true}).boundingBox()
+  assert(button.y>=header.y&&button.y+button.height<=header.y+header.height,'Flow button stays inside toolbar with title-bar inset '+top)
+ }
+ await page.getByRole('button',{name:'Open Main Chat',exact:true}).click()
+ const toolbar=await page.locator('.app-header').boundingBox(),chat=await page.locator('.main-ai-sheet[open]').boundingBox()
+ assert(chat.y>=toolbar.y+toolbar.height,'Chat panel opens below the toolbar and title bar')
  await page.screenshot({path:'/tmp/flow-mac-layout.png'})
  console.log('PASS: Mac native bridge, desktop layout/sidebar, no phone dock, iPhone-only enforcement disabled')
 }finally{await browser.close()}
