@@ -1,3 +1,4 @@
+#if !targetEnvironment(macCatalyst)
 import CoreLocation
 import FamilyControls
 import ManagedSettings
@@ -387,3 +388,5 @@ struct FocusPlace: Codable, Equatable {
         finishMonitoring(); setInside(nil, force: true)
     }
 }
+
+#endif

@@ -1,3 +1,4 @@
+#if !targetEnvironment(macCatalyst)
 import SwiftUI
 import MapKit
 
@@ -79,3 +80,5 @@ struct FocusLocationPicker: View {
         }
     }
 }
+
+#endif

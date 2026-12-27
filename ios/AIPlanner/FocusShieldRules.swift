@@ -1,3 +1,4 @@
+#if !targetEnvironment(macCatalyst)
 import Foundation
 import FamilyControls
 import ManagedSettings
@@ -276,3 +277,5 @@ enum TagFocusRules {
         }
     }
 }
+
+#endif

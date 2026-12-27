@@ -1,3 +1,4 @@
+#if !targetEnvironment(macCatalyst)
 import SwiftUI
 import FamilyControls
 import ManagedSettings
@@ -762,3 +763,43 @@ struct TagScreenTimeView: View {
         }
     }
 }
+
+#endif
+
+#if targetEnvironment(macCatalyst)
+import SwiftUI
+
+// iPhone Screen Time frameworks cannot enforce policies on Mac Catalyst.
+@MainActor final class ScreenTimeModel { var authorized: Bool { false }; func stop() {} }
+enum FocusShieldRules { static let defaults = UserDefaults.standard }
+struct TaskFocusWindow: Codable, Equatable { var id: String; var sourceEventId: String; var title: String; var start: Double; var end: Double; var tagIds: [String]? = nil; var valid: Bool { !id.isEmpty && start.isFinite && end.isFinite && end > start } }
+enum TaskFocusRules {
+    static func clearAll() {}
+    static func sync(windows: [TaskFocusWindow], from: Double, until: Double, account: String) {}
+}
+struct FocusAppGroup { let id: String; let name: String }
+enum FocusAppGroups { static func read(_ account: String) -> [FocusAppGroup] { [] } }
+struct FocusPlace { var name: String; var isValid: Bool { false } }
+@MainActor final class FocusLocationController {
+    static let shared = FocusLocationController()
+    var enabled: Bool { false }; var place: FocusPlace? { nil }; var error: String? { "Location blocking is unavailable on Mac." }
+    func resume() {}
+    func useCurrentPlace(_ completion: @escaping (FocusPlace?) -> Void) { completion(nil) }
+}
+struct ScreenTimeView: View {
+    var guided = false; var onSetupChanged: (() -> Void)? = nil
+    var body: some View { Text("iPhone Screen Time controls are unavailable on Mac.").padding() }
+}
+struct TaskScreenTimeView: View {
+    let account: String; let task: TaskFocusWindow
+    var body: some View { ScreenTimeView() }
+}
+struct TagScreenTimeView: View {
+    let account: String; let tagId: String; let title: String
+    var body: some View { ScreenTimeView() }
+}
+@MainActor enum PlannerClientScreenTime {
+    static func run(account: String, command: [String: Any], key: String, issued: String) async throws -> [String: Any] { throw NativeError("iPhone Screen Time controls are unavailable on Mac.") }
+    static func verify(account: String) async -> [String: Any] { ["supported": false] }
+}
+#endif

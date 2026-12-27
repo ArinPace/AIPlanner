@@ -4,7 +4,7 @@ import {useChecklistPages} from './lib/useChecklistPages'
 import {CompletionToast} from './components/CompletionToast'
 import {previewCompletes} from './lib/checklistPreview'
 import {useLatestCallback} from './lib/useLatestCallback'
-import {isIPhoneApp} from './lib/platform'
+import {usesPhoneLayout} from './lib/platform'
 import {mergeCalendarCompletion} from './lib/mergeCalendarCompletion'
 import {FlowLoading} from './components/FlowLoading'
 import {useIntensityCalibration} from './lib/intensityCalibration'
@@ -195,7 +195,7 @@ function CalendarApp({ username, onLogout }: { username: string; onLogout: () =>
   const [filesSidebar,setFilesSidebar]=useState(()=>window.innerWidth>600)
   const [agentSidebar,setAgentSidebar]=useState(()=>window.innerWidth>700)
   const [sidebarOpen, setSidebarOpen] = useState(() => window.matchMedia('(min-width: 861px)').matches)
-  useEffect(()=>{const media=matchMedia('(min-width:700px) and (any-hover:hover) and (any-pointer:fine)'),show=()=>{if(media.matches&&!isIPhoneApp())setSidebarOpen(true)};show();media.addEventListener('change',show);return()=>media.removeEventListener('change',show)},[])
+  useEffect(()=>{const media=matchMedia('(min-width:700px) and (any-hover:hover) and (any-pointer:fine)'),show=()=>{if(media.matches&&!usesPhoneLayout())setSidebarOpen(true)};show();media.addEventListener('change',show);return()=>media.removeEventListener('change',show)},[])
   const [events, setEvents] = useState<CalendarEvent[]>([])
   const [checklistPreviews,setChecklistPreviews]=useState<Map<string,string[]>>(()=>new Map())
   useEffect(()=>{
@@ -631,7 +631,7 @@ function CalendarApp({ username, onLogout }: { username: string; onLogout: () =>
       <div className="app-body" hidden={tab !== 'calendar'&&tab!=='combined'&&tab!=='todo'&&tab!=='work'}>
         <Sidebar
           view={view}
-          onViewChange={next => { setView(next); if (window.innerWidth <= 860&&(isIPhoneApp()||!matchMedia('(min-width:700px) and (any-hover:hover) and (any-pointer:fine)').matches)) setSidebarOpen(false) }}
+          onViewChange={next => { setView(next); if (window.innerWidth <= 860&&(usesPhoneLayout()||!matchMedia('(min-width:700px) and (any-hover:hover) and (any-pointer:fine)').matches)) setSidebarOpen(false) }}
           events={events}
           open={sidebarOpen}
           cursor={cursor}

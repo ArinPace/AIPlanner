@@ -40,7 +40,12 @@ struct PlannerWebView: UIViewRepresentable {
         config.websiteDataStore = .default()
         config.allowsInlineMediaPlayback = true
         config.userContentController.addScriptMessageHandler(context.coordinator, contentWorld: .page, name: "plannerNative")
+        #if targetEnvironment(macCatalyst)
+        config.userContentController.addUserScript(WKUserScript(source: "window.plannerNativeGmailAccounts=true;window.plannerNativeDesktop=true;window.plannerNativeScreenTime=false;window.plannerNativeChatGPTPortal=true;window.plannerNativeChatGPTRelayVersion=10;window.plannerNativeCodexCloudRelay=true;document.addEventListener('DOMContentLoaded',()=>{document.documentElement.dataset.macApp='true';document.documentElement.dataset.edgeToEdge='true';const inset=document.createElement('style');inset.id='planner-native-safe-area';inset.textContent=':root[data-iphone-app=true] .app-shell{padding-top:env(safe-area-inset-top);box-sizing:border-box}';document.head.append(inset)});", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        config.defaultWebpagePreferences.preferredContentMode = .desktop
+        #else
         config.userContentController.addUserScript(WKUserScript(source: "window.plannerNativeGmailAccounts=true;window.plannerNativeScreenTime=true;window.plannerNativeChatGPTPortal=true;window.plannerNativeChatGPTRelayVersion=10;window.plannerNativeCodexCloudRelay=true;document.addEventListener('DOMContentLoaded',()=>{document.documentElement.dataset.iphoneApp='true';document.documentElement.dataset.edgeToEdge='true';const inset=document.createElement('style');inset.id='planner-native-safe-area';inset.textContent=':root[data-iphone-app=true] .app-shell{padding-top:env(safe-area-inset-top);box-sizing:border-box}';document.head.append(inset)});", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        #endif
         config.userContentController.addUserScript(WKUserScript(source: """
             document.addEventListener('click', event => {
               const link = event.target instanceof Element && event.target.closest('a[href]');
@@ -97,6 +102,9 @@ struct PlannerWebView: UIViewRepresentable {
         #endif
         let web = WKWebView(frame: .zero, configuration: config)
         web.accessibilityIdentifier = "plannerWebView"
+        #if targetEnvironment(macCatalyst)
+        web.customUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/18.0 Safari/605.1.15"
+        #endif
         web.navigationDelegate = context.coordinator
         web.uiDelegate = context.coordinator
         web.allowsBackForwardNavigationGestures = true
@@ -531,6 +539,10 @@ struct PlannerWebView: UIViewRepresentable {
         func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) { model.loading = true; model.error = nil; hideScreenTime() }
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             model.loading = false; WidgetCenter.shared.reloadAllTimelines()
+            #if targetEnvironment(macCatalyst)
+            webView.window?.windowScene?.sizeRestrictions?.minimumSize = CGSize(width: 960, height: 640)
+            webView.window?.windowScene?.title = "Flow"
+            #endif
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self, weak webView] in
                 guard let webView, !webView.isLoading else { return }
                 self?.checkPage(webView)
