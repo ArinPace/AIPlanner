@@ -46,14 +46,23 @@ export function reconcileChecklistTagPages(calendar:StoredState,planning:Plannin
 export async function syncChecklistTagPages(username:string){
  for(let attempt=0;attempt<4;attempt++){
   const c=storage(await db().rpc('planner_event_check_context',{p_username:username})) as {calendar:{state:StoredState;revision:number};planning:{state:PlanningProfile;revision:number};filesRevision:number;notes:PlannerTextFile[]}
-  const metadata=await (await import('./files-transfer.js')).readFilesMetadata(username)
-  if(metadata.revision!==c.filesRevision)continue
-  const result=reconcileChecklistTagPages(c.calendar.state,c.planning.state,c.notes,metadata.files.map(note=>note.name))
+  let names=c.notes.map(note=>note.name)
+  // Only a new page needs the full filename inventory to avoid naming collisions.
+  if(c.calendar.state.tags.some(tag=>!c.notes.some(note=>checklistTagId(note)===tag.id))){
+   const metadata=await (await import('./files-transfer.js')).readFilesMetadata(username)
+   if(metadata.revision!==c.filesRevision)continue
+   names=metadata.files.map(note=>note.name)
+  }
+  const result=reconcileChecklistTagPages(c.calendar.state,c.planning.state,c.notes,names)
   const changedNotes=result.notes.filter(note=>canonicalJson(note)!==canonicalJson(c.notes.find(old=>old.id===note.id)))
   const changedCalendar=canonicalJson(result.calendar)!==canonicalJson(c.calendar.state)
   if(!changedNotes.length&&!result.removed.length&&!changedCalendar)return {changed:false,calendarRevision:c.calendar.revision,filesRevision:c.filesRevision}
   const saved=await db().rpc('planner_commit_checklist_tag_pages',{p_username:username,p_calendar_revision:c.calendar.revision,p_files_revision:c.filesRevision,p_planning_revision:c.planning.revision,p_calendar:result.calendar,p_notes:changedNotes,p_remove_ids:result.removed,p_planning:result.planning})
-  if(saved.error){if(saved.error.code==='P0001'&&attempt<3)continue;throw new ApiError(503,'Could not sync tag checklist pages. Please retry.')}
+  if(saved.error){
+   if(saved.error.code==='P0001'){if(attempt<3)continue;throw new ApiError(409,'Checklists changed during tag import. Please retry.')}
+   console.error('Tag checklist sync failed',{code:saved.error.code||'storage_error'})
+   throw new ApiError(503,'Could not sync tag checklist pages. Please retry.')
+  }
   const revisions=storage(saved) as {calendarRevision:number;filesRevision:number}
   return {changed:true,...revisions,...(changedCalendar?{calendar:{...result.calendar,revision:revisions.calendarRevision}}:{})}
  }

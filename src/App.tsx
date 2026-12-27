@@ -224,6 +224,9 @@ function CalendarApp({ username, onLogout }: { username: string; onLogout: () =>
   const [loaded, setLoaded] = useState(false)
   const [loadError, setLoadError] = useState('')
   const [saveError, setSaveError] = useState('')
+  const [checklistSyncError,setChecklistSyncError]=useState('')
+  const [checklistSyncRetry,setChecklistSyncRetry]=useState(0)
+  const checklistSyncFailures=useRef(0)
   const mainRef = useRef<HTMLElement>(null)
   const saveQueue = useRef<Promise<unknown>>(Promise.resolve())
   const persistedCalendar = useRef('')
@@ -415,6 +418,8 @@ function CalendarApp({ username, onLogout }: { username: string; onLogout: () =>
         if(cancelled||!local.loaded||local.draft||calendarFingerprint(local)!==persistedCalendar.current)return
         const before={events:local.events,tags:local.tags,hiddenTagIds:local.hiddenTagIds,zoom:local.zoom},baseline=calendarFingerprint(before)
         const result=await syncChecklistTags()
+        checklistSyncFailures.current=0
+        setChecklistSyncError('')
         if(!result.calendar)return
         const remote=result.calendar
         adoptCalendarRevision(remote.revision)
@@ -425,10 +430,14 @@ function CalendarApp({ username, onLogout }: { username: string; onLogout: () =>
           persistedCalendar.current=calendarFingerprint(remote);latestCalendar.current={...latestCalendar.current,...merged}
           setEvents(merged.events);setTags(merged.tags);setHiddenTagIds(merged.hiddenTagIds);setZoom(clampZoom(merged.zoom??DEFAULT_ZOOM))
         }
-      }).catch(error=>setSaveError(error instanceof Error?error.message:'Could not import tag checklist pages.'))
-    },600)
+      }).catch(error=>{
+        if(cancelled)return
+        setChecklistSyncError(error instanceof Error?error.message:'Could not import tag checklist pages.')
+        if([409,503].includes(error?.status)&&checklistSyncFailures.current++<2)setChecklistSyncRetry(value=>value+1)
+      })
+    },600+Math.min(checklistSyncFailures.current,2)*1000)
     return()=>{cancelled=true;window.clearTimeout(timer)}
-  },[loaded,loadError,JSON.stringify(tags),events,checklistOpen,checklistMinute,filesUnsaved,applyState])
+  },[loaded,loadError,JSON.stringify(tags),events,checklistOpen,checklistMinute,filesUnsaved,applyState,checklistSyncRetry])
 
   useCalendarPinch(mainRef, zoom, setZoom, loaded && tab === 'calendar')
 
@@ -646,7 +655,7 @@ function CalendarApp({ username, onLogout }: { username: string; onLogout: () =>
           ref={mainRef}
           style={{ '--zoom': String(zoom) } as CSSProperties}
         >
-          {(loadError || saveError) && <p className="save-banner">{loadError || saveError}</p>}
+          {(loadError || saveError || checklistSyncError) && <p className="save-banner">{loadError || saveError || checklistSyncError}</p>}
           {view === 'year' ? (
             <YearView
               onVisibleDateChange={reportVisibleDate}

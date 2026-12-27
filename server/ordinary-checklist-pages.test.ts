@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {changeChecklistPage} from './checklist-pages.js'
-import {reconcileChecklistTagPages} from './checklist-tag-pages.js'
+import {reconcileChecklistTagPages,syncChecklistTagPages} from './checklist-tag-pages.js'
 import {patchPlannerNote} from './planner-notes.js'
 import {isPermanentPlannerNote} from '../src/lib/files.js'
 import {CHECKLIST_PAGE_TAG,checklistTagId} from '../src/lib/checklistPages.js'
@@ -57,4 +57,31 @@ test('tag deletion removes either former default page; name edits preserve its b
   assert.deepEqual(result.removed,[id]);assert.equal(result.notes.length,0);assert.equal(result.calendar.tags.length,0)
  }
  assert.equal(isPermanentPlannerNote({...note(todo,'Goals',tagTodo),systemRole:'goals'}),true)
+})
+
+test('tag sync retries fresh revisions, skips unnecessary metadata, and reports exhausted conflicts as 409',async()=>{
+ process.env.SUPABASE_URL='https://ordinary-checklists.test';process.env.SUPABASE_SERVICE_ROLE_KEY='fixture'
+ const originalFetch=globalThis.fetch
+ let revision=1,commits=0,reads=0,conflicts=1
+ let notes=[{...note(todo,'Tasks',tagTodo),color:'#000000'}]
+ const calendar:StoredState={events:[],tags:[{id:tagTodo,name:'Tasks',color:'#d50000'}],hiddenTagIds:[]}
+ globalThis.fetch=async(input,init)=>{
+  const req=new Request(input,init),path=new URL(req.url).pathname,args=await req.json() as any
+  if(path.endsWith('planner_event_check_context')){reads++;return Response.json({calendar:{state:calendar,revision},planning:{state:DEFAULT_PLANNING,revision},filesRevision:revision,notes})}
+  if(path.endsWith('planner_files_metadata'))throw Error('Existing pages must not fetch the full filename inventory')
+  if(path.endsWith('planner_commit_checklist_tag_pages')){
+   commits++;assert.equal(args.p_files_revision,revision)
+   if(conflicts-->0){revision++;return Response.json({code:'P0001',message:'Workspace changed'},{status:400})}
+   notes=args.p_notes;revision++;return Response.json({filesRevision:revision,calendarRevision:revision})
+  }
+  throw Error('Unexpected request '+path)
+ }
+ try{
+  assert.equal((await syncChecklistTagPages('owner')).changed,true)
+  assert.equal(commits,2);assert.equal(reads,2,'A conflict reloads the latest workspace before recomputing')
+  assert.equal((await syncChecklistTagPages('owner')).changed,false);assert.equal(commits,2,'Recovered no-op sync does not write')
+  notes=[{...notes[0],color:'#000000'}];conflicts=10;const before=commits
+  await assert.rejects(()=>syncChecklistTagPages('owner'),(error:unknown)=>Boolean(error&&typeof error==='object'&&'status' in error&&error.status===409))
+  assert.equal(commits-before,4,'Conflict retries are bounded')
+ }finally{globalThis.fetch=originalFetch}
 })
