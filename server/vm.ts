@@ -241,7 +241,7 @@ export async function handleVmRequest(request: Request, path: string, username: 
     if(!Number.isInteger(limit)||limit<1||limit>20)throw new ApiError(400,'Choose a message page size from 1 to 20.')
     const before=url.searchParams.get('before')
     const compact=url.searchParams.get('compact')==='1'
-    let query=db().from('planner_vm_jobs').select(compact?publicJob.replace(',result,',',display_steered:result->steered,'):publicJob).eq('username',username).eq('chat_id',chatId)
+    let query=db().from('planner_vm_jobs').select(compact?publicJob.replace(',result,',',display_steered:result->steered,display_returned:result->returnedToDraft,'):publicJob).eq('username',username).eq('chat_id',chatId)
       .or('kind.neq.sync,status.neq.waiting')
     if(before){
       if(!uuid(before))throw new ApiError(400,'Choose a valid message cursor.')
@@ -249,11 +249,11 @@ export async function handleVmRequest(request: Request, path: string, username: 
       if(!cursor)throw new ApiError(404,'Message cursor not found.')
       query=query.or(`created_at.lt.${cursor.created_at},and(created_at.eq.${cursor.created_at},id.lt.${cursor.id})`)
     }
-    const page=checked(await query.order('created_at',{ascending:false}).order('id',{ascending:false}).limit(limit+1).overrideTypes<(Omit<VmJob,'result'>&{result?:VmJob['result'];display_steered?:boolean})[],{merge:false}>())
+    const page=checked(await query.order('created_at',{ascending:false}).order('id',{ascending:false}).limit(limit+1).overrideTypes<(Omit<VmJob,'result'>&{result?:VmJob['result'];display_steered?:boolean;display_returned?:boolean})[],{merge:false}>())
     const hasMore=page.length>limit,jobs=page.slice(0,limit).reverse()
     const ids=jobs.filter(j=>j.status==='running').map(j=>j.id)
     const approvals=ids.length?checked(await db().from('planner_vm_approvals').select('id,job_id,questions,expires_at').eq('username',username).in('job_id',ids).is('answers',null).gt('expires_at',new Date().toISOString())):[]
-    return json({chat:owned, hasMore, jobs:jobs.map(j=>{const {display_steered,...row}=j;return {...row,result:compact?{steered:display_steered===true}:j.result||{},message:j.kind==='sync'?'Scheduled calendar review':j.message,approvals:approvals.filter(a=>a.job_id===j.id)}}) })
+    return json({chat:owned, hasMore, jobs:jobs.map(j=>{const {display_steered,display_returned,...row}=j;return {...row,result:compact?{steered:display_steered===true,returnedToDraft:display_returned===true}:j.result||{},message:j.kind==='sync'?'Scheduled calendar review':j.message,approvals:approvals.filter(a=>a.job_id===j.id)}}) })
   }
   if(request.method==='GET' && path==='/api/agent/vm/attachment'){
     const jobId=url.searchParams.get('job'),id=url.searchParams.get('id')
@@ -409,8 +409,17 @@ export async function handleVmRequest(request: Request, path: string, username: 
     if(path.endsWith('/archive') && typeof input.archived!=='boolean')throw new ApiError(400,'Choose archive or restore.')
     return json(await bulkManageChats(username,{ids:[input.id],action:path.endsWith('/delete')?'delete':input.archived?'archive':'restore'}))
   }
+  if(path==='/api/agent/vm/edit-queued'){
+    if(!uuid(input.id)||!uuid(input.chatId))throw new ApiError(400,'Choose a queued message and chat.')
+    const message=vmMessage(input.message)
+    return json(await (await import('./queued-message.js')).editQueuedMessage(username,input.id,input.chatId,message))
+  }
   if (path === '/api/agent/vm/cancel') {
     if (!uuid(input.id)) throw new ApiError(400, 'Choose a run.')
+    if(input.returnToDraft===true){
+      if(!uuid(input.chatId))throw new ApiError(400,'Choose a chat.')
+      return json({ok:true,draft:await (await import('./queued-message.js')).returnQueuedMessage(username,input.id,input.chatId)})
+    }
     checked(await db().from('planner_vm_jobs').update({ status: 'cancelled', finished_at: new Date().toISOString() }).eq('id', input.id).eq('username', username).in('status', ['queued', 'running','paused','waiting']))
     return json({ ok: true })
   }
