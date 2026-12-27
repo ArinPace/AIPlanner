@@ -8,7 +8,7 @@ try{
  await page.addInitScript(()=>{
   const original=window.fetch
   const now=new Date(),end=new Date(now.getTime()+3600000)
-  let state=JSON.parse(localStorage.getItem('tag-test-calendar')||'null')||{revision:1,hiddenTagIds:[],tags:[{id:'solid',name:'Solid',color:'#d50000',translucent:false},{id:'soft',name:'Soft',color:'#d50000'}],events:['solid','soft'].map(id=>({id,title:id+' event',start:now.toISOString(),end:end.toISOString(),allDay:false,description:'',tagIds:[id],recurrence:{frequency:'none',interval:1,until:null}}))}
+  let state=JSON.parse(localStorage.getItem('tag-test-calendar')||'null')||{revision:1,hiddenTagIds:[],tags:[{id:'solid',name:'Solid',color:'#d50000',translucent:false},{id:'soft',name:'Soft',color:'#d50000'},{id:'white',name:'White',color:'#ffffff',translucent:false}],events:['solid','soft'].map(id=>({id,title:id+' event',start:now.toISOString(),end:end.toISOString(),allDay:false,description:'',tagIds:[id],recurrence:{frequency:'none',interval:1,until:null}}))}
   window.fetch=async(input,options)=>{
    const u=new URL(typeof input==='string'?input:input.url,location.href)
    if(u.pathname==='/api/calendar'){
@@ -43,6 +43,20 @@ try{
  await toggle.check();await page.getByRole('button',{name:'Save',exact:true}).click()
  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('tag-test-calendar')||'null')?.tags.find(t=>t.id==='solid').translucent===true)
  await page.reload();await page.getByRole('button',{name:'Edit Solid tag',exact:true}).click();assert(await toggle.isChecked(),'Per-tag setting survives reload')
+ await page.getByRole('button',{name:'Cancel',exact:true}).click()
+ const white=page.getByRole('checkbox',{name:'Show White events',exact:true})
+ for(const theme of ['light','dark']){
+  await page.locator('html').evaluate((e,t)=>e.dataset.theme=t,theme)
+  assert.equal(await white.evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(255, 255, 255)','Solid white tag fills its checkbox in '+theme)
+  assert.notEqual(await white.evaluate(e=>getComputedStyle(e,'::after').borderColor),'rgb(255, 255, 255)','White tag checkmark contrasts with its fill')
+ }
+ await page.getByRole('button',{name:'Edit White tag',exact:true}).click()
+ await toggle.check();await page.getByRole('button',{name:'Save',exact:true}).click()
+ assert.notEqual(await white.evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(255, 255, 255)','White translucent setting updates the checkbox immediately')
+ await page.getByRole('button',{name:'Edit White tag',exact:true}).click()
+ await toggle.uncheck();await page.getByRole('button',{name:'Save',exact:true}).click()
+ await page.reload()
+ assert.equal(await white.evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(255, 255, 255)','Solid white checkbox survives save and reload')
  await page.screenshot({path:'/tmp/flow-tag-palette.png'})
  console.log('PASS: independent tag fills in both themes, grouped unique colours, setting saved and restored.')
 }finally{await browser.close()}

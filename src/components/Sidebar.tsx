@@ -1,6 +1,6 @@
 import {ColorPicker} from './ColorPicker'
 import {TagDeletePopover} from './TagDeletePopover'
-import {eventAppearance} from '../lib/eventAppearance'
+import {tagAppearance} from '../lib/eventAppearance'
 import {ScreenTimeIcon} from './Icons'
 import {nativeRequest,supportsScreenTime} from '../lib/platform'
 import {replicaContext} from '../lib/localReplica'
@@ -159,7 +159,7 @@ export function Sidebar({
         <ul ref={listRef} className={'tag-list'+(drag?' is-reordering':'')}>
           {tags.map((tag) => {
             const visible = !hiddenTagIds.has(tag.id)
-            const appearance=eventAppearance(tag.color,false,tag.translucent!==false)
+            const appearance=tagAppearance(tag.color,false,tag.translucent!==false)
             return (
               <li key={tag.id} data-sidebar-tag={tag.id} tabIndex={0} aria-label={'Reorder '+tag.name} className={drag?.id===tag.id?'is-tag-lifted':drag?'is-tag-shifting':''} style={drag?{transform:drag.id===tag.id?'translateY(var(--tag-drag-y,0px)) scale(1.025)':(()=>{const from=tags.findIndex(item=>item.id===drag.id),to=tags.findIndex(item=>item.id===drag.target),index=tags.findIndex(item=>item.id===tag.id);const shift=from<to&&index>from&&index<=to?-drag.height:from>to&&index>=to&&index<from?drag.height:0;return `translateY(${shift}px) rotate(${shift?(index%2?-.6:.6):0}deg)`})()}:undefined}
                 onKeyDown={event=>{if(event.target!==event.currentTarget||!['ArrowUp','ArrowDown'].includes(event.key))return;event.preventDefault();const index=tags.findIndex(item=>item.id===tag.id),target=tags[index+(event.key==='ArrowUp'?-1:1)];if(target)onReorderTag(tag.id,target.id)}}

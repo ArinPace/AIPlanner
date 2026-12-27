@@ -3,6 +3,11 @@ import {freeTimeAppearance} from './freeTime'
 
 export function eventAppearance(color: string, reminder?: boolean, translucent=true) {
  if (!reminder && color.toLowerCase() === '#ffffff') return freeTimeAppearance
+ return tagAppearance(color,reminder,translucent)
+}
+
+/** Tag controls represent the chosen color, including white, rather than free-time gaps. */
+export function tagAppearance(color: string, reminder=false, translucent=true) {
  const fill = translucent ? `color-mix(in srgb, ${color} 20%, transparent)` : color
  return {
   '--event-accent':color,
