@@ -1513,7 +1513,7 @@ return {selectedModel:window.__plannerSelectedModel||'',sliders:ranges,summary:(
     const wait=async(read,message)=>{for(let i=0;i<100;i++){const value=read();if(value)return value;await new Promise(r=>setTimeout(r,100))}throw Error(message)};
     if(location.origin!=='https://chatgpt.com')throw Error('Open the signed-in ChatGPT session first.');
     const composer=()=>[...document.querySelectorAll('[data-codex-composer="true"][contenteditable="true"]')].find(visible);
-    const nav=()=>document.querySelector('button[data-sidebar-destination="builtin:codex"]');
+    const nav=()=>[...document.querySelectorAll('button,a')].find(n=>visible(n)&&(n.dataset.sidebarDestination==='builtin:codex'||(n.getAttribute('aria-label')||n.innerText||'').trim()==='Codex'));
     if(!composer()){
      // On phones the product destinations mount only after opening the sidebar.
      const buttons=()=>[...document.querySelectorAll('button')].filter(visible);
@@ -1522,8 +1522,7 @@ return {selectedModel:window.__plannerSelectedModel||'',sliders:ranges,summary:(
       const show=buttons().find(n=>/^(Show|Open) sidebar$/i.test(label(n)));
       if(show){show.click();await wait(()=>buttons().find(n=>n.dataset.sidebarDestination==='builtin:codex'||label(n)==='Codex'),'Codex is unavailable in this mobile session. Open the sidebar and enable Codex first. No message was sent.');}
      }
-     const codex=[...document.querySelectorAll('button')].find(n=>visible(n)&&(n.dataset.sidebarDestination==='builtin:codex'||label(n)==='Codex'));
-     if(!codex)throw Error('The dedicated Codex page is unavailable in this ChatGPT session. No message was sent to ChatGPT Work.');
+     const codex=await wait(nav,'The dedicated Codex page is unavailable in this ChatGPT session. No message was sent to ChatGPT Work.');
      codex.click();await wait(()=>composer(),'Codex did not open. No message was sent.');
      const close=buttons().find(n=>/^Close sidebar$/i.test(label(n)));close?.click();
      await wait(()=>composer(),'Close the Codex sidebar before sending. No message was sent.');
@@ -1869,7 +1868,7 @@ document.addEventListener('click',event=>capture(event.target.closest?.('a[href]
             throw NativeError("This linked ChatGPT conversation is outside Test. Move it into the Test project in ChatGPT before continuing. No message was sent and no replacement chat was created.")
         }
         let target = stored.flatMap { $0.scheme == "https" && $0.host == "chatgpt.com" && ($0.path.contains("/c/") || $0.path.hasPrefix("/local/")) ? $0 : nil } ?? project ?? URL(string: "https://chatgpt.com/")!
-        if stored == nil && project != nil && browser.url?.absoluteString != target.absoluteString { documentCommitted = false; browser.load(URLRequest(url: target, timeoutInterval: 30)) }
+        if stored == nil && browser.url?.absoluteString != target.absoluteString { documentCommitted = false; browser.load(URLRequest(url: target, timeoutInterval: 30)) }
         else if stored != nil && browser.url?.absoluteString != target.absoluteString { documentCommitted = false; browser.load(URLRequest(url: target, timeoutInterval: 30)) }
         else if let loadedChat, loadedChat != chatId {
             let draft = try await inspectDraft()

@@ -16,6 +16,11 @@ try{
  await page.setContent('<button aria-label="Show sidebar">Menu</button><div contenteditable="true" role="textbox">Work</div>')
  await page.evaluate(()=>{document.querySelector('button').onclick=()=>{const n=document.createElement('button');n.dataset.sidebarDestination='builtin:codex';n.textContent='Codex';n.onclick=()=>{document.body.innerHTML='<button data-sidebar-destination="builtin:codex" data-selected>Codex</button><div data-codex-composer="true" contenteditable="true"></div><button aria-label="Location"><svg><use href="icons.svg#codex-icon-cloud-bottom-dash-light-16"/></svg>Cloud</button>'};document.body.append(n)}})
  assert.deepEqual(await prepare(),{codex:true,cloud:true},'Mobile Work home opens the sidebar before selecting Codex')
+ await page.setContent('<nav id="destinations"></nav>')
+ await page.evaluate(()=>setTimeout(()=>{
+  const link=document.createElement('a');link.href='/codex';link.textContent='Codex';link.onclick=e=>{e.preventDefault();document.body.innerHTML='<div data-codex-composer="true" contenteditable="true"></div><button aria-label="Location"><svg><use href="icons.svg#codex-icon-cloud-bottom-dash-light-16"/></svg>Cloud</button>'};document.querySelector('nav').append(link)
+ },250))
+ assert.deepEqual(await prepare(),{codex:true,cloud:true},'Delayed desktop Codex links are discovered without using Work')
  await page.setContent('<div contenteditable="true" role="textbox">Ordinary Work chat</div>')
  await assert.rejects(prepare(),/dedicated Codex page is unavailable/)
  await page.goto('https://chatgpt.com/local/11111111-1111-4111-8111-111111111111')
