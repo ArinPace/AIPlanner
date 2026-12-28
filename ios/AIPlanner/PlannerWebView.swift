@@ -893,8 +893,7 @@ struct PlannerWebView: UIViewRepresentable {
         guard siteSignInMode else{return};siteSignInMode=false;siteSignInSurfaceActive=false;siteSignInLoading.isHidden=true;returnAfterWebsiteInteraction=false;observedWebsiteInteraction=false
         browser.evaluateJavaScript("window.__plannerSiteSignIn?.restore();delete window.__plannerWebsiteHandoffOpened;delete window.__plannerWebsiteControlRequested;delete window.__plannerWebsiteRetries;delete window.__plannerWebsiteRetryAt;delete window.__plannerWebsiteBrowserVisible;delete window.__plannerWebsiteBrowserGoneAt",completionHandler:{_,_ in})
         browser.alpha=1;browser.accessibilityIdentifier="chatGPTPortalWebView";title="ChatGPT website"
-        navigationItem.leftBarButtonItem=UIBarButtonItem(title:"Planner",style:.done,target:self,action:#selector(close))
-        navigationItem.rightBarButtonItems=[UIBarButtonItem(title:"Safari",style:.plain,target:self,action:#selector(safari)),UIBarButtonItem(barButtonSystemItem:.refresh,target:self,action:#selector(reload))]
+        configureBrowserNavigation()
     }
     private func refreshSiteSignIn() async {
         guard siteSignInMode else{return}
@@ -968,8 +967,7 @@ struct PlannerWebView: UIViewRepresentable {
         siteSignInLoading.translatesAutoresizingMaskIntoConstraints=false;siteSignInLoading.isHidden=true;view.addSubview(siteSignInLoading)
         let spinner=UIActivityIndicatorView(style:.medium);spinner.translatesAutoresizingMaskIntoConstraints=false;spinner.startAnimating();siteSignInLoading.addSubview(spinner)
         NSLayoutConstraint.activate([siteSignInLoading.topAnchor.constraint(equalTo:browser.topAnchor),siteSignInLoading.leadingAnchor.constraint(equalTo:browser.leadingAnchor),siteSignInLoading.trailingAnchor.constraint(equalTo:browser.trailingAnchor),siteSignInLoading.bottomAnchor.constraint(equalTo:browser.bottomAnchor),spinner.centerXAnchor.constraint(equalTo:siteSignInLoading.centerXAnchor),spinner.centerYAnchor.constraint(equalTo:siteSignInLoading.centerYAnchor)])
-        navigationItem.leftBarButtonItem = UIBarButtonItem(title: "Planner", style: .done, target: self, action: #selector(close))
-        navigationItem.rightBarButtonItems = [UIBarButtonItem(title: "Safari", style: .plain, target: self, action: #selector(safari)),UIBarButtonItem(barButtonSystemItem: .refresh, target: self, action: #selector(reload))]
+        configureBrowserNavigation()
         loadHome()
     }
     private func loadHome() {
@@ -2077,6 +2075,26 @@ return {url:urls[0]||null};
         guard browser.url?.host == "chatgpt.com" else { return }
         _ = try await browser.evaluateJavaScript("[...document.querySelectorAll('button')].find(n=>n.dataset.testid==='stop-button'||/^(Stop|Stop generating|Stop streaming|Stop task)$/i.test(n.getAttribute('aria-label')||''))?.click()")
         pendingChat = nil
+    }
+    private func configureBrowserNavigation() {
+        let back = UIBarButtonItem(image: UIImage(systemName: "chevron.backward"), style: .plain, target: self, action: #selector(browserBack))
+        back.accessibilityLabel = "Back in sign-in browser"
+        back.accessibilityIdentifier = "chatGPTBrowserBack"
+        let home = UIBarButtonItem(image: UIImage(systemName: "house"), style: .plain, target: self, action: #selector(returnToChatGPT))
+        home.accessibilityLabel = "Return to ChatGPT"
+        home.accessibilityIdentifier = "chatGPTBrowserHome"
+        navigationItem.leftBarButtonItems = [UIBarButtonItem(title: "Planner", style: .done, target: self, action: #selector(close)), back]
+        navigationItem.rightBarButtonItems = [UIBarButtonItem(title: "Safari", style: .plain, target: self, action: #selector(safari)), UIBarButtonItem(barButtonSystemItem: .refresh, target: self, action: #selector(reload)), home]
+    }
+    @objc func browserBack() {
+        guard pendingChat == nil else { status.text = "A request may still be active. Return to Planner and stop it before navigating."; return }
+        documentCommitted = false; webFailure = nil
+        if browser.canGoBack { browser.goBack() } else { loadHome() }
+    }
+    @objc func returnToChatGPT() {
+        guard pendingChat == nil else { status.text = "A request may still be active. Return to Planner and stop it before navigating."; return }
+        endSiteSignIn(); gmailAccountManagement = false
+        loadHome()
     }
     @objc func close() { onClose?() }
     @objc func reload() {

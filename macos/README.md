@@ -7,3 +7,5 @@ Run `./scripts/run-macos.sh` on a Mac with Xcode installed. It builds for the cu
 The app continues to use the existing cloud backend. This is not the proposed local-storage/snapshot-sync migration. iPhone Screen Time enforcement and iPhone widget extensions are unavailable in this Mac build; the calendar, notes, To-do and website relay are retained. App Store distribution, Developer ID signing and notarization are separate release steps.
 
 The iPhone target still builds its widgets and focus-monitor extensions. Catalyst excludes those iOS extension binaries and uses explicit unavailable controls for the iPhone Screen Time APIs.
+
+The ChatGPT session browser has Back and Return to ChatGPT (home) controls so choosing the wrong sign-in provider does not trap the session. Both preserve the existing website store; navigation is blocked during an active reply. The macOS app menu is named Flow.
