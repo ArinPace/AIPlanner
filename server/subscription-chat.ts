@@ -33,7 +33,7 @@ export async function handleSubscriptionChat(request:Request,username:string){
    query.order('created_at',{ascending:false}).order('id',{ascending:false}).limit(pageSize+1),
    fast?Promise.resolve({data:{sources:[],sites:{}},error:null}):db().from('planner_vm_settings').select('sources,sites').eq('username',username).maybeSingle(),fast?Promise.resolve(undefined):googleCalendarStatus(username),
    db().from('planner_subscription_attempts').select(attemptFields).eq('username',username).eq('chat_id',id).neq('status','completed').order('created_at',{ascending:false}).limit(100),
-   readGmailAccounts(username),fast?Promise.resolve(undefined):readChatSites(username)
+   readGmailAccounts(username),readChatSites(username)
   ])
   const rows=storage(messages)
   return json({chat,attempts:storage(attempts),chats:storage(chats).filter(row=>row.is_main),messages:rows.slice(0,pageSize).reverse(),hasOlder:rows.length>pageSize,sources:storage(prefs)?.sources||[],sites:chatSites,google,gmailAccounts,connection:{provider:'chatgpt-subscription',connected:false,state:'setup_required',message:'ChatGPT subscription sign-in is not configured yet.'}})
