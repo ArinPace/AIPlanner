@@ -1,6 +1,6 @@
 # Flow for Mac
 
-Flow uses Mac Catalyst to share the iPhone app's persistent WebKit session, file handling, authentication and ChatGPT website relay. The Mac build uses the laptop web layout and a desktop user agent; it does not enable the iPhone bottom dock or phone-specific safe-area layout. Minimum window size is 960 × 640.
+Flow uses Mac Catalyst to share the iPhone app's persistent WebKit session, file handling, authentication and ChatGPT website relay. The Mac build uses the laptop web layout and a desktop user agent; it does not enable the iPhone bottom dock or phone-specific safe-area layout. The Mac idiom uses 1:1 display scaling, matching website CSS pixels to Mac points instead of shrinking the interface to iPad compatibility scale. Minimum window size is 740 × 500 Mac points.
 
 Run `./scripts/run-macos.sh` on a Mac with Xcode installed. It builds for the current Mac, ad-hoc signs the development bundle, installs `~/Applications/Flow.app`, and opens it. Existing Planner cloud accounts and data are unchanged. Flow and ChatGPT require sign-in on the Mac; sessions are stored separately from the iPhone.
 

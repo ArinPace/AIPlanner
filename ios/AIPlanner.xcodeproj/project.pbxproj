@@ -656,6 +656,7 @@
 				OTHER_LDFLAGS = "$(inherited) -weak-lswiftWebKit";
 				PRODUCT_BUNDLE_IDENTIFIER = com.arinpace.aiplanner;
 				SUPPORTS_MACCATALYST = YES;
+				"TARGETED_DEVICE_FAMILY[sdk=macosx*]" = 6;
 				"OTHER_LDFLAGS[sdk=macosx*]" = "";
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = AIPlanner/Mac.entitlements;
 				"PRODUCT_BUNDLE_IDENTIFIER[sdk=macosx*]" = com.arinpace.flow.mac;
@@ -682,6 +683,7 @@
 				OTHER_LDFLAGS = "$(inherited) -weak-lswiftWebKit";
 				PRODUCT_BUNDLE_IDENTIFIER = com.arinpace.aiplanner;
 				SUPPORTS_MACCATALYST = YES;
+				"TARGETED_DEVICE_FAMILY[sdk=macosx*]" = 6;
 				"OTHER_LDFLAGS[sdk=macosx*]" = "";
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = AIPlanner/Mac.entitlements;
 				"PRODUCT_BUNDLE_IDENTIFIER[sdk=macosx*]" = com.arinpace.flow.mac;

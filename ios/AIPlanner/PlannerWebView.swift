@@ -602,7 +602,7 @@ struct PlannerWebView: UIViewRepresentable {
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             model.loading = false; WidgetCenter.shared.reloadAllTimelines()
             #if targetEnvironment(macCatalyst)
-            webView.window?.windowScene?.sizeRestrictions?.minimumSize = CGSize(width: 960, height: 640)
+            webView.window?.windowScene?.sizeRestrictions?.minimumSize = CGSize(width: 740, height: 500)
             webView.window?.windowScene?.title = "Flow"
             (webView as? MacPlannerWebView)?.configureMacWindowChrome()
             (webView as? MacPlannerWebView)?.syncMacWindowChrome(force: true)
