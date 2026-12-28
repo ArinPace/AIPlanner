@@ -1512,27 +1512,26 @@ return {selectedModel:window.__plannerSelectedModel||'',sliders:ranges,summary:(
     const visible=n=>n&&n.getClientRects().length;
     const wait=async(read,message)=>{for(let i=0;i<100;i++){const value=read();if(value)return value;await new Promise(r=>setTimeout(r,100))}throw Error(message)};
     if(location.origin!=='https://chatgpt.com')throw Error('Open the signed-in ChatGPT session first.');
-    const composer=()=>[...document.querySelectorAll('[data-codex-composer="true"][contenteditable="true"]')].find(visible);
+    const label=n=>(n.getAttribute('aria-label')||n.innerText||'').trim();
+    const buttons=()=>[...document.querySelectorAll('button')].filter(visible);
+    const mode=()=>buttons().find(n=>/^Switch mode, current mode: Codex$/i.test(n.getAttribute('aria-label')||'')||n.getAttribute('aria-haspopup')==='menu'&&n.innerText.trim()==='Codex');
+    const composer=()=>[...document.querySelectorAll('[data-codex-composer="true"][contenteditable="true"]')].find(visible)||(mode()?[...document.querySelectorAll('textarea,[role="textbox"][contenteditable="true"],[data-composer-markdown][contenteditable="true"]')].find(visible):null);
     if(!fresh){
      if(!location.pathname.startsWith('/local/')||!composer())throw Error('The saved Codex conversation is not ready. No replacement chat was created.');
      window.__plannerCodexCloud=true;return {codex:true,cloud:null};
     }
-    const label=n=>(n.getAttribute('aria-label')||n.innerText||'').trim();
-    const nav=()=>[...document.querySelectorAll('button,a,[role="menuitem"],[role="menuitemradio"]')].find(n=>visible(n)&&(n.dataset.sidebarDestination==='builtin:codex'||/^Codex(?:\s+Build, debug, and ship)?$/i.test(label(n))));
+    const nav=()=>[...document.querySelectorAll('button,a,[role="menuitem"],[role="menuitemradio"]')].find(n=>visible(n)&&!/^Switch mode,/i.test(n.getAttribute('aria-label')||'')&&(n.dataset.sidebarDestination==='builtin:codex'||/^Codex(?:\s+Build, debug, and ship)?$/i.test(n.innerText.trim())));
+    const switcher=()=>buttons().find(n=>/^Switch mode, current mode: ChatGPT$/i.test(n.getAttribute('aria-label')||'')||n.getAttribute('aria-haspopup')==='menu'&&n.innerText.trim()==='ChatGPT'||label(n)==='ChatGPT');
     if(!composer()){
-     const buttons=()=>[...document.querySelectorAll('button')].filter(visible);
-     if(!nav()){
-      const show=buttons().find(n=>/^(Show|Open) sidebar$/i.test(label(n)));
-      if(show){show.click();await wait(()=>nav()||buttons().find(n=>label(n)==='ChatGPT'),'The product switcher did not appear. No message was sent.');}
+     const show=buttons().find(n=>/^(Show|Open) sidebar$/i.test(label(n)));
+     if(!nav()&&!switcher()&&show){show.click();await wait(()=>nav()||switcher()||composer(),'The product switcher did not appear. No message was sent.');}
+     if(!composer()){
+      if(!nav()){const title=await wait(()=>nav()||switcher()||composer(),'The ChatGPT product switcher is unavailable. No message was sent.');if(!nav()&&!composer())title.click();}
+      if(!composer()){const codex=await wait(nav,'The dedicated Codex page is unavailable in this ChatGPT session. No message was sent to ChatGPT Work.');codex.click();}
+      await wait(composer,'Codex did not open. No message was sent.');
      }
-     if(!nav()){
-      const switcher=await wait(()=>nav()||buttons().find(n=>label(n)==='ChatGPT'),'The ChatGPT product switcher is unavailable. No message was sent.');
-      if(!nav())switcher.click();
-     }
-     const codex=await wait(nav,'The dedicated Codex page is unavailable in this ChatGPT session. No message was sent to ChatGPT Work.');
-     codex.click();await wait(()=>composer(),'Codex did not open. No message was sent.');
      const close=buttons().find(n=>/^Close sidebar$/i.test(label(n)));close?.click();
-     await wait(()=>composer(),'Close the Codex sidebar before sending. No message was sent.');
+     await wait(composer,'Close the Codex sidebar before sending. No message was sent.');
     }
     const tryCloud=[...document.querySelectorAll('button')].find(n=>visible(n)&&(n.getAttribute('aria-label')||n.innerText||'').trim()==='Try cloud');
     if(tryCloud){tryCloud.click();await wait(()=>!visible(tryCloud),'Finish Codex Cloud setup before sending.');}

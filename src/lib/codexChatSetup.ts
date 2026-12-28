@@ -16,12 +16,12 @@ export async function prepareCodexChat(options:{account:string;chatId:string;tit
  for(let attempt=0;attempt<360;attempt++){
   if(!active())throw Error('Codex setup paused. Its existing conversation will be resumed next time.')
   if(codexUrl(result.url)&&result.url!==bound){bound=result.url;savePending({...pending,url:bound});await bind(bound)}
-  if(result.phase==='done'){
+  if(result.phase==='completed'){
    if(!bound)throw Error('Codex setup finished without a saved conversation URL. No replacement chat was created.')
    savePending(null);return bound
   }
   if(result.needsLogin||result.interaction)throw Error('Finish signing into ChatGPT before setting up the Codex conversation.')
-  if(result.phase==='error')throw Error(result.message||'Codex setup failed. Review its existing session before retrying.')
+  if(result.phase==='attention')throw Error(result.message||'Codex setup failed. Review its existing session before retrying.')
   await pause();result=await request({action:'chatGPTRelayStatus',account})
  }
  throw Error('Codex setup is still pending. Its existing conversation will be resumed next time.')

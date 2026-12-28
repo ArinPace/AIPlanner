@@ -8,6 +8,8 @@ const browser=await chromium.launch({executablePath:'/Applications/Google Chrome
 try{
  const page=await browser.newPage();await page.route('https://chatgpt.com/**',r=>r.fulfill({body:'<html></html>',contentType:'text/html'}));await page.goto('https://chatgpt.com/')
  const prepare=()=>page.evaluate(async code=>await new (Object.getPrototypeOf(async function(){}).constructor)('fresh',code)(true),bootstrap)
+ await page.setContent('<button aria-label="Switch mode, current mode: Codex" aria-haspopup="menu">Codex</button><textarea></textarea><button aria-label="Location"><svg><use href="icons.svg#codex-icon-cloud-bottom-dash-light-16"/></svg>Cloud</button>')
+ assert.deepEqual(await prepare(),{codex:true,cloud:true},'Actual product accessible label and textarea composer are recognized')
  await page.setContent('<button data-sidebar-destination="builtin:codex" data-selected>Codex</button><div data-codex-composer="true" contenteditable="true"></div><button aria-label="Location"><svg><use href="icons.svg#codex-icon-cloud-bottom-dash-light-16"/></svg>Default environment</button>')
  assert.deepEqual(await prepare(),{codex:true,cloud:true})
  await page.setContent('<div data-codex-composer="true" contenteditable="true"></div><button aria-label="Location"><svg><use href="icons.svg#codex-icon-cloud-bottom-dash-light-16"/></svg>Cloud</button><button aria-label="Show sidebar">Menu</button>')
@@ -21,7 +23,7 @@ try{
   const link=document.createElement('a');link.href='/codex';link.textContent='Codex';link.onclick=e=>{e.preventDefault();document.body.innerHTML='<div data-codex-composer="true" contenteditable="true"></div><button aria-label="Location"><svg><use href="icons.svg#codex-icon-cloud-bottom-dash-light-16"/></svg>Cloud</button>'};document.querySelector('nav').append(link)
  },250))
  assert.deepEqual(await prepare(),{codex:true,cloud:true},'Delayed desktop Codex links are discovered without using Work')
- await page.setContent('<button>ChatGPT</button>')
+ await page.setContent('<button aria-label="Switch mode, current mode: ChatGPT" aria-haspopup="menu">ChatGPT</button>')
  await page.evaluate(()=>{document.querySelector('button').onclick=()=>{const n=document.createElement('button');n.textContent='Codex\nBuild, debug, and ship';n.setAttribute('role','menuitemradio');n.onclick=()=>{document.body.innerHTML='<div data-codex-composer="true" contenteditable="true"></div><button aria-label="Location"><svg><use href="icons.svg#codex-icon-cloud-bottom-dash-light-16"/></svg>Cloud</button>'};document.body.append(n)}})
  assert.deepEqual(await prepare(),{codex:true,cloud:true},'Codex inside the ChatGPT product switcher opens before sending')
  await page.setContent('<div contenteditable="true" role="textbox">Ordinary Work chat</div>')
