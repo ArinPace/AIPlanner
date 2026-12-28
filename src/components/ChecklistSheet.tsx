@@ -6,8 +6,9 @@ import {useChecklistSort,setChecklistSort} from '../lib/checklistSortMode'
 import {createContext,useCallback,useEffect,useRef,useState,useMemo,useLayoutEffect,type ReactNode} from 'react'
 import {PlusIcon} from './Icons'
 export const ChecklistSheetToolbar=createContext<HTMLElement|null>(null)
-export function ChecklistSheet({open,title,page,onPageChange,onClose,children,customPages=[],pageColors={}}:{open:boolean;title:string;page:string;onPageChange:(page:string)=>void;onClose:()=>void;children:ReactNode;customPages?:PlannerTextFile[];pageColors?:Record<string,string>}){
+export function ChecklistSheet({open,title,page,onPageChange,onClose,children,customPages=[],pageColors={},expandRequest=0}:{open:boolean;title:string;page:string;onPageChange:(page:string)=>void;onClose:()=>void;children:ReactNode;customPages?:PlannerTextFile[];pageColors?:Record<string,string>;expandRequest?:number}){
  const [sidebarOpen,setSidebarOpen]=useState(false),[fullscreen,setFullscreen]=useState(false)
+ useEffect(()=>{if(expandRequest>0)setFullscreen(true)},[expandRequest])
  const [expandedBounds,setExpandedBounds]=useState<{left:number;top:number;width:number;height:number}|null>(null)
  useLayoutEffect(()=>{
   if(!open||!fullscreen||usesPhoneLayout()||(!window.plannerNativeDesktop&&!matchMedia('(min-width:700px) and (any-hover:hover) and (any-pointer:fine)').matches)){setExpandedBounds(null);return}

@@ -2,13 +2,13 @@ import {ColorPicker} from './ColorPicker'
 import {TagDeletePopover} from './TagDeletePopover'
 import {tagAppearance} from '../lib/eventAppearance'
 import {ScreenTimeIcon} from './Icons'
-import {nativeRequest,supportsScreenTime} from '../lib/platform'
+import {nativeRequest,supportsScreenTime,usesPhoneLayout} from '../lib/platform'
 import {replicaContext} from '../lib/localReplica'
 import { TagChart } from './TagChart'
-import { useLayoutEffect,useRef,useState, type FormEvent,type CSSProperties } from 'react'
+import { useLayoutEffect,useEffect,useRef,useState, type FormEvent,type CSSProperties } from 'react'
 import type { CalendarEvent, CalendarView, Tag } from '../types'
 import { nextTagColor } from '../lib/colors'
-import { PlusIcon, EditIcon } from './Icons'
+import { PlusIcon, EditIcon, TrashIcon } from './Icons'
 import type {ScheduleType} from '../lib/eventType'
 import {FixedCalendarSync} from './FixedCalendarSync'
 
@@ -29,6 +29,7 @@ type SidebarProps = {
   onUpdateTag: (tag: Tag) => void
   onAddTag: (tag: Tag) => void
   onDeleteTag: (id: string) => void
+  onOpenTag: (id:string)=>void
 }
 
 export function Sidebar({
@@ -48,7 +49,11 @@ export function Sidebar({
   onAddTag,
   onUpdateTag,
   onDeleteTag,
+  onOpenTag,
 }: SidebarProps) {
+  const desktopQuery='(min-width:700px) and (any-hover:hover) and (any-pointer:fine)'
+  const [laptop,setLaptop]=useState(()=>!usesPhoneLayout()&&Boolean(window.plannerNativeDesktop||matchMedia(desktopQuery).matches))
+  useEffect(()=>{const media=matchMedia(desktopQuery),update=()=>setLaptop(!usesPhoneLayout()&&Boolean(window.plannerNativeDesktop||media.matches));media.addEventListener('change',update);return()=>media.removeEventListener('change',update)},[])
   const [deleting,setDeleting]=useState<{tag:Tag;anchor:HTMLButtonElement}|null>(null)
   const [hoveredTag,setHoveredTag]=useState<string|null>(null)
   const listRef=useRef<HTMLUListElement>(null)
@@ -172,16 +177,16 @@ export function Sidebar({
                 onPointerUp={()=>finishDrag(true)} onPointerCancel={()=>finishDrag(false)}>
                 <div className="tag-item" style={{'--tag-color':tag.color,'--tag-fill':appearance.background,'--tag-ink':appearance.color} as CSSProperties}>
                   <label className="sidebar-check-target" onMouseEnter={()=>{if(!drag)setHoveredTag(tag.id)}} onMouseLeave={()=>setHoveredTag(null)}><input aria-label={`Show ${tag.name} events`} type="checkbox" checked={visible} onChange={() => onToggleTag(tag.id)} /></label>
-                  <button type="button" className="tag-edit" aria-label={`Edit ${tag.name} tag`} onClick={()=>editTag(tag)}><span className="tag-name">{tag.name}</span></button>
+                  <button type="button" className="tag-edit" aria-label={laptop?`Open ${tag.name} list`:`Edit ${tag.name} tag`} onClick={()=>laptop?onOpenTag(tag.id):editTag(tag)}><span className="tag-name">{tag.name}</span></button>
                 </div>
                 {supportsScreenTime()&&<button type="button" className="icon-btn" aria-label={'Screen Time for '+tag.name+' tag'} onClick={()=>openTagScreenTime(tag.id,tag.name)}><ScreenTimeIcon/></button>}
                 <button
                   type="button"
                   className="icon-btn tag-action-edit"
-                  aria-label={`Edit ${tag.name}`}
-                  onClick={()=>editTag(tag)}
+                  aria-label={laptop?`Edit ${tag.name}`:`Delete ${tag.name}`}
+                  onClick={event=>laptop?editTag(tag):setDeleting({tag,anchor:event.currentTarget})}
                 >
-                  <EditIcon size={16} />
+                  {laptop?<EditIcon size={16}/>:<TrashIcon size={14}/>}
                 </button>
               </li>
             )

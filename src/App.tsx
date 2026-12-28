@@ -182,6 +182,15 @@ function CalendarApp({ username, onLogout }: { username: string; onLogout: () =>
   useEffect(()=>{let live=true;void subscriptionChatRequest<{agentHidden:boolean}>(undefined,{action:'schedule_read'}).then(value=>{if(live&&value)setHideAgent(value.agentHidden===true)}).catch(()=>{});return()=>{live=false}},[username])
   useVmActivity(username,!hideAgent)
   const [todoRequest,setTodoRequest]=useState(0)
+  const [requestedTag,setRequestedTag]=useState<string|null>(null)
+  const [tagExpandRequest,setTagExpandRequest]=useState(0)
+  useEffect(()=>{
+    if(!requestedTag)return
+    const note=customChecklistPages.find(note=>checklistTagId(note)===requestedTag)
+    if(!note)return
+    setCustomChecklistId(note.id);setTab('todo');setTodoRequest(value=>value+1);setTagExpandRequest(value=>value+1);setRequestedTag(null)
+  },[requestedTag,customChecklistPages])
+
   const [filesUnsaved, setFilesUnsaved] = useState(false)
   const fileDirty=useRef<Record<string,boolean>>({files:false,todo:false,work:false})
   const fileDirtyHandlers=useMemo(()=>Object.fromEntries((['files','todo','work'] as const).map(key=>[key,(value:boolean)=>{fileDirty.current[key]=value;setFilesUnsaved(Object.values(fileDirty.current).some(Boolean))}])) as Record<'files'|'todo'|'work',(value:boolean)=>void>,[])
@@ -620,7 +629,7 @@ function CalendarApp({ username, onLogout }: { username: string; onLogout: () =>
       />
 
       <div className="files-tab-panel" hidden={tab!=='files'}><FilesView sidebar={filesSidebar} setSidebar={setFilesSidebar} username={username} active={tab==='files'} onUnsavedChange={fileDirtyHandlers.files}/></div>
-      <ChecklistSheet open={tab==='combined'||tab==='todo'||tab==='work'} title={tab==='combined'||!selectedCustomChecklist?'Combined':checklistTabName(selectedCustomChecklist,tags)} page={tab==='combined'||!selectedCustomChecklist?'combined':selectedCustomChecklist.id} customPages={coloredChecklistPages} onPageChange={changeChecklistPage} onClose={()=>setTab('calendar')}>
+      <ChecklistSheet expandRequest={tagExpandRequest} open={tab==='combined'||tab==='todo'||tab==='work'} title={tab==='combined'||!selectedCustomChecklist?'Combined':checklistTabName(selectedCustomChecklist,tags)} page={tab==='combined'||!selectedCustomChecklist?'combined':selectedCustomChecklist.id} customPages={coloredChecklistPages} onPageChange={changeChecklistPage} onClose={()=>setTab('calendar')}>
       <div className="files-tab-panel" data-checklist-page="combined" data-checklist-active={tab==='combined'||!selectedCustomChecklist} inert={tab!=='combined'&&!!selectedCustomChecklist} aria-hidden={tab!=='combined'&&!!selectedCustomChecklist}><CombinedChecklist active={tab==='combined'||(tab==='todo'||tab==='work')&&!selectedCustomChecklist} events={events}/></div>
       {customChecklistPages.map(note=><div key={note.id} className="files-tab-panel" data-checklist-page={note.id} data-checklist-active={(tab==='todo'||tab==='work')&&selectedCustomChecklist?.id===note.id} inert={!['todo','work'].includes(tab)||selectedCustomChecklist?.id!==note.id} aria-hidden={!['todo','work'].includes(tab)||selectedCustomChecklist?.id!==note.id}><FilesView checklistTitle={checklistTabName(note,tags)} checklistNoteId={note.id} calendarEvents={events} preloadChecklist standaloneTodo sidebar={false} setSidebar={setFilesSidebar} username={username} active={(tab==='todo'||tab==='work')&&selectedCustomChecklist?.id===note.id} todoRequest={todoRequest||1} onUnsavedChange={customDirtyHandlers[note.id]}/></div>)}
       </ChecklistSheet>
@@ -646,6 +655,7 @@ function CalendarApp({ username, onLogout }: { username: string; onLogout: () =>
           onAddTag={addTag}
           onUpdateTag={tag=>setTags(current=>current.map(item=>item.id===tag.id?{...item,...tag}:item))}
           onDeleteTag={deleteTag}
+          onOpenTag={setRequestedTag}
         />
 
         {sidebarOpen && <button type="button" className="sidebar-scrim" aria-label="Close sidebar" onClick={() => setSidebarOpen(false)} />}
