@@ -1093,11 +1093,8 @@ struct PlannerWebView: UIViewRepresentable {
  let cancelled=false;const clicked=new Set();
  const click=(key,n)=>{if(!n||clicked.has(key))return false;clicked.add(key);n.click();return true};
  function crop(){
-  let style=document.getElementById('planner-mcp-surface');
-  if(!style){style=document.createElement('style');style.id='planner-mcp-surface';style.textContent=`html,body{width:100%!important;min-width:0!important;overflow:auto!important} [data-planner-mcp-root]{position:fixed!important;inset:0!important;transform:none!important;width:100%!important;min-width:0!important;max-width:100%!important;max-height:100%!important;height:100%!important;border-radius:0!important} [role=dialog] input{max-width:100%!important} [role=dialog] [class*=min-w-]{min-width:0!important} [data-planner-mcp-hidden]{visibility:hidden!important;pointer-events:none!important}`;document.head.append(style)}
-  const dialogs=[...document.querySelectorAll('[role=dialog]')].filter(visible);
-  const root=dialogs.at(-1)||document.querySelector('main');if(root)root.setAttribute('data-planner-mcp-root','');
-  if(root){let n=root;while(n&&n!==document.body){for(const sibling of n.parentElement?.children||[])if(sibling!==n&&!sibling.querySelector('[role=dialog],[role=menu],[role=listbox]'))sibling.setAttribute('data-planner-mcp-hidden','');n=n.parentElement}}
+  document.getElementById('planner-mcp-surface')?.remove();
+  document.querySelectorAll('[data-planner-mcp-hidden],[data-planner-mcp-root]').forEach(n=>{n.removeAttribute('data-planner-mcp-hidden');n.removeAttribute('data-planner-mcp-root')});
  }
  function finish(stage){crop();window.__plannerMCPSetupReady=stage;return {stage}}
  window.__plannerMCPSurface={stop(){cancelled=true;document.getElementById('planner-mcp-surface')?.remove();document.querySelectorAll('[data-planner-mcp-hidden],[data-planner-mcp-root]').forEach(n=>{n.removeAttribute('data-planner-mcp-hidden');n.removeAttribute('data-planner-mcp-root')});delete window.__plannerMCPSetupReady}};
@@ -1134,78 +1131,38 @@ struct PlannerWebView: UIViewRepresentable {
     var liveEmbedded=false
     private var liveRenderGeneration=0
     private func renderLiveSurface() {
-        if mcpSetupMode {if !mcpSetupStage.isEmpty {browser.alpha=1};return}
-        liveRenderGeneration += 1;let generation=liveRenderGeneration
+        if mcpSetupMode {browser.alpha=1;return}
+        liveRenderGeneration += 1
         browser.evaluateJavaScript(Self.liveChatScript,completionHandler:nil)
-        Task { @MainActor [weak self] in
-            for _ in 0..<150 {
-                guard let self,self.liveEmbedded,self.liveRenderGeneration==generation else{return}
-                if (try? await self.browser.evaluateJavaScript("document.documentElement.dataset.plannerLiveChat==='true'")) as? Bool == true {self.browser.alpha=1;return}
-                try? await Task.sleep(for:.milliseconds(100))
-            }
-        }
+        browser.alpha=1
+    }
+    private var pinnedConversationURL:URL?
+    private var liveURLObservation:NSKeyValueObservation?
+    private func restorePinnedConversation(){
+        guard liveEmbedded,!mcpSetupMode,pendingChat == nil,!isNavigatingForRelay,let target=pinnedConversationURL,let current=canonicalConversation(browser.url?.absoluteString),current != target else{return}
+        documentCommitted=false
+        browser.load(URLRequest(url:target,timeoutInterval:30))
     }
     var onLiveConnect:(()->Void)?
     private var browserTopConstraint:NSLayoutConstraint?
     private var liveTopConstraint:NSLayoutConstraint?
     private static let liveChatScript = #"""
 (()=>{
- if(window.__plannerLiveSurface)return window.__plannerLiveSurface.start();
- let enabled=false,observer,frame=0;
- const visible=n=>n&&n.getClientRects().length;
- const composer=()=>window.__plannerComposer?.();
- const style=document.createElement('style');style.id='planner-live-chat-style';
- style.textContent=`html[data-planner-live-chat] [data-planner-live-flow-plus]{color:#93b4ff!important;background:#252e40!important;border-radius:50%!important}html[data-planner-live-chat] body{margin:0!important;overflow:hidden!important}html[data-planner-live-chat] [data-planner-live-hidden]{display:none!important}html[data-planner-live-chat] [data-planner-live-path]{display:contents!important}html[data-planner-live-chat] [data-planner-live-root]{position:fixed!important;inset:0!important;width:100%!important;max-width:none!important;min-width:0!important;height:100%!important;margin:0!important;transform:none!important;flex:1!important}html[data-planner-live-chat] [data-planner-live-user]{font-size:0!important;line-height:0!important}html[data-planner-live-chat] [data-planner-live-user] *{font-size:0!important;line-height:0!important}html[data-planner-live-chat] [data-planner-live-user]::after{content:attr(data-planner-live-user);font-size:16px;line-height:1.5;white-space:pre-wrap}html[data-planner-live-chat] [data-planner-live-internal]{height:0!important;min-height:0!important;margin:0!important;padding:0!important;overflow:hidden!important;opacity:0!important;pointer-events:none!important}`;
- const rawText=n=>n.textContent||'';
- const mark=(n,name,value='')=>{if(n.getAttribute(name)!==value)n.setAttribute(name,value)};
- function apply(){
-  frame=0;if(!enabled)return;
-  if(!style.isConnected)document.head.append(style);
-  const box=composer();if(!box)return;
-  const root=box.closest('main')||[...document.querySelectorAll('main')].find(visible);if(!root)return;
-  root.querySelectorAll(':scope > header,:scope > [role=banner]').forEach(n=>mark(n,'data-planner-live-hidden'));
-  mark(document.documentElement,'data-planner-live-chat','true');mark(root,'data-planner-live-root');
-  const plus=[...root.querySelectorAll('button')].find(n=>n.hasAttribute('data-planner-live-flow-plus')||/^(Add files and more|Attach files|Add photos & files|Add content)$/i.test(n.getAttribute('aria-label')||'')||n.dataset.testid==='composer-plus-btn'||n.querySelector('use[href*="codex-icon-plus"]'));
-  if(plus){if(!plus.hasAttribute('data-planner-live-flow-plus'))plus.setAttribute('data-planner-live-flow-plus',JSON.stringify({label:plus.getAttribute('aria-label'),title:plus.getAttribute('title')}));mark(plus,'aria-label','Connect sites with Flow');mark(plus,'title','Connect sites with Flow');}
-
-  let node=root;
-  while(node.parentElement&&node.parentElement!==document.documentElement){
-   for(const sibling of node.parentElement.children){
-    if(sibling===node||sibling===style||sibling.tagName==='SCRIPT'||sibling.tagName==='STYLE')continue;
-    if(sibling.matches('[role=dialog],[role=menu],[role=listbox],[data-radix-popper-content-wrapper]')||sibling.querySelector('[role=dialog],[role=menu],[role=listbox],[data-radix-popper-content-wrapper]')){sibling.removeAttribute('data-planner-live-hidden');continue;}
-    mark(sibling,'data-planner-live-hidden');
-   }
-   node=node.parentElement;if(node!==document.body)mark(node,'data-planner-live-path');
-  }
-  for(const n of document.querySelectorAll('[data-message-author-role="user"],[data-markdown-text-tone="user-message"]')){
-   const text=rawText(n);if(text.includes('Set up this dedicated Flow planner conversation.')){const row=n.closest('[data-turn-key],article,li');if(row)mark(row,'data-planner-live-internal');mark(n,'data-planner-live-internal');continue;}if(!text.includes('[Planner relay receipt:')){n.removeAttribute('data-planner-live-user');n.removeAttribute('data-planner-live-internal');continue;}
-   const marker='Current user request:',start=text.lastIndexOf(marker);
-   const prompt=start>=0?text.slice(start+marker.length).split(/\n\s*(?:File delivery \(only when returning requested files\):|Planner relay response ID:)/)[0].trim():'';
-   if(prompt&&!/^Planner tool results|^Your last app-tool batch/.test(prompt))mark(n,'data-planner-live-user',prompt);
-   else mark(n,'data-planner-live-internal');
-  }
-  for(const n of document.querySelectorAll('[data-message-author-role="assistant"],[data-markdown-text-style="assistant-message"]')){
-   const previous=[...document.querySelectorAll('[data-message-author-role="user"],[data-markdown-text-tone="user-message"]')].filter(user=>user.compareDocumentPosition(n)&Node.DOCUMENT_POSITION_FOLLOWING).at(-1);
-   const setup=previous&&rawText(previous).includes('Set up this dedicated Flow planner conversation.');
-   if(setup||rawText(n).includes('PLANNER_TOOL_REQUEST'))mark(n,'data-planner-live-internal');else n.removeAttribute('data-planner-live-internal');
-  }
- }
- const schedule=()=>{if(enabled&&!frame)frame=requestAnimationFrame(apply)};
- document.addEventListener('click',event=>{
-  const button=event.target.closest?.('button');if(!button||button.disabled)return;
-  if(enabled&&event.isTrusted&&button.hasAttribute('data-planner-live-flow-plus')){event.preventDefault();event.stopImmediatePropagation();void window.webkit.messageHandlers.plannerLiveChat.postMessage({action:'connections'});return;}
-
- },true);
- window.__plannerLiveSurface={start(){enabled=true;window.__plannerCodexCloud=location.pathname.startsWith('/local/');if(!observer){observer=new MutationObserver(records=>{if(records.some(record=>[...record.addedNodes,...record.removedNodes].some(node=>node.nodeType===Node.ELEMENT_NODE)))schedule()});observer.observe(document.documentElement,{childList:true,subtree:true})}schedule();return true},stop(){enabled=false;observer?.disconnect();observer=null;if(frame)cancelAnimationFrame(frame);frame=0;delete document.documentElement.dataset.plannerLiveChat;document.querySelectorAll('[data-planner-live-flow-plus]').forEach(n=>{try{const original=JSON.parse(n.getAttribute('data-planner-live-flow-plus'));for(const [key,value] of Object.entries({'aria-label':original.label,title:original.title})){if(value===null)n.removeAttribute(key);else n.setAttribute(key,value)}}catch{}n.removeAttribute('data-planner-live-flow-plus')});document.querySelectorAll('[data-planner-live-hidden],[data-planner-live-path],[data-planner-live-root],[data-planner-live-user],[data-planner-live-internal]').forEach(n=>{for(const name of [...n.attributes].map(a=>a.name).filter(n=>n.startsWith('data-planner-live-')))n.removeAttribute(name)});return true}};
- return window.__plannerLiveSurface.start();
+ // Show the provider page as-is. Undo any crop/overrides from an older session.
+ window.__plannerLiveSurface?.stop();
+ window.__plannerMCPSurface?.stop();
+ document.getElementById('planner-live-chat-style')?.remove();
+ return true;
 })()
 """#
     func setLiveEmbedded(_ enabled:Bool) {
         guard liveEmbedded != enabled else{return}
         let wasLive=liveEmbedded;liveEmbedded=enabled
-        browser.scrollView.bounces = !enabled
-        browser.scrollView.alwaysBounceVertical=false
-        browser.scrollView.alwaysBounceHorizontal=false
+        if enabled {
+            liveURLObservation=browser.observe(\.url,options:[.new]) { [weak self] _,_ in
+                Task { @MainActor [weak self] in self?.restorePinnedConversation() }
+            }
+        }else{liveURLObservation?.invalidate();liveURLObservation=nil}
         if enabled && !wasLive {browser.alpha=0}
         status.isHidden=enabled
         if enabled {
@@ -1991,7 +1948,7 @@ document.addEventListener('click',event=>capture(event.target.closest?.('a[href]
         }
         throw NativeError("ChatGPT did not finish this download. Open the session to inspect it.")
     }
-    func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) { if mcpSetupMode,let fresh=freshMCPAuthorization(navigationAction.request){decisionHandler(.cancel);webView.load(fresh);return};if responseDownloadPending{traceDownload("navigation-action",["download":navigationAction.shouldPerformDownload,"scheme":navigationAction.request.url?.scheme ?? ""])};decisionHandler(navigationAction.shouldPerformDownload ? .download : .allow) }
+    func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) { if liveEmbedded,!mcpSetupMode,pendingChat == nil,!isNavigatingForRelay,navigationAction.targetFrame?.isMainFrame == true,let target=pinnedConversationURL,let requested=canonicalConversation(navigationAction.request.url?.absoluteString),requested != target {decisionHandler(.cancel);browser.load(URLRequest(url:target,timeoutInterval:30));return};if mcpSetupMode,let fresh=freshMCPAuthorization(navigationAction.request){decisionHandler(.cancel);webView.load(fresh);return};if responseDownloadPending{traceDownload("navigation-action",["download":navigationAction.shouldPerformDownload,"scheme":navigationAction.request.url?.scheme ?? ""])};decisionHandler(navigationAction.shouldPerformDownload ? .download : .allow) }
     func webView(_ webView: WKWebView, decidePolicyFor navigationResponse: WKNavigationResponse, decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
         let attachment = (navigationResponse.response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Disposition")?.lowercased().contains("attachment") == true
         // ChatGPT's file cards can open an inline PDF/Office resource in a
@@ -2225,6 +2182,7 @@ document.addEventListener('click',event=>capture(event.target.closest?.('a[href]
     func prepareWebsiteView(chatId: String, providerURL: String?,forceRestore:Bool=false) throws {
         guard UUID(uuidString: chatId) != nil, pendingChat == nil || pendingChat == chatId else { throw NativeError("Another conversation is still active.") }
         guard let target = canonicalConversation(providerURL) ?? canonicalConversation(conversationLink(chatId: chatId)) else { throw NativeError("This chat has no saved ChatGPT conversation yet.") }
+        pinnedConversationURL=target
         // Preserve a live external sign-in page. Otherwise restore this exact chat,
         // rather than exposing whichever home screen a background sync left open.
         if forceRestore || ((browser.url?.host == nil || browser.url?.host == "chatgpt.com") && canonicalConversation(browser.url?.absoluteString)?.lastPathComponent != target.lastPathComponent) {

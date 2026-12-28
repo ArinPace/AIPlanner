@@ -18,8 +18,8 @@ try{
  assert.equal(await page.locator('#name').inputValue(),'Flow')
  assert.equal(await page.locator('input[type=checkbox]').isChecked(),false,'Consent is left for the user')
  assert.equal(await page.evaluate(()=>Boolean(window.created)),false,'Setup never silently submits the connection')
- assert.equal(await page.locator('[role=dialog]').evaluate(n=>Math.round(n.getBoundingClientRect().width)),380)
- assert.equal(await page.locator('aside').isVisible(),false)
+ assert.equal(await page.locator('#planner-mcp-surface').count(),0,'MCP setup does not inject crop or layout styles')
+ assert.equal(await page.locator('aside').isVisible(),true,'Provider navigation remains visible during setup')
  await page.evaluate(()=>window.__plannerMCPSurface.stop());assert.equal(await page.locator('aside').isVisible(),true)
  await page.setContent('<aside>Navigation</aside><main><a href="/settings/plugins-settings/flow"><div>Flow</div><div>Read and edit your planner</div></a></main>')
  await page.evaluate(()=>{document.querySelector('a').onclick=e=>{e.preventDefault();document.querySelector('main').innerHTML='<h1>Flow</h1><button>Disconnect</button>'}})
@@ -33,5 +33,5 @@ try{
   const auth=await browser.newPage();await auth.goto('http://127.0.0.1:'+authorization.address().port+'/authorize');await auth.getByRole('button',{name:'Authorize Flow'}).click();await auth.waitForURL(callbackURL,{timeout:5000});await auth.waitForLoadState('domcontentloaded')
   assert.equal(await auth.locator('body').innerText(),'Connected','Validated cross-origin OAuth callback survives browser CSP after POST')
  }finally{authorization.close();callback.close()}
- console.log('PASS: modern Plugins → Add → custom MCP form, exact prefill, sidebar sizing, untouched consent/submit, existing Flow connection, crop restore and cross-origin OAuth callback after POST.')
+ console.log('PASS: modern Plugins → Add → custom MCP form, exact prefill, full provider UI, untouched consent/submit, existing Flow connection, crop restore and cross-origin OAuth callback after POST.')
 }finally{await browser.close()}
