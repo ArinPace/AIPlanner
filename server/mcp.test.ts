@@ -28,7 +28,7 @@ test('MCP exposes discovery and checks write/browser scopes before any storage o
   try {
     const tools = await client.listTools()
     assert.ok(tools.tools.find(t=>t.name==='planner_read'))
-    assert.ok(tools.tools.find(t=>t.name==='browser_read'))
+    for(const name of ['browser_open','browser_read','browser_close'])assert.equal(tools.tools.some(t=>t.name===name),false,'Browser tools must not be exposed by Flow MCP')
     for(const name of ['planner_calendar_read','planner_files_search','planner_read_file','planner_update_item','planner_memory_read','planner_memory_write'])assert.ok(tools.tools.some(t=>t.name===name))
     for(const [name,args] of [
       ['planner_memory_write',{revision:0,content:'No access'}],
@@ -60,9 +60,7 @@ test('MCP exposes discovery and checks write/browser scopes before any storage o
     const schedule=await client.callTool({name:'planner_schedule_update',arguments:{expectedUpdatedAt:'2026-10-16T00:00:00Z',enabled:false}})
     assert.equal(schedule.isError,true)
     assert.match(JSON.stringify(schedule.content),/planner:write/)
-    const browser = await client.callTool({name:'browser_open',arguments:{}})
-    assert.equal(browser.isError,true)
-    assert.match(JSON.stringify(browser.content),/browser:read/)
+
   } finally {await client.close();await server.close()}
 })
 

@@ -2,11 +2,11 @@
 
 Audited 2026-12-28. Endpoint: `https://flowgetapp.vercel.app/api/mcp`.
 
-The existing MCP has been extended from 86 to **93 tools**. A replacement server is unnecessary. The companion **Flow MCP tool catalog.json** contains every tool name, description, input JSON schema and safety annotation. This report describes supported behavior; it is not a claim that every provider is authorized or that all operations have been exercised against your live data.
+The existing MCP currently exposes **90 tools**. A replacement server is unnecessary. The companion **Flow MCP tool catalog.json** contains every tool name, description, input JSON schema and safety annotation. This report describes supported behavior; it is not a claim that every provider is authorized or that all operations have been exercised against your live data.
 
 ## How it works
 
-Codex discovers tool definitions from this server and calls them through OAuth. Account reads require `planner:read`, writes require `planner:write`, and supported browser reads require `browser:read`. Tool definitions and server instructions explain the workflows; ordinary user messages do not need an instruction envelope. Discovery is public metadata. Account data and mutations require authorization and are scoped to the signed-in owner.
+ChatGPT discovers tool definitions from this server and calls them through OAuth. Account reads require `planner:read`, writes require `planner:write`. Tool definitions and server instructions explain the workflows; ordinary user messages do not need an instruction envelope. Discovery is public metadata. Account data and mutations require authorization and are scoped to the signed-in owner.
 
 At the time of this audit, your account had **no active MCP grant**; its only recorded grant was revoked. The Flow Connected sites menu now exposes a Flow Planner MCP entry, server URL and a route to ChatGPT connection settings. Real authorization is still required. A saved website connection or ChatGPT login alone is not this OAuth grant.
 
@@ -56,3 +56,7 @@ The requested scope is **Flow itself**. External-service tools that already exis
 - Codex bootstrap, saved URL, provider completion and native Mac build checks.
 
 No production calendar/Files mutations were performed solely to test this audit. Live account read/write testing still requires an active OAuth connection. See deployment status in the accompanying response for what has actually shipped.
+
+## Browser tool removal
+
+The old `browser_open`, `browser_read`, and `browser_close` tools have been removed from Flow MCP, along with their Browser Use setup instructions. Use ChatGPT’s own cloud browser for website access. New OAuth grants advertise only `planner:read` and `planner:write`; a retired browser scope in an old app configuration is ignored during reconnect rather than granted. The account connection was successfully activated after the original audit.

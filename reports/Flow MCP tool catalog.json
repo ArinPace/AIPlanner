@@ -1,7 +1,7 @@
 {
   "endpoint": "https://flowgetapp.vercel.app/api/mcp",
-  "generatedAt": "2026-12-28T07:29:10.230Z",
-  "count": 93,
+  "generatedAt": "2026-12-28T20:03:45.246Z",
+  "count": 90,
   "tools": [
     {
       "name": "planner_gmail_accounts_read",
@@ -831,6 +831,7 @@
               "widgetReplanning",
               "version",
               "lists",
+              "agentModel",
               "subscriptionChats",
               "fileOrganization",
               "clientControl",
@@ -6355,100 +6356,6 @@
             "type": "oauth2",
             "scopes": [
               "planner:read"
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "name": "browser_open",
-      "description": "Open a short-lived Browser Use browser from your saved profile. Returns the live view for login if needed. Recordings off; usage costs apply. Always close after the check.",
-      "inputSchema": {
-        "type": "object",
-        "properties": {},
-        "$schema": "http://json-schema.org/draft-07/schema#"
-      },
-      "annotations": {
-        "readOnlyHint": false,
-        "destructiveHint": true,
-        "idempotentHint": false,
-        "openWorldHint": true
-      },
-      "execution": {
-        "taskSupport": "forbidden"
-      },
-      "_meta": {
-        "securitySchemes": [
-          {
-            "type": "oauth2",
-            "scopes": [
-              "browser:read"
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "name": "browser_read",
-      "description": "Navigate to an enabled source URL and read visible page text and links, including assignment frames. Reuses a tab for the same source. No clicks, form submissions or arbitrary JavaScript.",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "url": {
-            "type": "string",
-            "maxLength": 4000
-          },
-          "pageIndex": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 100
-          }
-        },
-        "$schema": "http://json-schema.org/draft-07/schema#"
-      },
-      "annotations": {
-        "readOnlyHint": true,
-        "destructiveHint": false,
-        "idempotentHint": true,
-        "openWorldHint": true
-      },
-      "execution": {
-        "taskSupport": "forbidden"
-      },
-      "_meta": {
-        "securitySchemes": [
-          {
-            "type": "oauth2",
-            "scopes": [
-              "browser:read"
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "name": "browser_close",
-      "description": "Save the cloud browser profile and stop the owned session after a check, ending browser charges.",
-      "inputSchema": {
-        "type": "object",
-        "properties": {},
-        "$schema": "http://json-schema.org/draft-07/schema#"
-      },
-      "annotations": {
-        "readOnlyHint": false,
-        "destructiveHint": true,
-        "idempotentHint": false,
-        "openWorldHint": true
-      },
-      "execution": {
-        "taskSupport": "forbidden"
-      },
-      "_meta": {
-        "securitySchemes": [
-          {
-            "type": "oauth2",
-            "scopes": [
-              "browser:read"
             ]
           }
         ]
