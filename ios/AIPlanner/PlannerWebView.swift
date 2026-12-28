@@ -422,7 +422,7 @@ struct PlannerWebView: UIViewRepresentable {
                             guard let text = body["text"] as? String, let chatId = body["chatId"] as? String, UUID(uuidString: chatId) != nil, !text.isEmpty, text.count <= 100000 else { throw NativeError("Choose a chat and enter a message.") }
                             relayOperationActive = true; defer { relayOperationActive = false }
                             attachRelayForRun()
-                            do { try await controller.send(text: text, chatId: chatId, files: body["files"] as? [[String: Any]] ?? [], providerURL: body["url"] as? String, workMode: body["work"] as? Bool == true, codexCloud: body["mode"] as? String == "codex-cloud", context: body["context"] as? String ?? "", turnId:body["turnId"] as? String) } catch { parkRelay(); throw error }
+                            do { try await controller.send(text: text, chatId: chatId, files: body["files"] as? [[String: Any]] ?? [], providerURL: body["url"] as? String, workMode: body["work"] as? Bool == true, codexCloud: body["mode"] as? String == "codex-cloud", context: body["context"] as? String ?? "", turnId:body["turnId"] as? String, conversationTitle:body["title"] as? String) } catch { parkRelay(); throw error }
                             replyHandler(["ok": true, "url": controller.conversationLink(chatId: chatId) as Any? ?? NSNull()], nil); return
                         }
                         if action == "chatGPTRelayStop" { try await controller.stopRelay(); parkRelay(); replyHandler(["ok": true], nil); return }
@@ -1513,6 +1513,10 @@ return {selectedModel:window.__plannerSelectedModel||'',sliders:ranges,summary:(
     const wait=async(read,message)=>{for(let i=0;i<100;i++){const value=read();if(value)return value;await new Promise(r=>setTimeout(r,100))}throw Error(message)};
     if(location.origin!=='https://chatgpt.com')throw Error('Open the signed-in ChatGPT session first.');
     const composer=()=>[...document.querySelectorAll('[data-codex-composer="true"][contenteditable="true"]')].find(visible);
+    if(!fresh){
+     if(!location.pathname.startsWith('/local/')||!composer())throw Error('The saved Codex conversation is not ready. No replacement chat was created.');
+     window.__plannerCodexCloud=true;return {codex:true,cloud:null};
+    }
     const label=n=>(n.getAttribute('aria-label')||n.innerText||'').trim();
     const nav=()=>[...document.querySelectorAll('button,a,[role="menuitem"],[role="menuitemradio"]')].find(n=>visible(n)&&(n.dataset.sidebarDestination==='builtin:codex'||/^Codex(?:\s+Build, debug, and ship)?$/i.test(label(n))));
     if(!composer()){
@@ -1854,7 +1858,7 @@ document.addEventListener('click',event=>capture(event.target.closest?.('a[href]
         pendingChat=chatId;loadedChat=chatId;pendingURL=target.path;baseline = -1;baselineReplyKey="";baselineReplyText="";lastText="";sawRunning=false;changedAt=Date();startedAt=Date()
         return ["url":target.absoluteString]
     }
-    func send(text: String, chatId: String, files: [[String: Any]] = [], providerURL: String? = nil, workMode: Bool = false, codexCloud: Bool = false, context: String = "", turnId:String? = nil) async throws {
+    func send(text: String, chatId: String, files: [[String: Any]] = [], providerURL: String? = nil, workMode: Bool = false, codexCloud: Bool = false, context: String = "", turnId:String? = nil, conversationTitle:String? = nil) async throws {
         guard pendingChat == nil else { throw NativeError("A ChatGPT reply is still pending. Open the session before retrying.") }
         let key = "chatgpt-conversation:" + account + ":" + chatId
         // Keep the same provider conversation across failures and app restarts.
@@ -1864,7 +1868,8 @@ document.addEventListener('click',event=>capture(event.target.closest?.('a[href]
             throw NativeError("The existing ChatGPT conversation link is not available yet. Open the session to recover it; no replacement conversation was created.")
         }
         let receipt = "[Planner relay receipt: " + UUID().uuidString + "]"
-        let text = receipt + "\n\n" + text
+        let title=(conversationTitle ?? "Main Chat").replacingOccurrences(of:"\n",with:" ").trimmingCharacters(in:.whitespacesAndNewlines)
+        let text = (codexCloud && stored == nil ? String(title.prefix(120)) + "\n\n" : "") + receipt + "\n\n" + text
         if codexCloud,let stored,!stored.path.hasPrefix("/local/"){throw NativeError("Flow requires a dedicated Codex Cloud conversation, not ChatGPT Work. No message was sent.")}
         traceRelay("project-start"); let project:URL? = codexCloud ? nil : try await ensureRelayProject(); traceRelay("project-ready")
         if let project, let stored, !Self.belongsToProject(stored, project: project) {

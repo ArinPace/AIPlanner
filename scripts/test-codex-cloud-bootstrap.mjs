@@ -27,6 +27,8 @@ try{
  await page.setContent('<div contenteditable="true" role="textbox">Ordinary Work chat</div>')
  await assert.rejects(prepare(),/product switcher is unavailable/)
  await page.goto('https://chatgpt.com/local/11111111-1111-4111-8111-111111111111')
+ await page.setContent('<div data-codex-composer="true" contenteditable="true"></div><button data-unused="true">ChatGPT</button>')
+ assert.deepEqual(await page.evaluate(async code=>await new (Object.getPrototypeOf(async function(){}).constructor)('fresh',code)(false),bootstrap),{codex:true,cloud:null},'Saved Codex URLs bypass all setup navigation')
  const receipt='[Planner relay receipt: 22222222-2222-4222-8222-222222222222]'
  await page.setContent(`<textarea></textarea><div data-turn-key="current"><div data-markdown-text-tone="user-message">${receipt}</div><div data-local-conversation-final-assistant="true"><div data-response-annotation-target="codex-answer" data-final-response="true"><div data-markdown-text-style="assistant-message">Cloud response</div><button aria-label="Read aloud"></button></div></div></div>`)
  const check=()=>page.evaluate(({code,receipt})=>{window.__plannerComposer=()=>document.querySelector('textarea');window.__plannerPendingPrompt=receipt;return eval(code)},{code:snapshot,receipt})

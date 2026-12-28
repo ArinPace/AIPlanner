@@ -27,7 +27,7 @@ export function toolResultsMessage(results:unknown[],turnId:string){
 
 // Recognize only our generated envelope, never a normal draft or credential form.
 export function unsentRelayRequest(text:string){
- if(!/^\[Planner relay receipt: [A-F0-9-]{36}\]/i.test(text))return null
+ if(!/^(?:[^\r\n]{1,120}\r?\n(?:\r?\n)?)?\[Planner relay receipt: [A-F0-9-]{36}\]/i.test(text))return null
  const turnId=[...text.matchAll(/Planner relay response ID: ([a-f0-9-]{36})\./ig)].at(-1)?.[1]
  // WebKit contenteditable can collapse blank paragraphs in restored drafts.
  const marker=[...text.matchAll(/(?:^|\r?\n)Current user request:[ \t]*\r?\n/g)].at(-1)

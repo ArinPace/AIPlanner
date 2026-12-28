@@ -250,7 +250,7 @@ export function SubscriptionChatView({username,active,sidebar,setSidebar}:{usern
     relayMessage=toolTurnMessage(prompt,turnId,setup.instructions)
    }
    setRelayPhase('Sending to ChatGPT…')
-   const sendPayload={action:'chatGPTRelaySend',mode:'codex-cloud',account:username,chatId:id,turnId,text:relayMessage,work:toolsEnabled,url:workspace?.chat.provider_url,files:attachments.map(({name,mime,size,data})=>({name,mime,size,data}))}
+   const sendPayload={action:'chatGPTRelaySend',mode:'codex-cloud',title:workspace?.chat.title||'Main Chat',account:username,chatId:id,turnId,text:relayMessage,work:toolsEnabled,url:workspace?.chat.provider_url,files:attachments.map(({name,mime,size,data})=>({name,mime,size,data}))}
    try{localStorage.setItem(activeRequestKey,JSON.stringify({turnId,chatId:id,prompt:savedPrompt}))}catch{/* Server receipt and native ticket remain available. */}
    try{submitted=await nativeRequest(sendPayload)}catch(error){
     if(!/unsent draft/i.test(error instanceof Error?error.message:''))throw error
