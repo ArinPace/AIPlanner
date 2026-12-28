@@ -544,7 +544,8 @@ struct PlannerWebView: UIViewRepresentable {
             webView.window?.windowScene?.sizeRestrictions?.minimumSize = CGSize(width: 960, height: 640)
             webView.window?.windowScene?.title = "Flow"
             webView.window?.windowScene?.titlebar?.titleVisibility = .hidden
-            webView.window?.windowScene?.titlebar?.toolbar = nil
+            webView.window?.windowScene?.titlebar?.toolbar = NSToolbar(identifier: "FlowToolbar")
+            webView.window?.windowScene?.titlebar?.toolbarStyle = .unified
             webView.window?.windowScene?.titlebar?.separatorStyle = .none
             #endif
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self, weak webView] in
