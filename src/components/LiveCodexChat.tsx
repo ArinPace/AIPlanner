@@ -1,14 +1,17 @@
 import {useEffect,useRef,useState} from 'react'
 import {nativeRequest} from '../lib/platform'
-export function LiveCodexChat({account,chatId,url,active,onSend}:{account:string;chatId?:string;url?:string|null;active:boolean;onSend:(text:string)=>boolean}){
+export function LiveCodexChat({account,chatId,url,active,onSend,onConnect}:{account:string;chatId?:string;url?:string|null;active:boolean;onSend:(text:string)=>boolean;onConnect:()=>void}){
  const host=useRef<HTMLDivElement>(null),send=useRef(onSend);send.current=onSend
+ const connect=useRef(onConnect);connect.current=onConnect
  const [error,setError]=useState('')
  useEffect(()=>{
   const listener=(event:Event)=>{const detail=(event as CustomEvent).detail;if(detail?.account===account&&detail?.chatId===chatId&&typeof detail.text==='string')send.current(detail.text)}
   // Native asks this synchronous function before handing a submitted draft over.
   const callback=(detail:{account:string;chatId:string;text:string})=>detail.account===account&&detail.chatId===chatId&&send.current(detail.text)
+  const openConnections=(event:Event)=>{const detail=(event as CustomEvent).detail;if(detail?.account===account&&detail?.chatId===chatId)connect.current()}
+  window.addEventListener('planner-live-chat-connect',openConnections)
   window.__plannerLiveSend=callback;window.addEventListener('planner-live-chat-send',listener)
-  return()=>{if(window.__plannerLiveSend===callback)delete window.__plannerLiveSend;window.removeEventListener('planner-live-chat-send',listener)}
+  return()=>{window.removeEventListener('planner-live-chat-connect',openConnections);if(window.__plannerLiveSend===callback)delete window.__plannerLiveSend;window.removeEventListener('planner-live-chat-send',listener)}
  },[account,chatId])
  useEffect(()=>{
   if(!active||!chatId||!url)return

@@ -255,6 +255,12 @@ struct PlannerWebView: UIViewRepresentable {
                 let controller = PlannerChatGPTPortal(account: account)
                 let nav = signInNavigationController(root: controller)
                 nav.modalPresentationStyle = .fullScreen
+                controller.onLiveConnect = { [weak self,weak controller] in
+                    guard let self,let chatId=controller?.loadedChat else{return}
+                    self.hideLiveChat()
+                    let payload:[String:Any] = ["account":account,"chatId":chatId]
+                    if let data=try? JSONSerialization.data(withJSONObject:payload),let json=String(data:data,encoding:.utf8){self.webView?.evaluateJavaScript("window.dispatchEvent(new CustomEvent('planner-live-chat-connect',{detail:"+json+"}))",completionHandler:nil)}
+                }
                 controller.onLiveSubmit = { [weak self,weak controller] text,reply in
                     guard let self,let controller,controller.pendingChat == nil,let chatId=controller.loadedChat,let web=self.webView else{reply(false);return}
                     let payload:[String:Any] = ["account":account,"chatId":chatId,"text":text]
@@ -1065,6 +1071,7 @@ struct PlannerWebView: UIViewRepresentable {
             }
         }
     }
+    var onLiveConnect:(()->Void)?
     var onLiveSubmit:((String,@escaping(Bool)->Void)->Void)?
     private var browserTopConstraint:NSLayoutConstraint?
     private var liveTopConstraint:NSLayoutConstraint?
@@ -1075,7 +1082,7 @@ struct PlannerWebView: UIViewRepresentable {
  const visible=n=>n&&n.getClientRects().length;
  const composer=()=>window.__plannerComposer?.();
  const style=document.createElement('style');style.id='planner-live-chat-style';
- style.textContent=`html[data-planner-live-chat] body{margin:0!important;overflow:hidden!important}html[data-planner-live-chat] [data-planner-live-hidden]{display:none!important}html[data-planner-live-chat] [data-planner-live-path]{display:contents!important}html[data-planner-live-chat] [data-planner-live-root]{position:fixed!important;inset:0!important;width:100%!important;max-width:none!important;min-width:0!important;height:100dvh!important;margin:0!important;transform:none!important;flex:1!important}html[data-planner-live-chat] [data-planner-live-user]{font-size:0!important;line-height:0!important}html[data-planner-live-chat] [data-planner-live-user] *{font-size:0!important;line-height:0!important}html[data-planner-live-chat] [data-planner-live-user]::after{content:attr(data-planner-live-user);font-size:16px;line-height:1.5;white-space:pre-wrap}html[data-planner-live-chat] [data-planner-live-internal]{height:0!important;min-height:0!important;margin:0!important;padding:0!important;overflow:hidden!important;opacity:0!important;pointer-events:none!important}`;
+ style.textContent=`html[data-planner-live-chat] [data-planner-live-flow-plus]{color:#93b4ff!important;background:#252e40!important;border-radius:50%!important}html[data-planner-live-chat] body{margin:0!important;overflow:hidden!important}html[data-planner-live-chat] [data-planner-live-hidden]{display:none!important}html[data-planner-live-chat] [data-planner-live-path]{display:contents!important}html[data-planner-live-chat] [data-planner-live-root]{position:fixed!important;inset:0!important;width:100%!important;max-width:none!important;min-width:0!important;height:100dvh!important;margin:0!important;transform:none!important;flex:1!important}html[data-planner-live-chat] [data-planner-live-user]{font-size:0!important;line-height:0!important}html[data-planner-live-chat] [data-planner-live-user] *{font-size:0!important;line-height:0!important}html[data-planner-live-chat] [data-planner-live-user]::after{content:attr(data-planner-live-user);font-size:16px;line-height:1.5;white-space:pre-wrap}html[data-planner-live-chat] [data-planner-live-internal]{height:0!important;min-height:0!important;margin:0!important;padding:0!important;overflow:hidden!important;opacity:0!important;pointer-events:none!important}`;
  const rawText=n=>n.innerText||n.textContent||'';
  function apply(){
   frame=0;if(!enabled)return;
@@ -1084,6 +1091,9 @@ struct PlannerWebView: UIViewRepresentable {
   const root=box.closest('main')||[...document.querySelectorAll('main')].find(visible);if(!root)return;
   root.querySelectorAll(':scope > header,:scope > [role=banner]').forEach(n=>n.setAttribute('data-planner-live-hidden',''));
   document.documentElement.dataset.plannerLiveChat='true';root.setAttribute('data-planner-live-root','');
+  const plus=[...root.querySelectorAll('button')].find(n=>n.hasAttribute('data-planner-live-flow-plus')||/^(Add files and more|Attach files|Add photos & files|Add content)$/i.test(n.getAttribute('aria-label')||'')||n.dataset.testid==='composer-plus-btn'||n.querySelector('use[href*="codex-icon-plus"]'));
+  if(plus){if(!plus.hasAttribute('data-planner-live-flow-plus'))plus.setAttribute('data-planner-live-flow-plus',JSON.stringify({label:plus.getAttribute('aria-label'),title:plus.getAttribute('title')}));plus.setAttribute('aria-label','Connect sites with Flow');plus.setAttribute('title','Connect sites with Flow');}
+
   let node=root;
   while(node.parentElement&&node.parentElement!==document.documentElement){
    for(const sibling of node.parentElement.children){
@@ -1127,10 +1137,12 @@ struct PlannerWebView: UIViewRepresentable {
  document.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing&&composer()?.contains(event.target))void submit(event)},true);
  document.addEventListener('click',event=>{
   const button=event.target.closest?.('button');if(!button||button.disabled)return;
+  if(enabled&&event.isTrusted&&button.hasAttribute('data-planner-live-flow-plus')){event.preventDefault();event.stopImmediatePropagation();void window.webkit.messageHandlers.plannerLiveChat.postMessage({action:'connections'});return;}
+
   const box=composer();if(!box?.closest('main')?.contains(button)||button.closest('[role=dialog],[role=alertdialog]'))return;
   if(['send-button','composer-submit-button'].includes(button.dataset.testid)||/^(Send|Send prompt|Send message|Submit)$/i.test(button.getAttribute('aria-label')||button.title||button.innerText||''))void submit(event);
  },true);
- window.__plannerLiveSurface={start(){enabled=true;window.__plannerCodexCloud=location.pathname.startsWith('/local/');if(!observer){observer=new MutationObserver(schedule);observer.observe(document.documentElement,{childList:true,subtree:true,characterData:true})}schedule();return true},stop(){enabled=false;observer?.disconnect();observer=null;if(frame)cancelAnimationFrame(frame);frame=0;delete document.documentElement.dataset.plannerLiveChat;document.querySelectorAll('[data-planner-live-hidden],[data-planner-live-path],[data-planner-live-root],[data-planner-live-user],[data-planner-live-internal]').forEach(n=>{for(const name of [...n.attributes].map(a=>a.name).filter(n=>n.startsWith('data-planner-live-')))n.removeAttribute(name)});return true}};
+ window.__plannerLiveSurface={start(){enabled=true;window.__plannerCodexCloud=location.pathname.startsWith('/local/');if(!observer){observer=new MutationObserver(schedule);observer.observe(document.documentElement,{childList:true,subtree:true,characterData:true})}schedule();return true},stop(){enabled=false;observer?.disconnect();observer=null;if(frame)cancelAnimationFrame(frame);frame=0;delete document.documentElement.dataset.plannerLiveChat;document.querySelectorAll('[data-planner-live-flow-plus]').forEach(n=>{try{const original=JSON.parse(n.getAttribute('data-planner-live-flow-plus'));for(const [key,value] of Object.entries({'aria-label':original.label,title:original.title})){if(value===null)n.removeAttribute(key);else n.setAttribute(key,value)}}catch{}n.removeAttribute('data-planner-live-flow-plus')});document.querySelectorAll('[data-planner-live-hidden],[data-planner-live-path],[data-planner-live-root],[data-planner-live-user],[data-planner-live-internal]').forEach(n=>{for(const name of [...n.attributes].map(a=>a.name).filter(n=>n.startsWith('data-planner-live-')))n.removeAttribute(name)});return true}};
  return window.__plannerLiveSurface.start();
 })()
 """#
@@ -2416,7 +2428,9 @@ private final class PlannerRelayBlobBridge: NSObject, WKScriptMessageHandlerWith
         Task { @MainActor in
             guard let owner else{replyHandler(nil,"Download session closed.");return}
             if message.name == "plannerLiveChat" {
-                guard owner.liveEmbedded,message.frameInfo.isMainFrame,message.frameInfo.securityOrigin.host == "chatgpt.com",owner.browser.url?.path.hasPrefix("/local/") == true,let body=message.body as? [String:Any],let text=body["text"] as? String,!text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty,text.count<=10000,let submit=owner.onLiveSubmit else{replyHandler(false,nil);return}
+                guard owner.liveEmbedded,message.frameInfo.isMainFrame,message.frameInfo.securityOrigin.host == "chatgpt.com",owner.browser.url?.path.hasPrefix("/local/") == true,let body=message.body as? [String:Any] else{replyHandler(false,nil);return}
+                if body["action"] as? String == "connections" {owner.onLiveConnect?();replyHandler(true,nil);return}
+                guard let text=body["text"] as? String,!text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty,text.count<=10000,let submit=owner.onLiveSubmit else{replyHandler(false,nil);return}
                 submit(text){accepted in replyHandler(accepted,nil)};return
             }
             owner.captureBlobDownload(message,reply:replyHandler)
