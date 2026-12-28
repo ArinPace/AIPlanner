@@ -1075,13 +1075,14 @@ struct PlannerWebView: UIViewRepresentable {
  const visible=n=>n&&n.getClientRects().length;
  const composer=()=>window.__plannerComposer?.();
  const style=document.createElement('style');style.id='planner-live-chat-style';
- style.textContent=`html[data-planner-live-chat] body{margin:0!important;overflow:hidden!important}html[data-planner-live-chat] [data-planner-live-hidden]{display:none!important}html[data-planner-live-chat] [data-planner-live-path]{display:contents!important}html[data-planner-live-chat] [data-planner-live-root]{position:fixed!important;inset:0!important;width:100%!important;max-width:none!important;min-width:0!important;height:100dvh!important;margin:0!important;transform:none!important;flex:1!important}html[data-planner-live-chat] [data-planner-live-user]{font-size:0!important;line-height:0!important}html[data-planner-live-chat] [data-planner-live-user] *{font-size:0!important;line-height:0!important}html[data-planner-live-chat] [data-planner-live-user]::after{content:attr(data-planner-live-user);font-size:16px;line-height:1.5;white-space:pre-wrap}html[data-planner-live-chat] [data-planner-live-internal]{height:0!important;min-height:0!important;overflow:hidden!important;opacity:0!important;pointer-events:none!important}`;
+ style.textContent=`html[data-planner-live-chat] body{margin:0!important;overflow:hidden!important}html[data-planner-live-chat] [data-planner-live-hidden]{display:none!important}html[data-planner-live-chat] [data-planner-live-path]{display:contents!important}html[data-planner-live-chat] [data-planner-live-root]{position:fixed!important;inset:0!important;width:100%!important;max-width:none!important;min-width:0!important;height:100dvh!important;margin:0!important;transform:none!important;flex:1!important}html[data-planner-live-chat] [data-planner-live-user]{font-size:0!important;line-height:0!important}html[data-planner-live-chat] [data-planner-live-user] *{font-size:0!important;line-height:0!important}html[data-planner-live-chat] [data-planner-live-user]::after{content:attr(data-planner-live-user);font-size:16px;line-height:1.5;white-space:pre-wrap}html[data-planner-live-chat] [data-planner-live-internal]{height:0!important;min-height:0!important;margin:0!important;padding:0!important;overflow:hidden!important;opacity:0!important;pointer-events:none!important}`;
  const rawText=n=>n.innerText||n.textContent||'';
  function apply(){
   frame=0;if(!enabled)return;
   if(!style.isConnected)document.head.append(style);
   const box=composer();if(!box)return;
   const root=box.closest('main')||[...document.querySelectorAll('main')].find(visible);if(!root)return;
+  root.querySelectorAll(':scope > header,:scope > [role=banner]').forEach(n=>n.setAttribute('data-planner-live-hidden',''));
   document.documentElement.dataset.plannerLiveChat='true';root.setAttribute('data-planner-live-root','');
   let node=root;
   while(node.parentElement&&node.parentElement!==document.documentElement){
@@ -1093,7 +1094,7 @@ struct PlannerWebView: UIViewRepresentable {
    node=node.parentElement;if(node!==document.body)node.setAttribute('data-planner-live-path','');
   }
   for(const n of document.querySelectorAll('[data-message-author-role="user"],[data-markdown-text-tone="user-message"]')){
-   const text=rawText(n);if(!text.includes('[Planner relay receipt:')){n.removeAttribute('data-planner-live-user');n.removeAttribute('data-planner-live-internal');continue;}
+   const text=rawText(n);if(text.includes('[Planner relay receipt:')&&text.includes('Set up this dedicated Flow planner conversation.')){const row=n.closest('[data-turn-key],article,li');if(row)row.setAttribute('data-planner-live-internal','')}if(!text.includes('[Planner relay receipt:')){n.removeAttribute('data-planner-live-user');n.removeAttribute('data-planner-live-internal');continue;}
    const marker='Current user request:',start=text.lastIndexOf(marker);
    const prompt=start>=0?text.slice(start+marker.length).split(/\n\s*(?:File delivery \(only when returning requested files\):|Planner relay response ID:)/)[0].trim():'';
    if(prompt&&!/^Planner tool results|^Your last app-tool batch/.test(prompt))n.setAttribute('data-planner-live-user',prompt);
@@ -1126,6 +1127,7 @@ struct PlannerWebView: UIViewRepresentable {
  document.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing&&composer()?.contains(event.target))void submit(event)},true);
  document.addEventListener('click',event=>{
   const button=event.target.closest?.('button');if(!button||button.disabled)return;
+  const box=composer();if(!box?.closest('main')?.contains(button)||button.closest('[role=dialog],[role=alertdialog]'))return;
   if(['send-button','composer-submit-button'].includes(button.dataset.testid)||/^(Send|Send prompt|Send message|Submit)$/i.test(button.getAttribute('aria-label')||button.title||button.innerText||''))void submit(event);
  },true);
  window.__plannerLiveSurface={start(){enabled=true;window.__plannerCodexCloud=location.pathname.startsWith('/local/');if(!observer){observer=new MutationObserver(schedule);observer.observe(document.documentElement,{childList:true,subtree:true,characterData:true})}schedule();return true},stop(){enabled=false;observer?.disconnect();observer=null;if(frame)cancelAnimationFrame(frame);frame=0;delete document.documentElement.dataset.plannerLiveChat;document.querySelectorAll('[data-planner-live-hidden],[data-planner-live-path],[data-planner-live-root],[data-planner-live-user],[data-planner-live-internal]').forEach(n=>{for(const name of [...n.attributes].map(a=>a.name).filter(n=>n.startsWith('data-planner-live-')))n.removeAttribute(name)});return true}};
