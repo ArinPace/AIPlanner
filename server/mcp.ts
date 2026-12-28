@@ -1,3 +1,4 @@
+import {registerWorkspaceManagement} from './mcp-workspace-management.js'
 import {saveAgentNote} from './note-reconcile.js'
 import {gmailAccountSchema,readGmailAccounts,reportGmailAccount} from './chat-app-accounts.js'
 import {readPlanning} from './planning.js'
@@ -62,7 +63,7 @@ async function saveFiles(username: string, state: FilesState, revision: number, 
 }
 
 export function createPlannerMcp(username: string, scopes: string[],vmLocalDrafts=false) {
-  const server = new McpServer({name:'ai-planner',version:'1.1.0'},{instructions:instructions+' At the start of every conversation or scheduled run, read planner_instructions_read and apply this account’s current shared instructions, including when resuming an older conversation. Read planner_capabilities for the complete current app guide, tool map and limitations. planner_bulk_update_items supports atomic multi-item edits; planner_delete_events and planner_delete_tags handle explicitly requested calendar removal; planner_chats_read/planner_chat_messages/planner_manage_chats provide agent chat management. Always read back saved changes.'})
+  const server = new McpServer({name:'ai-planner',version:'1.2.0'},{instructions:instructions+' At the start of every conversation or scheduled run, read planner_instructions_read and apply this account’s current shared instructions, including when resuming an older conversation. Read planner_capabilities for the complete current app guide, tool map and limitations. planner_bulk_update_items supports atomic multi-item edits; planner_delete_events and planner_delete_tags handle explicitly requested calendar removal; planner_chats_read/planner_chat_messages/planner_manage_chats provide agent chat management. Always read back saved changes.'})
   function add(name: string, description: string, schema: z.ZodRawShape, scope: string, readOnly: boolean, execute: (args: any)=>Promise<unknown>) {
     server.registerTool(name,{description,inputSchema:schema,annotations:{readOnlyHint:readOnly,destructiveHint:!readOnly,idempotentHint:readOnly,openWorldHint:name.startsWith('browser_')},_meta:{securitySchemes:[{type:'oauth2',scopes:[scope]}]}},async args=>{
       if (!scopes.includes(scope)) return {isError:true,content:[{type:'text',text:`Reconnect the planner with ${scope} permission.`}],_meta:{'mcp/www_authenticate':[`Bearer resource_metadata="${MCP_ORIGIN}/.well-known/oauth-protected-resource", scope="${scope}"`]}}
@@ -79,6 +80,7 @@ export function createPlannerMcp(username: string, scopes: string[],vmLocalDraft
   add('planner_tutor_sync','Reconcile Tutor chats with active subject folders. Creates chats for new folder IDs and archives finished/moved subjects while retaining their history. Never silently restores deleted or manually archived chats. A missing Subjects root is reported, not treated as a completed term.',{},'planner:write',false,async()=> (await import('./vm-tutor.js')).syncTutorChats(username))
   add('planner_subject_rollover_read','Read the actual next one-time subject turnover, its official date evidence and version. This is independent of regular daily reviews.',{},'planner:read',true,async()=> (await import('./subject-rollover.js')).readSubjectRollover(username))
   add('planner_subject_rollover_schedule','Book the next one-time subject turnover after researching official term/course dates. Always replace it with the following turnover or an evidence-based retry during each execution. Pass runAt null only when the user wants to disable it. Preserves daily review times.',{expectedRevision:z.number().int().nonnegative(),runAt:iso.nullable(),basis:z.string().min(1).max(4000),sources:z.array(z.string().url()).min(1).max(10)},'planner:write',false,async args=> (await import('./subject-rollover.js')).scheduleSubjectRollover(username,args))
+  registerWorkspaceManagement(add,username)
   registerMcpFileTools(add,username)
   registerPlannerControls(add,username)
   registerAppSettingsTools(add,username)

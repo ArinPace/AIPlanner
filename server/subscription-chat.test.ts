@@ -12,6 +12,8 @@ test('subscription workspace is fresh and owner-scoped; never touches Agent jobs
   assert(!['planner_vm_jobs','planner_vm_hosts','planner_device_chats','planner_chat_web_relay'].includes(table||''),'New Chat cannot access VM jobs or legacy Chat data')
   if(req.method==='GET')assert.equal(url.searchParams.get('username'),'eq.owner')
   if(table==='planner_vm_settings')return Response.json({sources:[],google_account_id:null})
+  if(table==='planner_chat_app_accounts'||table==='planner_source_health')return Response.json([])
+  if(table==='planner_mcp_tokens')return Response.json([])
   if(table==='planner_google_accounts')return Response.json([])
   if(table==='planner_subscription_messages'||table==='planner_subscription_attempts')return Response.json([])
   if(table==='planner_subscription_chats'){

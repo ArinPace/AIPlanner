@@ -8,7 +8,7 @@ export async function prepareCodexChat(options:{account:string;chatId:string;tit
  let result:Status
  if(options.pending){result=await request({action:'chatGPTRelayResume',account,chatId,turnId:pending.turnId,url:pending.url||options.url})}
  else{
-  result=await request({action:'chatGPTRelaySend',mode:'codex-cloud',account,chatId,turnId:pending.turnId,title:options.title,text:'Set up this dedicated Flow planner conversation. Use “'+options.title+'” as its title. Planner will supply its current integration instructions and each user request in later messages. Do not browse websites, request sign-in, run tools, change Planner data, or begin any reviews during setup. Reply only READY.',context:'',work:true})
+  result=await request({action:'chatGPTRelaySend',mode:'codex-cloud',account,chatId,turnId:pending.turnId,title:options.title,direct:true,text:options.title+'\n\nSet up this dedicated Flow planner conversation. Use the connected Flow Planner MCP app for requested Planner data reads and edits; discover its tools rather than requesting a custom relay format. If it is not connected, say so when a Planner action is requested. Do not browse, run tools or change data during setup. Reply only READY.',context:'',work:true})
   savePending(pending)
  }
  let bound:string|undefined

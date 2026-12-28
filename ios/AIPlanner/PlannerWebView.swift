@@ -261,18 +261,13 @@ struct PlannerWebView: UIViewRepresentable {
                     let payload:[String:Any] = ["account":account,"chatId":chatId]
                     if let data=try? JSONSerialization.data(withJSONObject:payload),let json=String(data:data,encoding:.utf8){self.webView?.evaluateJavaScript("window.dispatchEvent(new CustomEvent('planner-live-chat-connect',{detail:"+json+"}))",completionHandler:nil)}
                 }
-                controller.onLiveSubmit = { [weak self,weak controller] text,reply in
-                    guard let self,let controller,controller.pendingChat == nil,let chatId=controller.loadedChat,let web=self.webView else{reply(false);return}
-                    let payload:[String:Any] = ["account":account,"chatId":chatId,"text":text]
-                    guard let data=try? JSONSerialization.data(withJSONObject:payload),let json=String(data:data,encoding:.utf8) else{reply(false);return}
-                    web.evaluateJavaScript("window.__plannerLiveSend?.("+json+")===true"){value,_ in reply(value as? Bool == true)}
-                }
                 controller.onClose = { [weak self, weak nav, weak controller] in
                     let gmail = controller?.gmailAccountManagement == true
                     let emails = controller?.gmailObservedAccounts ?? []
                     controller?.gmailAccountManagement = false
                     nav?.dismiss(animated: true) {
                         self?.parkRelay()
+                        self?.webView?.evaluateJavaScript("window.dispatchEvent(new Event('planner-native-session-closed'))",completionHandler:nil)
                         if gmail, let data=try? JSONSerialization.data(withJSONObject:emails), let json=String(data:data,encoding:.utf8) { self?.webView?.evaluateJavaScript("window.dispatchEvent(new CustomEvent('planner-gmail-accounts-closed',{detail:{emails:"+json+"}}))", completionHandler:nil) }
                     }
                 }
@@ -404,7 +399,7 @@ struct PlannerWebView: UIViewRepresentable {
                         guard let account = body["account"] as? String, let value = body["settings"], JSONSerialization.isValidJSONObject(value) else { throw NativeError("Missing notification settings.") }
                         let options = try JSONDecoder().decode(TaskNotificationOptions.self, from: JSONSerialization.data(withJSONObject: value))
                         try await PlannerTaskNotifications.shared.configure(account: account, options: options)
-                    case "chatGPTLiveChat", "chatGPTPortal", "chatGPTGmailAccounts", "chatGPTSiteSignIn", "chatGPTRelayStatus", "chatGPTRelaySend", "chatGPTRelayResume", "chatGPTRelayStop", "chatGPTRelayDraft", "chatGPTRelayClearDraft", "chatGPTRelayDownload", "chatGPTRelayMirror", "chatGPTRelayModel", "chatGPTRelayFind":
+                    case "chatGPTMCPSettings", "chatGPTLiveChat", "chatGPTPortal", "chatGPTGmailAccounts", "chatGPTSiteSignIn", "chatGPTRelayStatus", "chatGPTRelaySend", "chatGPTRelayResume", "chatGPTRelayStop", "chatGPTRelayDraft", "chatGPTRelayClearDraft", "chatGPTRelayDownload", "chatGPTRelayMirror", "chatGPTRelayModel", "chatGPTRelayFind":
                         guard let account = body["account"] as? String else { throw NativeError("Sign into Planner first.") }
                         let controller = try relay(account: account)
                         if action == "chatGPTLiveChat" {
@@ -458,7 +453,7 @@ struct PlannerWebView: UIViewRepresentable {
                             guard let text = body["text"] as? String, let chatId = body["chatId"] as? String, UUID(uuidString: chatId) != nil, !text.isEmpty, text.count <= 100000 else { throw NativeError("Choose a chat and enter a message.") }
                             relayOperationActive = true; defer { relayOperationActive = false }
                             attachRelayForRun()
-                            do { try await controller.send(text: text, chatId: chatId, files: body["files"] as? [[String: Any]] ?? [], providerURL: body["url"] as? String, workMode: body["work"] as? Bool == true, codexCloud: body["mode"] as? String == "codex-cloud", context: body["context"] as? String ?? "", turnId:body["turnId"] as? String, conversationTitle:body["title"] as? String) } catch { parkRelay(); throw error }
+                            do { try await controller.send(text: text, chatId: chatId, files: body["files"] as? [[String: Any]] ?? [], providerURL: body["url"] as? String, workMode: body["work"] as? Bool == true, codexCloud: body["mode"] as? String == "codex-cloud", context: body["context"] as? String ?? "", turnId:body["turnId"] as? String, conversationTitle:body["title"] as? String,direct:body["direct"] as? Bool == true) } catch { parkRelay(); throw error }
                             replyHandler(["ok": true, "url": controller.conversationLink(chatId: chatId) as Any? ?? NSNull()], nil); return
                         }
                         if action == "chatGPTRelayStop" { try await controller.stopRelay(); parkRelay(); replyHandler(["ok": true], nil); return }
@@ -466,6 +461,11 @@ struct PlannerWebView: UIViewRepresentable {
                         guard let parent = webView?.window?.rootViewController, let portal = chatGPTPortal else { throw NativeError("The ChatGPT session is unavailable.") }
                         if parent.presentedViewController === portal { replyHandler(["ok":true,"alreadyOpen":true],nil);return }
                         guard parent.presentedViewController == nil else { throw NativeError("Close the current menu first.") }
+                        if action == "chatGPTMCPSettings" {
+                            guard !relayOperationActive,controller.pendingChat == nil else{throw NativeError("Finish the current reply before connecting Planner MCP.")}
+                            controller.endSiteSignIn()
+                            controller.browser.load(URLRequest(url:URL(string:"https://chatgpt.com/settings/plugins-settings")!,cachePolicy:.reloadIgnoringLocalCacheData))
+                        }
                         if action == "chatGPTGmailAccounts" {
                             guard !relayOperationActive else { throw NativeError("Wait for the current ChatGPT request to finish.") }
                             try controller.openGmailAccounts()
@@ -1072,7 +1072,6 @@ struct PlannerWebView: UIViewRepresentable {
         }
     }
     var onLiveConnect:(()->Void)?
-    var onLiveSubmit:((String,@escaping(Bool)->Void)->Void)?
     private var browserTopConstraint:NSLayoutConstraint?
     private var liveTopConstraint:NSLayoutConstraint?
     private static let liveChatScript = #"""
@@ -1104,7 +1103,7 @@ struct PlannerWebView: UIViewRepresentable {
    node=node.parentElement;if(node!==document.body)node.setAttribute('data-planner-live-path','');
   }
   for(const n of document.querySelectorAll('[data-message-author-role="user"],[data-markdown-text-tone="user-message"]')){
-   const text=rawText(n);if(text.includes('[Planner relay receipt:')&&text.includes('Set up this dedicated Flow planner conversation.')){const row=n.closest('[data-turn-key],article,li');if(row)row.setAttribute('data-planner-live-internal','')}if(!text.includes('[Planner relay receipt:')){n.removeAttribute('data-planner-live-user');n.removeAttribute('data-planner-live-internal');continue;}
+   const text=rawText(n);if(text.includes('Set up this dedicated Flow planner conversation.')){const row=n.closest('[data-turn-key],article,li');if(row)row.setAttribute('data-planner-live-internal','');n.setAttribute('data-planner-live-internal','');continue;}if(!text.includes('[Planner relay receipt:')){n.removeAttribute('data-planner-live-user');n.removeAttribute('data-planner-live-internal');continue;}
    const marker='Current user request:',start=text.lastIndexOf(marker);
    const prompt=start>=0?text.slice(start+marker.length).split(/\n\s*(?:File delivery \(only when returning requested files\):|Planner relay response ID:)/)[0].trim():'';
    if(prompt&&!/^Planner tool results|^Your last app-tool batch/.test(prompt))n.setAttribute('data-planner-live-user',prompt);
@@ -1112,35 +1111,15 @@ struct PlannerWebView: UIViewRepresentable {
   }
   for(const n of document.querySelectorAll('[data-message-author-role="assistant"],[data-markdown-text-style="assistant-message"]')){
    const previous=[...document.querySelectorAll('[data-message-author-role="user"],[data-markdown-text-tone="user-message"]')].filter(user=>user.compareDocumentPosition(n)&Node.DOCUMENT_POSITION_FOLLOWING).at(-1);
-   const setup=previous&&rawText(previous).includes('[Planner relay receipt:')&&rawText(previous).includes('Set up this dedicated Flow planner conversation.');
+   const setup=previous&&rawText(previous).includes('Set up this dedicated Flow planner conversation.');
    if(setup||rawText(n).includes('PLANNER_TOOL_REQUEST'))n.setAttribute('data-planner-live-internal','');else n.removeAttribute('data-planner-live-internal');
   }
  }
  const schedule=()=>{if(enabled&&!frame)frame=requestAnimationFrame(apply)};
- const text=box=>window.__plannerComposerText?.(box)??(box?.value||box?.innerText||'');
- function insert(box,value){
-  window.__plannerRelayEditing=true;
-  try{box.focus({preventScroll:true});if(box.tagName==='TEXTAREA')Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(box,value);else{document.getSelection().selectAllChildren(box);document.execCommand('delete');if(value)document.execCommand('insertText',false,value)}box.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:value?'insertText':'deleteContentBackward',data:value||null}));}
-  finally{window.__plannerRelayEditing=false}
- }
- async function submit(event){
-  if(!enabled||!event.isTrusted||window.__plannerLiveBypass||window.__plannerRelayEditing||submitting)return;
-  const box=composer(),value=text(box);if(!value.trim())return;
-  event.preventDefault();event.stopImmediatePropagation();submitting=true;
-  try{
-   insert(box,'');
-   const accepted=await window.webkit.messageHandlers.plannerLiveChat.postMessage({text:value});
-   if(!accepted&&text(box)==='')insert(box,value);
-  }catch{if(text(box)==='')insert(box,value)}finally{submitting=false}
- }
- document.addEventListener('submit',event=>{if(event.target.contains(composer()))void submit(event)},true);
- document.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing&&composer()?.contains(event.target))void submit(event)},true);
  document.addEventListener('click',event=>{
   const button=event.target.closest?.('button');if(!button||button.disabled)return;
   if(enabled&&event.isTrusted&&button.hasAttribute('data-planner-live-flow-plus')){event.preventDefault();event.stopImmediatePropagation();void window.webkit.messageHandlers.plannerLiveChat.postMessage({action:'connections'});return;}
 
-  const box=composer();if(!box?.closest('main')?.contains(button)||button.closest('[role=dialog],[role=alertdialog]'))return;
-  if(['send-button','composer-submit-button'].includes(button.dataset.testid)||/^(Send|Send prompt|Send message|Submit)$/i.test(button.getAttribute('aria-label')||button.title||button.innerText||''))void submit(event);
  },true);
  window.__plannerLiveSurface={start(){enabled=true;window.__plannerCodexCloud=location.pathname.startsWith('/local/');if(!observer){observer=new MutationObserver(schedule);observer.observe(document.documentElement,{childList:true,subtree:true,characterData:true})}schedule();return true},stop(){enabled=false;observer?.disconnect();observer=null;if(frame)cancelAnimationFrame(frame);frame=0;delete document.documentElement.dataset.plannerLiveChat;document.querySelectorAll('[data-planner-live-flow-plus]').forEach(n=>{try{const original=JSON.parse(n.getAttribute('data-planner-live-flow-plus'));for(const [key,value] of Object.entries({'aria-label':original.label,title:original.title})){if(value===null)n.removeAttribute(key);else n.setAttribute(key,value)}}catch{}n.removeAttribute('data-planner-live-flow-plus')});document.querySelectorAll('[data-planner-live-hidden],[data-planner-live-path],[data-planner-live-root],[data-planner-live-user],[data-planner-live-internal]').forEach(n=>{for(const name of [...n.attributes].map(a=>a.name).filter(n=>n.startsWith('data-planner-live-')))n.removeAttribute(name)});return true}};
  return window.__plannerLiveSurface.start();
@@ -2001,7 +1980,7 @@ document.addEventListener('click',event=>capture(event.target.closest?.('a[href]
         pendingChat=chatId;loadedChat=chatId;pendingURL=target.path;baseline = -1;baselineReplyKey="";baselineReplyText="";lastText="";sawRunning=false;changedAt=Date();startedAt=Date()
         return ["url":target.absoluteString]
     }
-    func send(text: String, chatId: String, files: [[String: Any]] = [], providerURL: String? = nil, workMode: Bool = false, codexCloud: Bool = false, context: String = "", turnId:String? = nil, conversationTitle:String? = nil) async throws {
+    func send(text: String, chatId: String, files: [[String: Any]] = [], providerURL: String? = nil, workMode: Bool = false, codexCloud: Bool = false, context: String = "", turnId:String? = nil, conversationTitle:String? = nil,direct:Bool = false) async throws {
         guard pendingChat == nil else { throw NativeError("A ChatGPT reply is still pending. Open the session before retrying.") }
         let key = "chatgpt-conversation:" + account + ":" + chatId
         // Keep the same provider conversation across failures and app restarts.
@@ -2010,9 +1989,9 @@ document.addEventListener('click',event=>capture(event.target.closest?.('a[href]
         guard stored != nil || !UserDefaults.standard.bool(forKey: startedKey) else {
             throw NativeError("The existing ChatGPT conversation link is not available yet. Open the session to recover it; no replacement conversation was created.")
         }
-        let receipt = "[Planner relay receipt: " + UUID().uuidString + "]"
+        let receipt = direct ? text : "[Planner relay receipt: " + UUID().uuidString + "]"
         let title=(conversationTitle ?? "Main Chat").replacingOccurrences(of:"\n",with:" ").trimmingCharacters(in:.whitespacesAndNewlines)
-        let text = (codexCloud && stored == nil ? String(title.prefix(120)) + "\n\n" : "") + receipt + "\n\n" + text
+        let text = direct ? text : (codexCloud && stored == nil ? String(title.prefix(120)) + "\n\n" : "") + receipt + "\n\n" + text
         if codexCloud,let stored,!stored.path.hasPrefix("/local/"){throw NativeError("Flow requires a dedicated Codex Cloud conversation, not ChatGPT Work. No message was sent.")}
         traceRelay("project-start"); let project:URL? = codexCloud ? nil : try await ensureRelayProject(); traceRelay("project-ready")
         if let project, let stored, !Self.belongsToProject(stored, project: project) {
@@ -2430,8 +2409,7 @@ private final class PlannerRelayBlobBridge: NSObject, WKScriptMessageHandlerWith
             if message.name == "plannerLiveChat" {
                 guard owner.liveEmbedded,message.frameInfo.isMainFrame,message.frameInfo.securityOrigin.host == "chatgpt.com",owner.browser.url?.path.hasPrefix("/local/") == true,let body=message.body as? [String:Any] else{replyHandler(false,nil);return}
                 if body["action"] as? String == "connections" {owner.onLiveConnect?();replyHandler(true,nil);return}
-                guard let text=body["text"] as? String,!text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty,text.count<=10000,let submit=owner.onLiveSubmit else{replyHandler(false,nil);return}
-                submit(text){accepted in replyHandler(accepted,nil)};return
+                replyHandler(false,nil);return
             }
             owner.captureBlobDownload(message,reply:replyHandler)
         }

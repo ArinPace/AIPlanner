@@ -7,7 +7,7 @@ const key=(username:string,kind:string)=>username+':'+kind
 // transcript cache (including caches written before Chat/Agent were separated).
 export function chatDisplayValue<T>(kind:string,value:T):T{
  if(kind!=='subscription-main'||!value||typeof value!=='object')return value
- const {sites: _sites,google: _google,gmailAccounts: _gmailAccounts,...display}=value as Record<string,unknown>
+ const {sites: _sites,google: _google,gmailAccounts: _gmailAccounts,plannerMcp: _plannerMcp,...display}=value as Record<string,unknown>
  return display as T
 }
 async function store<T>(mode:IDBTransactionMode,run:(s:IDBObjectStore)=>IDBRequest<T>):Promise<T>{
