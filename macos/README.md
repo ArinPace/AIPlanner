@@ -10,4 +10,4 @@ The iPhone target still builds its widgets and focus-monitor extensions. Catalys
 
 The ChatGPT session browser has Back and Return to ChatGPT (home) controls so choosing the wrong sign-in provider does not trap the session. Both preserve the existing website store; navigation is blocked during an active reply. The macOS app menu is named Flow.
 
-The Mac main window hides its separate title bar and puts the compact Planner toolbar beside the native window controls. A reserved left inset keeps web controls clear of Close/Minimize/Zoom; other platforms retain their existing toolbar layouts.
+The Mac main window hides its separate title bar and uses a small AppKit bundle to position the actual system window controls beside the web toolbar. The control group passes mouse events through empty space; no native toolbar overlays the web buttons. Controls return to their system parent during full-screen transitions, then move back on exit. A reserved left inset keeps the web controls clear of Close/Minimize/Zoom. Other platforms retain their existing layouts.

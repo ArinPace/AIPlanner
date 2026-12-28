@@ -305,6 +305,7 @@
 				BD92572B49AC16A86614498D /* Frameworks */,
 				8ECC8B5D05B79F879ACDF1A2 /* Resources */,
 				7FAA6CE5E85994AF50A25284 /* Embed App Extensions */,
+				FA0100000000000000000001 /* Build Mac Window Chrome */,
 			);
 			buildRules = (
 			);
@@ -400,6 +401,21 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+        FA0100000000000000000001 /* Build Mac Window Chrome */ = {
+            isa = PBXShellScriptBuildPhase;
+            alwaysOutOfDate = 1;
+            buildActionMask = 2147483647;
+            files = ();
+            inputPaths = ("$(SRCROOT)/../macos/WindowChrome/WindowChrome.m", "$(SRCROOT)/../macos/WindowChrome/Info.plist", "$(SRCROOT)/../scripts/build-mac-window-chrome.sh");
+            name = "Build Mac Window Chrome";
+            outputPaths = ();
+            runOnlyForDeploymentPostprocessing = 0;
+            shellPath = /bin/bash;
+            shellScript = "\"$SRCROOT/../scripts/build-mac-window-chrome.sh\"";
+        };
+/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		4C10F57BE612F342058A1D87 /* Sources */ = {

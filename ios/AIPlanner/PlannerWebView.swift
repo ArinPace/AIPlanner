@@ -25,7 +25,7 @@ private extension WKWebView {
 private final class MacPlannerWebView: WKWebView {
     private var lastFullScreen: Bool?
     private weak var configuredScene: UIWindowScene?
-    private let plannerToolbar = NSToolbar(identifier: "FlowToolbar")
+    private var windowChrome: NSObject?
 
     override init(frame: CGRect, configuration: WKWebViewConfiguration) {
         super.init(frame: frame, configuration: configuration)
@@ -43,22 +43,28 @@ private final class MacPlannerWebView: WKWebView {
     }
     override func layoutSubviews() {
         super.layoutSubviews()
+        DispatchQueue.main.async { [weak self] in self?.configureMacWindowChrome() }
         syncMacWindowChrome()
     }
     @objc private func windowModeChanged() {
         DispatchQueue.main.async { [weak self] in self?.syncMacWindowChrome(force: true) }
     }
     func configureMacWindowChrome() {
-        guard let scene = window?.windowScene, configuredScene !== scene,
-              let titlebar = scene.titlebar else { return }
-        configuredScene = scene
-        titlebar.titleVisibility = .hidden
-        titlebar.autoHidesToolbarInFullScreen = true
-        titlebar.toolbarStyle = .unified
-        titlebar.separatorStyle = .none
-        // AppKit retains transition bookkeeping for this toolbar. Keep the same
-        // instance attached through enter/exit; replacing it causes an assertion.
-        titlebar.toolbar = plannerToolbar
+        guard let scene = window?.windowScene, let titlebar = scene.titlebar else { return }
+        if configuredScene !== scene {
+            configuredScene = scene
+            titlebar.titleVisibility = .hidden
+            // No native toolbar may cover the web controls or consume their mouse events.
+            titlebar.toolbar = nil
+            titlebar.separatorStyle = .none
+            if let url = Bundle.main.builtInPlugInsURL?.appendingPathComponent("FlowWindowChrome.bundle"),
+               let bundle = Bundle(url: url), bundle.load(),
+               let type = bundle.principalClass as? NSObject.Type {
+                windowChrome = type.perform(NSSelectorFromString("new"))?.takeRetainedValue() as? NSObject
+            }
+        }
+        let scale = scene.effectiveGeometry.systemFrame.width / max(window?.bounds.width ?? 1, 1)
+        windowChrome?.perform(NSSelectorFromString("configureWithTitle:centerY:"), with: "Flow", with: NSNumber(value: 54 * scale))
     }
     func syncMacWindowChrome(force: Bool = false) {
         guard let scene = window?.windowScene else { return }
