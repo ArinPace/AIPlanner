@@ -720,6 +720,27 @@ struct PlannerWebView: UIViewRepresentable {
     // BEGIN_SITE_SIGNIN_SURFACE
     static let siteSignInSurface = #"""
     (()=>{
+      const permission=window.__plannerSignInState?.()||{};
+      // Consent menus use portals outside the card. Never isolate/reflow the
+      // provider page during permission choice or its follow-up confirmation.
+      if(permission.approval||(window.__plannerNativeApprovalActive&&!permission.credentialRequired)){
+        window.__plannerNativeApprovalActive=true;
+        window.__plannerSiteSignIn?.restore();
+        const visible=n=>n.getClientRects().length&&!n.closest('[hidden],[inert],[aria-hidden=true],[data-state=closed]');
+        const popup=[...document.querySelectorAll('[role=menu],[role=alertdialog],[role=dialog]')].some(visible);
+        const controls=[...document.querySelectorAll('button')].filter(n=>visible(n)&&!n.disabled&&/^(Allow|Allow once|Allow for all sites|Approve)$/i.test((n.getAttribute('aria-label')||n.textContent||'').trim()));
+        let domain='';
+        if(permission.approval){
+          let card=controls.find(n=>n.closest('[role=dialog],[role=alertdialog]'))?.closest('[role=dialog],[role=alertdialog]')||controls[0]?.parentElement;
+          for(let node=card,depth=0;node&&node!==document.body&&depth<6;node=node.parentElement,depth++){
+            if(/https?:\/\//i.test(node.innerText)&&[...node.querySelectorAll('button')].some(n=>/^Deny$/i.test(n.textContent.trim()))){card=node;break}
+          }
+          domain=(card?.innerText||'').match(/https?:\/\/([a-z0-9.-]+)/i)?.[1]||'';
+          // Do not move an open menu out from under the user's pointer.
+          if(!popup)card?.scrollIntoView({block:'nearest',inline:'nearest'});
+        }
+        return {found:!!permission.approval||popup,domain,approval:true};
+      }
       if(window.__plannerSiteSignIn)return window.__plannerSiteSignIn.refresh();
       const html=document.documentElement,attr='data-planner-secure-';
       const style=document.createElement('style');
@@ -965,7 +986,7 @@ struct PlannerWebView: UIViewRepresentable {
     }
     func endSiteSignIn() {
         guard siteSignInMode else{return};siteSignInMode=false;siteSignInSurfaceActive=false;siteSignInLoading.isHidden=true;returnAfterWebsiteInteraction=false;observedWebsiteInteraction=false
-        browser.evaluateJavaScript("window.__plannerSiteSignIn?.restore();delete window.__plannerWebsiteHandoffOpened;delete window.__plannerWebsiteControlRequested;delete window.__plannerWebsiteRetries;delete window.__plannerWebsiteRetryAt;delete window.__plannerWebsiteBrowserVisible;delete window.__plannerWebsiteBrowserGoneAt",completionHandler:{_,_ in})
+        browser.evaluateJavaScript("window.__plannerSiteSignIn?.restore();delete window.__plannerWebsiteHandoffOpened;delete window.__plannerWebsiteControlRequested;delete window.__plannerWebsiteRetries;delete window.__plannerWebsiteRetryAt;delete window.__plannerWebsiteBrowserVisible;delete window.__plannerWebsiteBrowserGoneAt;delete window.__plannerNativeApprovalActive",completionHandler:{_,_ in})
         browser.alpha=1;browser.accessibilityIdentifier="chatGPTPortalWebView";title="ChatGPT website"
         configureBrowserNavigation()
     }
@@ -1264,7 +1285,7 @@ window.__plannerComposerText=box=>{
 };
 // Completed transcript cards must not masquerade as an active sign-in prompt.
 window.__plannerSignInCurrent=(node,allowCompleted=false)=>{
- if(!node?.getClientRects().length)return false;
+ if(!node?.getClientRects().length||node.closest('[hidden],[inert],[aria-hidden=true],[data-state=closed]'))return false;
  if(node.closest('[aria-modal="true"]'))return true;
  const turn=node.closest('[data-turn-key],[data-testid^="conversation-turn"],[data-message-author-role],[data-markdown-text-style],article');
  if(!turn)return true;
@@ -1280,7 +1301,7 @@ window.__plannerSignInState=()=>{
  const credentialRequired=buttons.some(n=>/^(Use saved account|Use saved details)$/i.test(label(n)))||[...document.querySelectorAll('input')].some(n=>active(n)&&window.__plannerCredentialInput(n));
  const secureForm=credentialRequired||buttons.some(n=>/^(Open cloud browser|Take over|Take over to sign in|Sign in on web page|Return control|I.m done|Use saved account|Other sign-in options)$/i.test(label(n)))||[...document.querySelectorAll('form,[role="dialog"]')].filter(active).some(n=>/sign in to [a-z0-9.-]+[.][a-z]{2,}/i.test(n.innerText));
  const approvalChoice=/^(Allow|Allow once|Allow for all sites|Approve|Continue)$/i;
- const approval=[...document.querySelectorAll('button')].filter(n=>active(n,true)&&approvalChoice.test(label(n))).some(button=>{for(let node=button.parentElement,depth=0;node&&node!==document.body&&depth<6;node=node.parentElement,depth++){if(/allow[\s\S]*?access|browser access|access to|visit site/i.test(node.innerText)&&([...node.querySelectorAll('button')].some(b=>/^Deny$/i.test(label(b)))||node.matches('[role="dialog"],[role="alertdialog"]')))return true;if(node.matches('main,article,[data-turn-key]'))break}return false});
+ const approval=[...document.querySelectorAll('button')].filter(n=>active(n,true)&&!n.disabled&&n.getAttribute('aria-disabled')!=='true'&&approvalChoice.test(label(n))).some(button=>{for(let node=button.parentElement,depth=0;node&&node!==document.body&&depth<6;node=node.parentElement,depth++){if(/allow[\s\S]*?access|browser access|access to|visit site/i.test(node.innerText)&&([...node.querySelectorAll('button')].some(b=>/^Deny$/i.test(label(b)))||node.matches('[role="dialog"],[role="alertdialog"]')))return true;if(node.matches('main,article,[data-turn-key]'))break}return false});
  return {secureForm,credentialRequired,approval,interaction:secureForm||approval};
 };
 window.__plannerScrollLatest=()=>{
