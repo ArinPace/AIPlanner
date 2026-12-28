@@ -407,7 +407,7 @@ struct PlannerWebView: UIViewRepresentable {
                             guard let rect=body["rect"] as? [String:Double],let x=rect["x"],let y=rect["y"],let width=rect["width"],let height=rect["height"],let viewport=body["viewportWidth"] as? Double,viewport>0,width>0,height>0,[x,y,width,height,viewport].allSatisfy({$0.isFinite}),let web=webView else{throw NativeError("Live chat bounds are unavailable.")}
                             let setup=action == "chatGPTMCPSettings",starting=setup && !controller.mcpSetupMode
                             if setup {guard !relayOperationActive,controller.pendingChat == nil else{throw NativeError("Finish the current reply before connecting Planner MCP.")};controller.mcpSetupMode=true}
-                            else {guard let chatId=body["chatId"] as? String,let url=body["url"] as? String else{throw NativeError("Choose a linked Codex chat.")};controller.endMCPSetup();try controller.prepareWebsiteView(chatId:chatId,providerURL:url)}
+                            else {guard let chatId=body["chatId"] as? String,let url=body["url"] as? String else{throw NativeError("Choose a linked Codex chat.")};let restore=controller.mcpSetupMode;controller.endMCPSetup();try controller.prepareWebsiteView(chatId:chatId,providerURL:url,forceRestore:restore)}
                             let scale=web.bounds.width/CGFloat(viewport)
                             try showLiveChat(controller:controller,rect:CGRect(x:CGFloat(x)*scale,y:CGFloat(y)*scale,width:CGFloat(width)*scale,height:CGFloat(height)*scale))
                             if starting {replyHandler(try await controller.openMCPSetup(),nil)}
@@ -2212,12 +2212,12 @@ document.addEventListener('click',event=>capture(event.target.closest?.('a[href]
             try await Task.sleep(for: .milliseconds(100))
         }
     }
-    func prepareWebsiteView(chatId: String, providerURL: String?) throws {
+    func prepareWebsiteView(chatId: String, providerURL: String?,forceRestore:Bool=false) throws {
         guard UUID(uuidString: chatId) != nil, pendingChat == nil || pendingChat == chatId else { throw NativeError("Another conversation is still active.") }
         guard let target = canonicalConversation(providerURL) ?? canonicalConversation(conversationLink(chatId: chatId)) else { throw NativeError("This chat has no saved ChatGPT conversation yet.") }
         // Preserve a live external sign-in page. Otherwise restore this exact chat,
         // rather than exposing whichever home screen a background sync left open.
-        if browser.url?.host == nil || browser.url?.host == "chatgpt.com", canonicalConversation(browser.url?.absoluteString)?.lastPathComponent != target.lastPathComponent {
+        if forceRestore || ((browser.url?.host == nil || browser.url?.host == "chatgpt.com") && canonicalConversation(browser.url?.absoluteString)?.lastPathComponent != target.lastPathComponent) {
             documentCommitted = false; browser.load(URLRequest(url: target, timeoutInterval: 30))
         }
         loadedChat = chatId
