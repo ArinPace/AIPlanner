@@ -1513,14 +1513,17 @@ return {selectedModel:window.__plannerSelectedModel||'',sliders:ranges,summary:(
     const wait=async(read,message)=>{for(let i=0;i<100;i++){const value=read();if(value)return value;await new Promise(r=>setTimeout(r,100))}throw Error(message)};
     if(location.origin!=='https://chatgpt.com')throw Error('Open the signed-in ChatGPT session first.');
     const composer=()=>[...document.querySelectorAll('[data-codex-composer="true"][contenteditable="true"]')].find(visible);
-    const nav=()=>[...document.querySelectorAll('button,a')].find(n=>visible(n)&&(n.dataset.sidebarDestination==='builtin:codex'||(n.getAttribute('aria-label')||n.innerText||'').trim()==='Codex'));
+    const label=n=>(n.getAttribute('aria-label')||n.innerText||'').trim();
+    const nav=()=>[...document.querySelectorAll('button,a,[role="menuitem"],[role="menuitemradio"]')].find(n=>visible(n)&&(n.dataset.sidebarDestination==='builtin:codex'||/^Codex(?:\s+Build, debug, and ship)?$/i.test(label(n))));
     if(!composer()){
-     // On phones the product destinations mount only after opening the sidebar.
      const buttons=()=>[...document.querySelectorAll('button')].filter(visible);
-     const label=n=>(n.getAttribute('aria-label')||n.innerText||'').trim();
-     if(!visible(nav())){
+     if(!nav()){
       const show=buttons().find(n=>/^(Show|Open) sidebar$/i.test(label(n)));
-      if(show){show.click();await wait(()=>buttons().find(n=>n.dataset.sidebarDestination==='builtin:codex'||label(n)==='Codex'),'Codex is unavailable in this mobile session. Open the sidebar and enable Codex first. No message was sent.');}
+      if(show){show.click();await wait(()=>nav()||buttons().find(n=>label(n)==='ChatGPT'),'The product switcher did not appear. No message was sent.');}
+     }
+     if(!nav()){
+      const switcher=await wait(()=>nav()||buttons().find(n=>label(n)==='ChatGPT'),'The ChatGPT product switcher is unavailable. No message was sent.');
+      if(!nav())switcher.click();
      }
      const codex=await wait(nav,'The dedicated Codex page is unavailable in this ChatGPT session. No message was sent to ChatGPT Work.');
      codex.click();await wait(()=>composer(),'Codex did not open. No message was sent.');
