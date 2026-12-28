@@ -3896,11 +3896,11 @@ html body .checklist-sheet.is-fullscreen[open] { inset:0; width:100vw; height:10
 
 /* Mac's window buttons share the compact toolbar instead of a separate title row. */
 html[data-mac-unified-toolbar=true] .app-shell { padding-top:0!important; }
-html[data-mac-unified-toolbar=true] .app-header { height:36px!important; min-height:36px!important; grid-template-rows:32px!important; padding:2px 8px 2px 110px; box-sizing:border-box; }
+html[data-mac-unified-toolbar=true] .app-header { height:52px!important; min-height:52px!important; grid-template-rows:32px!important; padding:10px 8px 10px 110px; box-sizing:border-box; }
 html[data-mac-unified-toolbar=true] .app-header .header-left { gap:8px; }
 html[data-mac-unified-toolbar=true] .app-header :is(.icon-btn,.create-btn.mobile-only,.desktop-header-action,.header-settings,.header-calendar-history,.calendar-date-navigation .icon-btn) { width:32px; min-width:32px; height:32px; flex-basis:32px; padding:0; }
 html[data-mac-unified-toolbar=true] .app-header .desktop-header-action span { display:none; }
 html[data-mac-unified-toolbar=true] .app-header .calendar-date-navigation .today-btn { height:32px; }
 html[data-mac-unified-toolbar=true] .app-header .header-right { margin-right:40px; }
-html[data-mac-unified-toolbar=true] .main-ai-bubble { top:2px; right:8px; width:32px; height:32px; }
-html[data-mac-unified-toolbar=true] .main-ai-sheet { top:36px; height:calc(100dvh - 36px); }
+html[data-mac-unified-toolbar=true] .main-ai-bubble { top:10px; right:8px; width:32px; height:32px; }
+html[data-mac-unified-toolbar=true] .main-ai-sheet { top:52px; height:calc(100dvh - 52px); }
