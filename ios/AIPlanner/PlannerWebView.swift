@@ -745,6 +745,7 @@ struct PlannerWebView: UIViewRepresentable {
     var pendingURL: String?
     var isNavigatingForRelay=false
     var pendingChat: String?
+    private var pendingDirectChat=false
     var submittedDraftFingerprint: String?
     var baseline = 0
     var baselineReplyKey = ""
@@ -1667,6 +1668,22 @@ return {selectedModel:window.__plannerSelectedModel||'',sliders:ranges,summary:(
       document.addEventListener('focusin',event=>{prepare(event.target);if(suppressed&&editable(event.target)&&!window.__plannerRelayEditing)queueMicrotask(()=>{if(suppressed&&document.activeElement===event.target&&!window.__plannerRelayEditing)event.target.blur()})},true);
     })();
     """#
+    private static let regularChatScript = #"""
+const visible=n=>n&&n.getClientRects().length;const label=n=>(n.getAttribute('aria-label')||n.innerText||'').trim();
+const buttons=()=>[...document.querySelectorAll('button,[role=menuitemradio],[role=menuitem]')].filter(visible);
+const mode=buttons().find(n=>/^Switch mode, current mode:/i.test(label(n)));
+if(mode&&/current mode: Codex$/i.test(label(mode))){
+ mode.click();let chat=null;
+ for(let i=0;i<60;i++){chat=buttons().find(n=>!/^Switch mode/.test(label(n))&&/^ChatGPT(?:\s|$)/.test(label(n)));if(chat)break;await new Promise(r=>setTimeout(r,100))}
+ if(!chat)throw Error('The ChatGPT product option is unavailable. No message was sent.');chat.click();
+}
+for(let i=0;i<60;i++){
+ const selected=buttons().find(n=>/^Switch mode, current mode: ChatGPT$/i.test(label(n)));
+ if(selected&&window.__plannerComposer?.()){window.__plannerCodexCloud=false;return true}
+ await new Promise(r=>setTimeout(r,100));
+}
+throw Error('A regular ChatGPT composer was not confirmed. No message was sent.');
+"""#
     private static let codexCloudScript = #"""
     const visible=n=>n&&n.getClientRects().length;
     const wait=async(read,message)=>{for(let i=0;i<100;i++){const value=read();if(value)return value;await new Promise(r=>setTimeout(r,100))}throw Error(message)};
@@ -1998,8 +2015,9 @@ document.addEventListener('click',event=>capture(event.target.closest?.('a[href]
     func resume(chatId:String,turnId:String,providerURL:String?) async throws -> [String:Any] {
         guard pendingChat == nil || pendingChat == chatId else {throw NativeError("Another reply is already active.")}
         guard let target=canonicalConversation(providerURL) ?? canonicalConversation(UserDefaults.standard.string(forKey:"chatgpt-conversation:"+account+":"+chatId)) else {throw NativeError("The existing conversation link must be recovered first.")}
-        if !target.path.hasPrefix("/local/"){guard let saved=UserDefaults.standard.string(forKey:"chatgpt-project:"+account+":Test"),let project=URL(string:saved),Self.belongsToProject(target,project:project) else {throw NativeError("The existing conversation link must be recovered in ChatGPT first.")}}
         let ticket=UserDefaults.standard.dictionary(forKey:"chatgpt-relay-request:"+account+":"+chatId)
+        pendingDirectChat=ticket?["direct"] as? Bool == true
+        if !pendingDirectChat && !target.path.hasPrefix("/local/"){guard let saved=UserDefaults.standard.string(forKey:"chatgpt-project:"+account+":Test"),let project=URL(string:saved),Self.belongsToProject(target,project:project) else {throw NativeError("The existing conversation link must be recovered in ChatGPT first.")}}
         if let previous=ticket?["turnId"] as? String,previous != turnId {throw NativeError("This device has a different request receipt. Review the existing session.")}
         let receipt=ticket?["receipt"] as? String ?? "Planner relay response ID: "+turnId
         if canonicalConversation(browser.url?.absoluteString) != target {documentCommitted=false;browser.load(URLRequest(url:target,timeoutInterval:30))}
@@ -2029,7 +2047,8 @@ document.addEventListener('click',event=>capture(event.target.closest?.('a[href]
         let title=(conversationTitle ?? "Main Chat").replacingOccurrences(of:"\n",with:" ").trimmingCharacters(in:.whitespacesAndNewlines)
         let text = direct ? text : (codexCloud && stored == nil ? String(title.prefix(120)) + "\n\n" : "") + receipt + "\n\n" + text
         if codexCloud,let stored,!stored.path.hasPrefix("/local/"){throw NativeError("Flow requires a dedicated Codex Cloud conversation, not ChatGPT Work. No message was sent.")}
-        traceRelay("project-start"); let project:URL? = codexCloud ? nil : try await ensureRelayProject(); traceRelay("project-ready")
+        pendingDirectChat=direct
+        traceRelay("project-start"); let project:URL? = (codexCloud || direct) ? nil : try await ensureRelayProject(); traceRelay("project-ready")
         if let project, let stored, !Self.belongsToProject(stored, project: project) {
             throw NativeError("This linked ChatGPT conversation is outside Test. Move it into the Test project in ChatGPT before continuing. No message was sent and no replacement chat was created.")
         }
@@ -2064,6 +2083,10 @@ document.addEventListener('click',event=>capture(event.target.closest?.('a[href]
         guard state["ready"] as? Bool == true, state["needsLogin"] as? Bool != true else { throw NativeError("Sign into ChatGPT using Connect ChatGPT, then return to Planner.") }
         guard state["running"] as? Bool != true else { throw NativeError("ChatGPT is already working. Open the session to check it first.") }
         setInteractive(true); defer { setInteractive(false) }
+        if direct && !codexCloud && stored == nil {
+            _ = try await browser.plannerCallAsyncJavaScript(Self.regularChatScript,arguments:[:],in:nil,contentWorld:.page)
+            state = try await snapshot()
+        }
         if codexCloud {
             _ = try await browser.plannerCallAsyncJavaScript(Self.codexCloudScript,arguments:["fresh":stored == nil],in:nil,contentWorld:.page)
             UserDefaults.standard.set(true,forKey:"codex-cloud-verified:"+account+":"+chatId)
@@ -2128,7 +2151,7 @@ document.addEventListener('click',event=>capture(event.target.closest?.('a[href]
         #if DEBUG
         clearTestDraft = ProcessInfo.processInfo.arguments.contains("-UITestClearRelayDraft")
         #endif
-        if let turnId,UUID(uuidString:turnId) != nil {UserDefaults.standard.set(["turnId":turnId,"receipt":receipt,"confirmed":false],forKey:"chatgpt-relay-request:"+account+":"+chatId)}
+        if let turnId,UUID(uuidString:turnId) != nil {UserDefaults.standard.set(["turnId":turnId,"receipt":receipt,"confirmed":false,"direct":direct],forKey:"chatgpt-relay-request:"+account+":"+chatId)}
         traceRelay("submit-start"); browser.becomeFirstResponder()
         let result = try await browser.plannerCallAsyncJavaScript("""
         const inProject=()=>{const id=path=>{const parts=path.split('/');return parts[1]==='g'?(parts[2]?.match(/^g-p-[0-9a-f]{32}(?=-|$)/)?.[0]||parts[2]):null};const parts=location.pathname.split('/');return id(location.pathname)===id(projectPath)&&((parts.length===4&&parts[3]==='project')||(parts.length===5&&parts[3]==='c'&&/^[A-Za-z0-9_-]+$/.test(parts[4])))};
@@ -2168,7 +2191,7 @@ document.addEventListener('click',event=>capture(event.target.closest?.('a[href]
         _ = try? await browser.evaluateJavaScript("window.__plannerHumanDraft=false")
         pendingChat = chatId; pendingURL = (target.path.contains("/c/") || target.path.hasPrefix("/local/")) ? target.path : nil; baseline = state["count"] as? Int ?? 0; baselineReplyKey = state["replyKey"] as? String ?? ""; baselineReplyText = state["text"] as? String ?? ""; sawRunning = false; lastText = ""; changedAt = Date(); startedAt = Date()
         UserDefaults.standard.set(true, forKey: startedKey)
-        if let turnId,UUID(uuidString:turnId) != nil {UserDefaults.standard.set(["turnId":turnId,"receipt":receipt,"confirmed":true],forKey:"chatgpt-relay-request:"+account+":"+chatId)}
+        if let turnId,UUID(uuidString:turnId) != nil {UserDefaults.standard.set(["turnId":turnId,"receipt":receipt,"confirmed":true,"direct":direct],forKey:"chatgpt-relay-request:"+account+":"+chatId)}
         // Capture the link at submission, rather than waiting for a final reply.
         for _ in 0..<20 {
             if let link = canonicalConversation(browser.url?.absoluteString), project == nil || Self.belongsToProject(link, project: project!) {
@@ -2228,7 +2251,7 @@ document.addEventListener('click',event=>capture(event.target.closest?.('a[href]
         guard let chatId = pendingChat else { state["phase"] = "idle"; return state }
         state["phase"] = "working"
         if let parsed = canonicalConversation(state["url"] as? String) {
-            if !parsed.path.hasPrefix("/local/"),let value = UserDefaults.standard.string(forKey: "chatgpt-project:" + account + ":Test"), let project = URL(string: value), !Self.belongsToProject(parsed, project: project) {
+            if !pendingDirectChat,!parsed.path.hasPrefix("/local/"),let value = UserDefaults.standard.string(forKey: "chatgpt-project:" + account + ":Test"), let project = URL(string: value), !Self.belongsToProject(parsed, project: project) {
                 state["phase"] = "attention"; state["text"] = ""; state["message"] = "ChatGPT left the Test project. Move this conversation back into Test before continuing."; return state
             }
             if let expected = pendingURL, URL(fileURLWithPath: expected).lastPathComponent != parsed.lastPathComponent { state["phase"] = "attention"; state["text"] = ""; state["message"] = "ChatGPT changed conversations. Open the session to check before retrying."; return state }

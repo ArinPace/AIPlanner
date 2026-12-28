@@ -145,7 +145,7 @@ export function SubscriptionChatView({username,active,sidebar,setSidebar}:{usern
    const found=await nativeRequest<{url:string|null}>({action:'chatGPTRelayFind',account:username,title:row.title})
    let bound=found.url
    if(!bound){
-    await nativeRequest({action:'chatGPTRelaySend',mode:'codex-cloud',account:username,chatId:row.id,text:'Reply only READY. This is a connection check for Planner conversation '+row.id+'. Do not use tools, browse websites, edit data, or start any reviews.',context:'',work:true})
+    await nativeRequest({action:'chatGPTRelaySend',mode:liveMode?'chatgpt':'codex-cloud',direct:liveMode,account:username,chatId:row.id,text:'Reply only READY. This is a connection check for Planner conversation '+row.id+'. Do not use tools, browse websites, edit data, or start any reviews.',context:'',work:true})
     for(let attempt=0;attempt<240;attempt++){
      await new Promise(resolve=>setTimeout(resolve,500))
      const result=await nativeRequest<{phase:string;url?:string;guest?:boolean;needsLogin?:boolean}>({action:'chatGPTRelayStatus',account:username})
@@ -249,7 +249,7 @@ export function SubscriptionChatView({username,active,sidebar,setSidebar}:{usern
    try{setupPending=JSON.parse(localStorage.getItem(setupKey)||'null')}catch{/* Ignore an invalid setup cache. */}
    if(!submittedURL||setupPending){
     setRelayPhase('Setting up Codex chat…')
-    submittedURL=await prepareCodexChat({account:username,chatId:id,title:workspace?.chat.title||'Main Chat',url:submittedURL,pending:setupPending,request:message=>nativeRequest(message as {action:string}),savePending:value=>{if(value)localStorage.setItem(setupKey,JSON.stringify(value));else localStorage.removeItem(setupKey)},bind:async url=>{await subscriptionChatRequest(undefined,{action:'relay_bind',chatId:id,url});setWorkspace(current=>current?{...current,chat:{...current.chat,provider_url:url}}:current)},active:()=>!cancelRelay.current&&alive.current&&scope===epoch.current})
+    submittedURL=await prepareCodexChat({account:username,chatId:id,title:workspace?.chat.title||'Main Chat',mode:liveMode?'chatgpt':'codex-cloud',url:submittedURL,pending:setupPending,request:message=>nativeRequest(message as {action:string}),savePending:value=>{if(value)localStorage.setItem(setupKey,JSON.stringify(value));else localStorage.removeItem(setupKey)},bind:async url=>{await subscriptionChatRequest(undefined,{action:'relay_bind',chatId:id,url});setWorkspace(current=>current?{...current,chat:{...current.chat,provider_url:url}}:current)},active:()=>!cancelRelay.current&&alive.current&&scope===epoch.current})
    }
    const inputLinks:string[]=[]
    for(const file of attachments){setRelayPhase('Uploading '+file.name+'…');inputLinks.push(relayFileLink(file.name,await storeRelayFile(id,file)))}
@@ -261,7 +261,7 @@ export function SubscriptionChatView({username,active,sidebar,setSidebar}:{usern
     relayMessage=toolTurnMessage(prompt,turnId,setup.instructions)
    }
    setRelayPhase('Sending to ChatGPT…')
-   const sendPayload={action:'chatGPTRelaySend',mode:'codex-cloud',direct:liveMode,title:workspace?.chat.title||'Main Chat',account:username,chatId:id,turnId,text:relayMessage,work:toolsEnabled,url:submittedURL,files:attachments.map(({name,mime,size,data})=>({name,mime,size,data}))}
+   const sendPayload={action:'chatGPTRelaySend',mode:liveMode?'chatgpt':'codex-cloud',direct:liveMode,title:workspace?.chat.title||'Main Chat',account:username,chatId:id,turnId,text:relayMessage,work:toolsEnabled,url:submittedURL,files:attachments.map(({name,mime,size,data})=>({name,mime,size,data}))}
    try{localStorage.setItem(activeRequestKey,JSON.stringify({turnId,chatId:id,prompt:savedPrompt}))}catch{/* Server receipt and native ticket remain available. */}
    try{submitted=await nativeRequest(sendPayload)}catch(error){
     if(!/unsent draft/i.test(error instanceof Error?error.message:''))throw error
@@ -388,7 +388,7 @@ export function SubscriptionChatView({username,active,sidebar,setSidebar}:{usern
   let stopped=false
   const id=workspace.chat.id,key='planner-codex-setup:'+username+':'+id
   let pending=null;try{pending=JSON.parse(localStorage.getItem(key)||'null')}catch{}
-  void prepareCodexChat({account:username,chatId:id,title:workspace.chat.title,url:null,pending,request:value=>nativeRequest(value as {action:string}),savePending:value=>{if(value)localStorage.setItem(key,JSON.stringify(value));else localStorage.removeItem(key)},bind:async url=>{await subscriptionChatRequest(undefined,{action:'relay_bind',chatId:id,url})},active:()=>!stopped&&alive.current}).then(()=>refresh()).catch(e=>{if(!stopped)setError(e instanceof Error?e.message:'Could not prepare Codex chat.')})
+  void prepareCodexChat({account:username,chatId:id,title:workspace.chat.title,url:null,pending,request:value=>nativeRequest(value as {action:string}),savePending:value=>{if(value)localStorage.setItem(key,JSON.stringify(value));else localStorage.removeItem(key)},bind:async url=>{await subscriptionChatRequest(undefined,{action:'relay_bind',chatId:id,url})},active:()=>!stopped&&alive.current}).then(()=>refresh()).catch(e=>{if(!stopped)setError(e instanceof Error?e.message:'Could not prepare ChatGPT chat.')})
   return()=>{stopped=true}
  },[liveMode,active,workspace?.chat.id,workspace?.chat.provider_url,relayReady])
  const messageIds=new Set(workspace?.messages.map(item=>item.id)||[])
