@@ -402,13 +402,17 @@ struct PlannerWebView: UIViewRepresentable {
                     case "chatGPTMCPSettings", "chatGPTLiveChat", "chatGPTPortal", "chatGPTGmailAccounts", "chatGPTSiteSignIn", "chatGPTRelayStatus", "chatGPTRelaySend", "chatGPTRelayResume", "chatGPTRelayStop", "chatGPTRelayDraft", "chatGPTRelayClearDraft", "chatGPTRelayDownload", "chatGPTRelayMirror", "chatGPTRelayModel", "chatGPTRelayFind":
                         guard let account = body["account"] as? String else { throw NativeError("Sign into Planner first.") }
                         let controller = try relay(account: account)
-                        if action == "chatGPTLiveChat" {
+                        if action == "chatGPTLiveChat" || action == "chatGPTMCPSettings" {
                             if body["visible"] as? Bool != true {hideLiveChat();replyHandler(["ok":true],nil);return}
-                            guard let chatId=body["chatId"] as? String,let url=body["url"] as? String,let rect=body["rect"] as? [String:Double],let x=rect["x"],let y=rect["y"],let width=rect["width"],let height=rect["height"],let viewport=body["viewportWidth"] as? Double,viewport>0,width>0,height>0,[x,y,width,height,viewport].allSatisfy({$0.isFinite}),let web=webView else{throw NativeError("Live chat bounds are unavailable.")}
-                            try controller.prepareWebsiteView(chatId:chatId,providerURL:url)
+                            guard let rect=body["rect"] as? [String:Double],let x=rect["x"],let y=rect["y"],let width=rect["width"],let height=rect["height"],let viewport=body["viewportWidth"] as? Double,viewport>0,width>0,height>0,[x,y,width,height,viewport].allSatisfy({$0.isFinite}),let web=webView else{throw NativeError("Live chat bounds are unavailable.")}
+                            let setup=action == "chatGPTMCPSettings",starting=setup && !controller.mcpSetupMode
+                            if setup {guard !relayOperationActive,controller.pendingChat == nil else{throw NativeError("Finish the current reply before connecting Planner MCP.")};controller.mcpSetupMode=true}
+                            else {guard let chatId=body["chatId"] as? String,let url=body["url"] as? String else{throw NativeError("Choose a linked Codex chat.")};controller.endMCPSetup();try controller.prepareWebsiteView(chatId:chatId,providerURL:url)}
                             let scale=web.bounds.width/CGFloat(viewport)
                             try showLiveChat(controller:controller,rect:CGRect(x:CGFloat(x)*scale,y:CGFloat(y)*scale,width:CGFloat(width)*scale,height:CGFloat(height)*scale))
-                            replyHandler(["ok":true],nil);return
+                            if starting {replyHandler(try await controller.openMCPSetup(),nil)}
+                            else {replyHandler(["ok":true,"stage":controller.mcpSetupStage],nil)}
+                            return
                         }
                         if action == "chatGPTRelayStatus" {
                             if !controller.documentCommitted && controller.pendingChat == nil && chatGPTPortal?.presentingViewController == nil { attachRelayForRun() }
@@ -461,11 +465,6 @@ struct PlannerWebView: UIViewRepresentable {
                         guard let parent = webView?.window?.rootViewController, let portal = chatGPTPortal else { throw NativeError("The ChatGPT session is unavailable.") }
                         if parent.presentedViewController === portal { replyHandler(["ok":true,"alreadyOpen":true],nil);return }
                         guard parent.presentedViewController == nil else { throw NativeError("Close the current menu first.") }
-                        if action == "chatGPTMCPSettings" {
-                            guard !relayOperationActive,controller.pendingChat == nil else{throw NativeError("Finish the current reply before connecting Planner MCP.")}
-                            controller.endSiteSignIn()
-                            controller.browser.load(URLRequest(url:URL(string:"https://chatgpt.com/settings/plugins-settings")!,cachePolicy:.reloadIgnoringLocalCacheData))
-                        }
                         if action == "chatGPTGmailAccounts" {
                             guard !relayOperationActive else { throw NativeError("Wait for the current ChatGPT request to finish.") }
                             try controller.openGmailAccounts()
@@ -1058,9 +1057,79 @@ struct PlannerWebView: UIViewRepresentable {
     }
     init(account: String) { self.account = account; super.init(nibName: nil, bundle: nil) }
     required init?(coder: NSCoder) { fatalError("init(coder:) is unavailable") }
+    private var mcpAuthorizationPopup:PlannerWebsiteSignInPopup?
+    var mcpSetupMode=false
+    var mcpSetupStage=""
+    func endMCPSetup(){
+        guard mcpSetupMode else{return};mcpSetupMode=false;mcpSetupStage=""
+        if let popup=mcpAuthorizationPopup {popup.browser.stopLoading();popup.willMove(toParent:nil);popup.view.removeFromSuperview();popup.removeFromParent();mcpAuthorizationPopup=nil}
+        browser.evaluateJavaScript("window.__plannerMCPSurface?.stop()",completionHandler:nil)
+    }
+    func openMCPSetup() async throws -> [String:Any] {
+        endSiteSignIn()
+        _ = try? await browser.evaluateJavaScript("window.__plannerLiveSurface?.stop();window.__plannerMCPSurface?.stop()")
+        documentCommitted=false
+        browser.load(URLRequest(url:URL(string:"https://chatgpt.com/settings/plugins-settings")!,cachePolicy:.reloadIgnoringLocalCacheData))
+        for _ in 0..<200 {if documentCommitted && !browser.isLoading {break};try await Task.sleep(for:.milliseconds(100))}
+        guard mcpSetupMode,liveEmbedded else{throw NativeError("MCP setup was closed.")}
+        do {
+            let result=try await browser.evaluateJavaScript(Self.mcpSetupScript) as? [String:Any] ?? [:]
+            guard mcpSetupMode,liveEmbedded else{throw NativeError("MCP setup was closed.")}
+            mcpSetupStage=result["stage"] as? String ?? "";browser.alpha=1;return result
+        }catch{browser.alpha=0;mcpSetupMode=false;throw error}
+    }
+    private static let mcpSetupScript = #"""
+(async()=>{
+ const visible=n=>!!n&&n.getBoundingClientRect().width>0&&n.getAttribute('aria-hidden')!=='true';
+ const label=n=>(n.getAttribute('aria-label')||n.innerText||n.textContent||'').trim().replace(/\s+/g,' ');
+ const buttons=()=>[...document.querySelectorAll('button,a,[role=tab],[role=menuitem]')].filter(visible);
+ const find=re=>buttons().find(n=>re.test(label(n)));
+ const pause=()=>new Promise(r=>setTimeout(r,150));
+ let cancelled=false;const clicked=new Set();
+ const click=(key,n)=>{if(!n||clicked.has(key))return false;clicked.add(key);n.click();return true};
+ function crop(){
+  let style=document.getElementById('planner-mcp-surface');
+  if(!style){style=document.createElement('style');style.id='planner-mcp-surface';style.textContent=`html,body{width:100%!important;min-width:0!important;overflow:auto!important} [data-planner-mcp-root]{position:fixed!important;inset:0!important;transform:none!important;width:100%!important;min-width:0!important;max-width:100%!important;max-height:100%!important;height:100%!important;border-radius:0!important} [role=dialog] input{max-width:100%!important} [role=dialog] [class*=min-w-]{min-width:0!important} [data-planner-mcp-hidden]{visibility:hidden!important;pointer-events:none!important}`;document.head.append(style)}
+  const dialogs=[...document.querySelectorAll('[role=dialog]')].filter(visible);
+  const root=dialogs.at(-1)||document.querySelector('main');if(root)root.setAttribute('data-planner-mcp-root','');
+  if(root){let n=root;while(n&&n!==document.body){for(const sibling of n.parentElement?.children||[])if(sibling!==n&&!sibling.querySelector('[role=dialog],[role=menu],[role=listbox]'))sibling.setAttribute('data-planner-mcp-hidden','');n=n.parentElement}}
+ }
+ function finish(stage){crop();window.__plannerMCPSetupReady=stage;return {stage}}
+ window.__plannerMCPSurface={stop(){cancelled=true;document.getElementById('planner-mcp-surface')?.remove();document.querySelectorAll('[data-planner-mcp-hidden],[data-planner-mcp-root]').forEach(n=>{n.removeAttribute('data-planner-mcp-hidden');n.removeAttribute('data-planner-mcp-root')});delete window.__plannerMCPSetupReady}};
+ for(let i=0;i<160;i++){
+  if(cancelled)throw Error('MCP setup was closed.');
+  if(location.hostname!=='chatgpt.com')return finish('authorization');
+  const inputs=[...document.querySelectorAll('input')].filter(visible);
+  const url=inputs.find(n=>(n.type==='url'&&/add custom mcp server/i.test(document.querySelector('[role=dialog]')?.innerText||''))||/mcp.*(?:server|url)|(?:server|mcp).*url/i.test((n.getAttribute('aria-label')||'')+' '+(n.placeholder||'')+' '+(n.labels?.[0]?.innerText||'')+' '+n.name));
+  if(url){
+   const fill=(n,value)=>{if(n&&!n.value){Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(n,value);n.dispatchEvent(new Event('input',{bubbles:true}));n.dispatchEvent(new Event('change',{bubbles:true}))}};
+   fill(url,'https://flowgetapp.vercel.app/api/mcp');fill(inputs.find(n=>/^name$/i.test((n.getAttribute('aria-label')||n.labels?.[0]?.innerText||n.placeholder||'').trim())),'Flow');
+   return finish('create');
+  }
+  const flowLink=buttons().find(n=>n.tagName==='A'&&/^Flow(?:\s|$)/.test(label(n))&&(n.getAttribute('href')||'').startsWith('/settings/plugins-settings/'));
+  if(click('installed-flow',flowLink)){await pause();continue}
+  if([...document.querySelectorAll('h1,h2,h3')].some(n=>label(n)==='Flow')&&find(/^(?:connect|disconnect)$/i))return finish('connect');
+  if(click('directory',find(/^browse directory$/i))){await pause();continue}
+  if(click('custom-mcp',find(/^add custom mcp server$/i))){await pause();continue}
+  if(!document.querySelector('[role=dialog]')&&click('add',find(/^add$/i))){await pause();continue}
+  if(click('create',find(/^(?:create(?: (?:a )?(?:new |custom )?(?:app|connector|plugin))?|add (?:custom )?(?:app|connector|mcp server))$/i))){await pause();continue}
+  const developer=find(/^developer mode(?:\s|$)/i);
+  if(developer)return finish('developer'); // The user chooses whether to enable this account setting.
+  if(click('advanced',find(/^advanced settings$/i))){await pause();continue}
+  const dialog=[...document.querySelectorAll('[role=dialog]')].filter(visible).at(-1);
+  if(dialog&&click('apps',find(/^(?:apps|connectors|plugins)(?: & connectors)?$/i))){await pause();continue}
+  if(click('settings',find(/^settings$/i))){await pause();continue}
+  if(!dialog&&click('profile',find(/^(?:open )?(?:profile|user|account)(?: menu)?$/i))){await pause();continue}
+  if(inputs.some(n=>n.type==='password')||find(/^(?:log in|sign in)$/i))return finish('signin');
+  await pause();
+ }
+ throw Error('ChatGPT’s Add custom MCP server form was not found. Open Plugins → Add → Add custom MCP server, or check whether this ChatGPT account permits custom MCP servers.');
+})()
+"""#
     var liveEmbedded=false
     private var liveRenderGeneration=0
     private func renderLiveSurface() {
+        if mcpSetupMode {if !mcpSetupStage.isEmpty {browser.alpha=1};return}
         liveRenderGeneration += 1;let generation=liveRenderGeneration
         browser.evaluateJavaScript(Self.liveChatScript,completionHandler:nil)
         Task { @MainActor [weak self] in
@@ -1138,7 +1207,7 @@ struct PlannerWebView: UIViewRepresentable {
         } else {
             liveRenderGeneration += 1;browser.alpha=1
             liveTopConstraint?.isActive=false;browserTopConstraint?.isActive=true
-            browser.evaluateJavaScript("window.__plannerLiveSurface?.stop()",completionHandler:nil)
+            browser.evaluateJavaScript("window.__plannerLiveSurface?.stop();window.__plannerMCPSurface?.stop()",completionHandler:nil)
         }
         setInteractive(enabled)
     }
@@ -1912,7 +1981,7 @@ document.addEventListener('click',event=>capture(event.target.closest?.('a[href]
         }
         throw NativeError("ChatGPT did not finish this download. Open the session to inspect it.")
     }
-    func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) { if responseDownloadPending{traceDownload("navigation-action",["download":navigationAction.shouldPerformDownload,"scheme":navigationAction.request.url?.scheme ?? ""])};decisionHandler(navigationAction.shouldPerformDownload ? .download : .allow) }
+    func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) { if mcpSetupMode,let fresh=freshMCPAuthorization(navigationAction.request){decisionHandler(.cancel);webView.load(fresh);return};if responseDownloadPending{traceDownload("navigation-action",["download":navigationAction.shouldPerformDownload,"scheme":navigationAction.request.url?.scheme ?? ""])};decisionHandler(navigationAction.shouldPerformDownload ? .download : .allow) }
     func webView(_ webView: WKWebView, decidePolicyFor navigationResponse: WKNavigationResponse, decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
         let attachment = (navigationResponse.response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Disposition")?.lowercased().contains("attachment") == true
         // ChatGPT's file cards can open an inline PDF/Office resource in a
@@ -2364,6 +2433,15 @@ return {url:urls[0]||null};
         guard navigationAction.targetFrame == nil, presentedViewController == nil else { return nil }
         let popup = PlannerWebsiteSignInPopup(configuration: configuration)
         popup.loadViewIfNeeded()
+        if mcpSetupMode {
+            mcpAuthorizationPopup=popup
+            popup.onEmbeddedClose = { [weak self,weak popup] in
+                popup?.willMove(toParent:nil);popup?.view.removeFromSuperview();popup?.removeFromParent()
+                self?.mcpAuthorizationPopup=nil;self?.browser.reload()
+            }
+            addChild(popup);view.addSubview(popup.view);popup.view.frame=view.bounds;popup.view.autoresizingMask=[.flexibleWidth,.flexibleHeight];popup.didMove(toParent:self)
+            return popup.browser
+        }
         let navigation = signInNavigationController(root: popup)
         navigation.modalPresentationStyle = .pageSheet
         navigation.sheetPresentationController?.detents = [.large()]
@@ -2376,6 +2454,7 @@ return {url:urls[0]||null};
 // It has no Planner app-control handler and never reads or exports credential fields.
 @MainActor private final class PlannerWebsiteSignInPopup: UIViewController, WKNavigationDelegate, WKUIDelegate {
     let browser: WKWebView
+    var onEmbeddedClose:(()->Void)?
     init(configuration: WKWebViewConfiguration) {
         browser = WKWebView(frame: .zero, configuration: configuration)
         super.init(nibName: nil, bundle: nil)
@@ -2389,15 +2468,28 @@ return {url:urls[0]||null};
         NSLayoutConstraint.activate([browser.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),browser.leadingAnchor.constraint(equalTo: view.leadingAnchor),browser.trailingAnchor.constraint(equalTo: view.trailingAnchor),browser.bottomAnchor.constraint(equalTo: view.bottomAnchor)])
         navigationItem.leftBarButtonItem = UIBarButtonItem(title: "Back", style: .done, target: self, action: #selector(close))
     }
-    @objc private func close() { browser.stopLoading(); dismiss(animated: true) }
-    func webViewDidClose(_ webView: WKWebView) { dismiss(animated: true) }
+    @objc private func close() { browser.stopLoading();if let onEmbeddedClose {onEmbeddedClose()}else{dismiss(animated:true)} }
+    func webViewDidClose(_ webView: WKWebView) { close() }
+    func webView(_ webView:WKWebView,decidePolicyFor navigationAction:WKNavigationAction,decisionHandler:@escaping(WKNavigationActionPolicy)->Void){
+        if onEmbeddedClose != nil,let fresh=freshMCPAuthorization(navigationAction.request){decisionHandler(.cancel);webView.load(fresh);return};decisionHandler(.allow)
+    }
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { title = webView.url?.host ?? "Website sign-in" }
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
         guard navigationAction.targetFrame == nil, presentedViewController == nil else { return nil }
         let popup = PlannerWebsiteSignInPopup(configuration: configuration); popup.loadViewIfNeeded()
+        if onEmbeddedClose != nil {
+            popup.onEmbeddedClose = { [weak popup] in popup?.willMove(toParent:nil);popup?.view.removeFromSuperview();popup?.removeFromParent() }
+            addChild(popup);view.addSubview(popup.view);popup.view.frame=view.bounds;popup.view.autoresizingMask=[.flexibleWidth,.flexibleHeight];popup.didMove(toParent:self);return popup.browser
+        }
         let navigation = signInNavigationController(root: popup); navigation.modalPresentationStyle = .pageSheet
         present(navigation, animated: true); return popup.browser
     }
+}
+
+private func freshMCPAuthorization(_ request:URLRequest)->URLRequest? {
+    guard request.httpMethod == nil || request.httpMethod == "GET",let url=request.url,url.scheme == "https",url.host == AppConfiguration.origin.host,url.path == "/api/mcp/oauth/authorize",var parts=URLComponents(url:url,resolvingAgainstBaseURL:false),!(parts.queryItems ?? []).contains(where:{$0.name == "_flow_setup"}) else{return nil}
+    parts.queryItems=(parts.queryItems ?? [])+[URLQueryItem(name:"_flow_setup",value:UUID().uuidString)]
+    guard let fresh=parts.url else{return nil};var result=request;result.url=fresh;result.cachePolicy = .reloadIgnoringLocalCacheData;return result
 }
 
 private final class PlannerRelayBlobBridge: NSObject, WKScriptMessageHandlerWithReply {
