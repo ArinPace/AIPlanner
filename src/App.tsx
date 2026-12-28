@@ -186,6 +186,7 @@ function CalendarApp({ username, onLogout }: { username: string; onLogout: () =>
   const [tagExpandRequest,setTagExpandRequest]=useState(0)
   useEffect(()=>{
     if(!requestedTag)return
+    if(requestedTag==='combined'){setTab('combined');setTodoRequest(value=>value+1);setTagExpandRequest(value=>value+1);setRequestedTag(null);return}
     const note=customChecklistPages.find(note=>checklistTagId(note)===requestedTag)
     if(!note)return
     setCustomChecklistId(note.id);setTab('todo');setTodoRequest(value=>value+1);setTagExpandRequest(value=>value+1);setRequestedTag(null)

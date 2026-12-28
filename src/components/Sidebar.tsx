@@ -1,11 +1,12 @@
+import {useLaptopLayout} from '../lib/useLaptopLayout'
 import {ColorPicker} from './ColorPicker'
 import {TagDeletePopover} from './TagDeletePopover'
 import {tagAppearance} from '../lib/eventAppearance'
 import {ScreenTimeIcon} from './Icons'
-import {nativeRequest,supportsScreenTime,usesPhoneLayout} from '../lib/platform'
+import {nativeRequest,supportsScreenTime} from '../lib/platform'
 import {replicaContext} from '../lib/localReplica'
 import { TagChart } from './TagChart'
-import { useLayoutEffect,useEffect,useRef,useState, type FormEvent,type CSSProperties } from 'react'
+import { useLayoutEffect,useRef,useState, type FormEvent,type CSSProperties } from 'react'
 import type { CalendarEvent, CalendarView, Tag } from '../types'
 import { nextTagColor } from '../lib/colors'
 import { PlusIcon, EditIcon, TrashIcon } from './Icons'
@@ -51,9 +52,7 @@ export function Sidebar({
   onDeleteTag,
   onOpenTag,
 }: SidebarProps) {
-  const desktopQuery='(min-width:700px) and (any-hover:hover) and (any-pointer:fine)'
-  const [laptop,setLaptop]=useState(()=>!usesPhoneLayout()&&Boolean(window.plannerNativeDesktop||matchMedia(desktopQuery).matches))
-  useEffect(()=>{const media=matchMedia(desktopQuery),update=()=>setLaptop(!usesPhoneLayout()&&Boolean(window.plannerNativeDesktop||media.matches));media.addEventListener('change',update);return()=>media.removeEventListener('change',update)},[])
+  const laptop=useLaptopLayout()
   const [deleting,setDeleting]=useState<{tag:Tag;anchor:HTMLButtonElement}|null>(null)
   const [hoveredTag,setHoveredTag]=useState<string|null>(null)
   const listRef=useRef<HTMLUListElement>(null)
@@ -131,7 +130,7 @@ export function Sidebar({
       {deleting&&<TagDeletePopover tag={deleting.tag} anchor={deleting.anchor} count={events.filter(event=>event.tagIds.includes(deleting.tag.id)).length} onCancel={()=>setDeleting(null)} onDelete={()=>{onDeleteTag(deleting.tag.id);setDeleting(null);setAdding(false);setEditing(null)}}/>}
       <section className="tag-section">
         <div className="tag-section-head">
-          <h2>Tags <button type="button" className="tag-select-all icon-btn" aria-label={allSelected?'Unselect all tags':'Select all tags'} title={allSelected?'Unselect all tags':'Select all tags'} onClick={onToggleAllTags}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/>{allSelected?<path d="M8 12h8"/>:<path d="m7 12 3 3 7-7"/>}</svg></button></h2>
+          <h2>{laptop?'Lists':'Tags'} <button type="button" className="tag-select-all icon-btn" aria-label={allSelected?'Unselect all tags':'Select all tags'} title={allSelected?'Unselect all tags':'Select all tags'} onClick={onToggleAllTags}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/>{allSelected?<path d="M8 12h8"/>:<path d="m7 12 3 3 7-7"/>}</svg></button></h2>
           <div className="tag-heading-actions"><button type="button" className="icon-btn" aria-label="Show tag statistics" title="Tag statistics" onClick={()=>setChart(true)}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M11 3a9 9 0 1 0 10 10H11V3Z" stroke="currentColor" strokeWidth="1.7"/><path d="M14 2v8h8a9 9 0 0 0-8-8Z" stroke="currentColor" strokeWidth="1.7"/></svg></button>
           <button type="button" className="icon-btn" aria-label="Add tag" onClick={() => {setEditing(null);setDraftTagId(crypto.randomUUID());setName('');setColor(nextTagColor(tags));setTranslucent(true);setAdding(value=>!value)}}>
             <PlusIcon size={16} />
@@ -164,6 +163,7 @@ export function Sidebar({
 
         {screenTimeError&&<p role="alert" className="form-error">{screenTimeError}</p>}
         <ul ref={listRef} className={'tag-list'+(drag?' is-reordering':'')}>
+          {laptop&&<li className="combined-list-entry"><button type="button" className="combined-list-open" aria-label="Open Combined list" onClick={()=>onOpenTag('combined')}><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="13" height="16" rx="2"/><path d="M8 3h11a2 2 0 0 1 2 2v11M6 10h7M6 14h7"/></svg><span>Combined</span></button></li>}
           {tags.map((tag) => {
             const visible = !hiddenTagIds.has(tag.id)
             const appearance=tagAppearance(tag.color,false,tag.translucent!==false)

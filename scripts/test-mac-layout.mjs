@@ -19,7 +19,7 @@ try{
   }
  })
  await page.goto(process.env.PLANNER_TEST_URL||'http://127.0.0.1:5181')
- await page.getByRole('button',{name:'To-do',exact:true}).first().waitFor()
+ await page.getByRole('button',{name:'Files',exact:true}).first().waitFor()
  assert.equal(await page.locator('html').getAttribute('data-iphone-app'),null)
  const platform=await page.evaluate(async()=>{const p=await import('/src/lib/platform.ts');return {phone:p.usesPhoneLayout(),native:p.isIPhoneApp(),screenTime:p.supportsScreenTime()}})
  assert.deepEqual(platform,{phone:false,native:true,screenTime:false},'Desktop layout retains native relay capabilities')
@@ -43,7 +43,8 @@ try{
   assert((await page.locator('.header-left').boundingBox()).x>=110,'Toolbar leaves space for native window controls')
   assert(button.y>=header.y&&button.y+button.height<=header.y+header.height,'Flow button stays inside toolbar with title-bar inset '+top)
  }
- for(const name of ['To-do','Files']) {
+ assert.equal(await page.getByRole('button',{name:'To-do',exact:true}).count(),0,'Laptop navigation uses Lists instead of a To-do toolbar button')
+ for(const name of ['Files']) {
   const button=page.getByRole('button',{name,exact:true}).first()
   assert(await button.locator('span').isVisible(),name+' label is visible below its icon')
   assert.equal((await button.locator('svg').boundingBox()).width,28,'Toolbar icons use the larger size')
@@ -69,8 +70,9 @@ try{
  assert.equal(await page.getByRole('textbox',{name:'Tag name',exact:true}).inputValue(),'Classes','Tag pencil opens the existing tag editor')
  assert(await page.getByRole('button',{name:'Delete tag',exact:true}).isVisible(),'Tag deletion stays available inside the editor')
  await page.getByRole('button',{name:'Cancel',exact:true}).click()
- await page.getByRole('button',{name:'To-do',exact:true}).first().click()
- await page.getByRole('button',{name:'Enter fullscreen',exact:true}).click()
+ await page.getByRole('button',{name:'Open Combined list',exact:true}).click()
+ await page.locator('.checklist-sheet.is-fullscreen[open]').waitFor()
+ assert.equal(await page.getByRole('button',{name:'Toggle task notes sidebar',exact:true}).count(),0,'Laptop list has no redundant sidebar toggle')
  async function assertExpandedBounds(){
   const main=await page.locator('.calendar-main').boundingBox(),sheet=await page.locator('.checklist-sheet[open]').boundingBox()
   for(const dimension of ['x','y','width','height'])assert(Math.abs(main[dimension]-sheet[dimension])<1,'Expanded task sheet follows calendar '+dimension)
@@ -81,7 +83,7 @@ try{
  await tagEdit.click()
  assert(await page.getByRole('textbox',{name:'Tag name',exact:true}).isVisible(),'Sidebar remains interactive beside expanded tasks')
  await page.getByRole('button',{name:'Cancel',exact:true}).click()
- await page.keyboard.press('Escape')
+ await page.getByRole('button',{name:'Close list',exact:true}).click()
  await page.waitForFunction(()=>!document.querySelector('.checklist-sheet')?.open)
  await page.setViewportSize({width:1280,height:900})
  await page.getByRole('button',{name:'Open Main Chat',exact:true}).click()

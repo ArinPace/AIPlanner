@@ -3916,3 +3916,8 @@ html[data-mac-unified-toolbar=true] .main-ai-bubble > .flow-chat-logo { width:38
  html[data-mac-unified-toolbar=true] .app-header :is(.icon-btn,.create-btn.mobile-only,.desktop-header-action,.header-agent-button):hover,
  html[data-mac-unified-toolbar=true] .main-ai-bubble:hover { background:color-mix(in srgb,var(--text) 10%,transparent); }
  html[data-mac-unified-toolbar=true] .main-ai-bubble:hover { transform:none; }
+
+.combined-list-open { display:flex; align-items:center; gap:12px; width:100%; padding:0; border:0; background:transparent; color:inherit; font:inherit; text-align:left; cursor:pointer; }
+.combined-list-open > svg { width:28px; height:28px; flex:none; }
+.checklist-sheet.is-laptop-list .checklist-page-dots { display:none; }
+.checklist-sheet.is-laptop-list .checklist-close { margin-left:-4px; }

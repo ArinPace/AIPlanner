@@ -1,3 +1,4 @@
+import {useLaptopLayout} from '../lib/useLaptopLayout'
 import {CalendarHistory} from './CalendarHistory'
 import {NoteIcon} from './NoteIcons'
 import {createPortal} from 'react-dom'
@@ -54,6 +55,7 @@ export function Header({
   onLogout,
   calendarDisplay,
 }: HeaderProps) {
+  const laptop=useLaptopLayout()
   const now=new Date()
   const weekStart=cursor,weekEnd=addDays(cursor,6)
   const currentPeriod=view==='day'?isToday(cursor):view==='week'?(now>=new Date(cursor.getFullYear(),cursor.getMonth(),cursor.getDate())&&now<new Date(weekEnd.getFullYear(),weekEnd.getMonth(),weekEnd.getDate()+1)):view==='month'?isSameMonth(cursor,now):isSameYear(cursor,now)
@@ -109,7 +111,7 @@ export function Header({
         <button type="button" hidden={tab !== 'calendar'} className="create-btn mobile-only" aria-label="Create event" title="Create event" onClick={onCreate}>
           <PlusIcon />
         </button>
-        <button type="button" className="desktop-header-action" aria-label="To-do" onClick={()=>onTabChange('todo')}><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="m7 12 3 3 7-7"/></svg><span>To-do</span></button>
+        {!laptop&&<button type="button" className="desktop-header-action" aria-label="To-do" onClick={()=>onTabChange('todo')}><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="m7 12 3 3 7-7"/></svg><span>To-do</span></button>}
         <button type="button" className="desktop-header-action desktop-files" aria-label="Files" title="Files" aria-current={tab==='files'?'page':undefined} onClick={()=>onTabChange('files')}><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true"><path d="M3 8V6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8Z"/></svg><span>Files</span></button>
         {tab === 'calendar' && <div className="calendar-navigation calendar-date-navigation">
         <button type="button" className="icon-btn" aria-label="Previous" onClick={() => onNavigate(-1)}><ChevronIcon /></button>
