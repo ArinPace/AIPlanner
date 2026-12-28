@@ -64,7 +64,7 @@ private final class MacPlannerWebView: WKWebView {
             }
         }
         let scale = scene.effectiveGeometry.systemFrame.width / max(window?.bounds.width ?? 1, 1)
-        windowChrome?.perform(NSSelectorFromString("configureWithTitle:centerY:"), with: "Flow", with: NSNumber(value: 54 * scale))
+        windowChrome?.perform(NSSelectorFromString("configureWithTitle:centerY:"), with: "Flow", with: NSNumber(value: 46 * scale))
     }
     func syncMacWindowChrome(force: Bool = false) {
         guard let scene = window?.windowScene else { return }

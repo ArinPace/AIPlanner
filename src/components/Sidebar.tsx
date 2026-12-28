@@ -8,7 +8,7 @@ import { TagChart } from './TagChart'
 import { useLayoutEffect,useRef,useState, type FormEvent,type CSSProperties } from 'react'
 import type { CalendarEvent, CalendarView, Tag } from '../types'
 import { nextTagColor } from '../lib/colors'
-import { PlusIcon, TrashIcon } from './Icons'
+import { PlusIcon, EditIcon } from './Icons'
 import type {ScheduleType} from '../lib/eventType'
 import {FixedCalendarSync} from './FixedCalendarSync'
 
@@ -85,6 +85,8 @@ export function Sidebar({
   const [color, setColor] = useState(nextTagColor(tags))
   const [translucent,setTranslucent]=useState(true)
 
+  function editTag(tag:Tag){setEditing(tag.id);setName(tag.name);setColor(tag.color);setTranslucent(tag.translucent!==false);setAdding(true)}
+
   function submitTag(event: FormEvent) {
     event.preventDefault()
     const trimmed = name.trim()
@@ -121,7 +123,7 @@ export function Sidebar({
         <div hidden><FixedCalendarSync/></div>
       </section>
 
-      {deleting&&<TagDeletePopover tag={deleting.tag} anchor={deleting.anchor} count={events.filter(event=>event.tagIds.includes(deleting.tag.id)).length} onCancel={()=>setDeleting(null)} onDelete={()=>{onDeleteTag(deleting.tag.id);setDeleting(null)}}/>}
+      {deleting&&<TagDeletePopover tag={deleting.tag} anchor={deleting.anchor} count={events.filter(event=>event.tagIds.includes(deleting.tag.id)).length} onCancel={()=>setDeleting(null)} onDelete={()=>{onDeleteTag(deleting.tag.id);setDeleting(null);setAdding(false);setEditing(null)}}/>}
       <section className="tag-section">
         <div className="tag-section-head">
           <h2>Tags <button type="button" className="tag-select-all icon-btn" aria-label={allSelected?'Unselect all tags':'Select all tags'} title={allSelected?'Unselect all tags':'Select all tags'} onClick={onToggleAllTags}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/>{allSelected?<path d="M8 12h8"/>:<path d="m7 12 3 3 7-7"/>}</svg></button></h2>
@@ -144,7 +146,7 @@ export function Sidebar({
             />
             <ColorPicker color={color} onChange={setColor}/>
             <label className="tag-translucence"><input type="checkbox" checked={translucent} onChange={event=>setTranslucent(event.target.checked)}/>Translucent events</label>
-            <div className="tag-form-actions">{supportsScreenTime()&&<button type="button" className="icon-btn" aria-label="Screen Time for tag" title="Screen Time for this tag" disabled={!name.trim()} onClick={()=>openTagScreenTime(editing||draftTagId,name.trim())}><ScreenTimeIcon/></button>}
+            <div className="tag-form-actions">{editing&&<button type="button" className="text-btn danger-text" onClick={event=>{const tag=tags.find(tag=>tag.id===editing);if(tag)setDeleting({tag,anchor:event.currentTarget})}}>Delete tag</button>}{supportsScreenTime()&&<button type="button" className="icon-btn" aria-label="Screen Time for tag" title="Screen Time for this tag" disabled={!name.trim()} onClick={()=>openTagScreenTime(editing||draftTagId,name.trim())}><ScreenTimeIcon/></button>}
               <button type="button" className="text-btn" onClick={() => setAdding(false)}>
                 Cancel
               </button>
@@ -165,21 +167,21 @@ export function Sidebar({
                 onKeyDown={event=>{if(event.target!==event.currentTarget||!['ArrowUp','ArrowDown'].includes(event.key))return;event.preventDefault();const index=tags.findIndex(item=>item.id===tag.id),target=tags[index+(event.key==='ArrowUp'?-1:1)];if(target)onReorderTag(tag.id,target.id)}}
                 onClickCapture={event=>{if(suppressClick.current){event.preventDefault();event.stopPropagation();suppressClick.current=false}}}
                 onContextMenu={event=>{if(pending.current||drag)event.preventDefault()}}
-                onPointerDown={event=>{if(event.button!==0||(event.target as Element).closest('input,.tag-delete,.sidebar-check-target')||!(event.target as Element).closest('.tag-edit'))return;const row=event.currentTarget;suppressClick.current=false;row.style.setProperty('--tag-drag-y','0px');pending.current={id:tag.id,x:event.clientX,y:event.clientY,row,pointer:event.pointerId,height:row.offsetHeight,origin:row.offsetTop,positions:[...listRef.current!.querySelectorAll<HTMLElement>('[data-sidebar-tag]')].map(item=>({id:item.dataset.sidebarTag!,center:item.offsetTop+item.offsetHeight/2}))}}}
+                onPointerDown={event=>{if(event.button!==0||(event.target as Element).closest('input,.tag-action-edit,.sidebar-check-target')||!(event.target as Element).closest('.tag-edit'))return;const row=event.currentTarget;suppressClick.current=false;row.style.setProperty('--tag-drag-y','0px');pending.current={id:tag.id,x:event.clientX,y:event.clientY,row,pointer:event.pointerId,height:row.offsetHeight,origin:row.offsetTop,positions:[...listRef.current!.querySelectorAll<HTMLElement>('[data-sidebar-tag]')].map(item=>({id:item.dataset.sidebarTag!,center:item.offsetTop+item.offsetHeight/2}))}}}
                 onPointerMove={event=>{const held=pending.current;if(!held)return;const delta=event.clientY-held.y;if(!dragRef.current&&Math.hypot(event.clientX-held.x,delta)<3)return;event.preventDefault();if(!dragRef.current){held.row.setPointerCapture(held.pointer);suppressClick.current=true;setHoveredTag(null)}const position=held.origin+delta+held.height/2,target=held.positions.reduce((best,item)=>Math.abs(item.center-position)<Math.abs(best.center-position)?item:best,held.positions.find(item=>item.id===held.id)!);const next={id:held.id,delta,target:target.id,height:held.height},previous=dragRef.current;dragRef.current=next;held.row.style.setProperty('--tag-drag-y',delta+'px');if(!previous||previous.target!==next.target)setDrag(next)}}
                 onPointerUp={()=>finishDrag(true)} onPointerCancel={()=>finishDrag(false)}>
                 <div className="tag-item" style={{'--tag-color':tag.color,'--tag-fill':appearance.background,'--tag-ink':appearance.color} as CSSProperties}>
                   <label className="sidebar-check-target" onMouseEnter={()=>{if(!drag)setHoveredTag(tag.id)}} onMouseLeave={()=>setHoveredTag(null)}><input aria-label={`Show ${tag.name} events`} type="checkbox" checked={visible} onChange={() => onToggleTag(tag.id)} /></label>
-                  <button type="button" className="tag-edit" aria-label={`Edit ${tag.name} tag`} onClick={()=>{setEditing(tag.id);setName(tag.name);setColor(tag.color);setTranslucent(tag.translucent!==false);setAdding(true)}}><span className="tag-name">{tag.name}</span></button>
+                  <button type="button" className="tag-edit" aria-label={`Edit ${tag.name} tag`} onClick={()=>editTag(tag)}><span className="tag-name">{tag.name}</span></button>
                 </div>
                 {supportsScreenTime()&&<button type="button" className="icon-btn" aria-label={'Screen Time for '+tag.name+' tag'} onClick={()=>openTagScreenTime(tag.id,tag.name)}><ScreenTimeIcon/></button>}
                 <button
                   type="button"
-                  className="icon-btn tag-delete"
-                  aria-label={`Delete ${tag.name}`}
-                  onClick={event=>setDeleting({tag,anchor:event.currentTarget})}
+                  className="icon-btn tag-action-edit"
+                  aria-label={`Edit ${tag.name}`}
+                  onClick={()=>editTag(tag)}
                 >
-                  <TrashIcon size={14} />
+                  <EditIcon size={16} />
                 </button>
               </li>
             )
