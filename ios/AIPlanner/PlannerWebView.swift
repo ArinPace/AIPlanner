@@ -240,11 +240,16 @@ struct PlannerWebView: UIViewRepresentable {
         }
         func showLiveChat(controller:PlannerChatGPTPortal,rect:CGRect) throws {
             guard let nav=chatGPTPortal,let web=webView,let parent=web.window?.rootViewController,nav.presentingViewController == nil else{throw NativeError("Close sign-in before opening live chat.")}
-            if nav.parent != nil {nav.willMove(toParent:nil);nav.view.removeFromSuperview();nav.removeFromParent()}
+            let attached=nav.parent === parent && nav.view.superview === parent.view
+            if !attached {
+                if nav.parent != nil {nav.willMove(toParent:nil);nav.view.removeFromSuperview();nav.removeFromParent()}
+                parent.addChild(nav);parent.view.addSubview(nav.view);nav.didMove(toParent:parent)
+            }
             liveChatRect=rect
-            parent.addChild(nav);parent.view.addSubview(nav.view);nav.view.frame=web.convert(rect,to:parent.view);nav.didMove(toParent:parent)
+            let frame=web.convert(rect,to:parent.view)
+            if nav.view.frame != frame {UIView.performWithoutAnimation{nav.view.frame=frame;nav.view.layoutIfNeeded()}}
             nav.view.alpha=1;nav.view.isUserInteractionEnabled=true;nav.view.accessibilityElementsHidden=false
-            controller.setLiveEmbedded(true);nav.view.layoutIfNeeded()
+            controller.setLiveEmbedded(true)
         }
         var openedChatGPTForTest = false
         var chatGPTAccount: String?
@@ -1146,42 +1151,43 @@ struct PlannerWebView: UIViewRepresentable {
     private static let liveChatScript = #"""
 (()=>{
  if(window.__plannerLiveSurface)return window.__plannerLiveSurface.start();
- let enabled=false,observer,frame=0,submitting=false;
+ let enabled=false,observer,frame=0;
  const visible=n=>n&&n.getClientRects().length;
  const composer=()=>window.__plannerComposer?.();
  const style=document.createElement('style');style.id='planner-live-chat-style';
- style.textContent=`html[data-planner-live-chat] [data-planner-live-flow-plus]{color:#93b4ff!important;background:#252e40!important;border-radius:50%!important}html[data-planner-live-chat] body{margin:0!important;overflow:hidden!important}html[data-planner-live-chat] [data-planner-live-hidden]{display:none!important}html[data-planner-live-chat] [data-planner-live-path]{display:contents!important}html[data-planner-live-chat] [data-planner-live-root]{position:fixed!important;inset:0!important;width:100%!important;max-width:none!important;min-width:0!important;height:100dvh!important;margin:0!important;transform:none!important;flex:1!important}html[data-planner-live-chat] [data-planner-live-user]{font-size:0!important;line-height:0!important}html[data-planner-live-chat] [data-planner-live-user] *{font-size:0!important;line-height:0!important}html[data-planner-live-chat] [data-planner-live-user]::after{content:attr(data-planner-live-user);font-size:16px;line-height:1.5;white-space:pre-wrap}html[data-planner-live-chat] [data-planner-live-internal]{height:0!important;min-height:0!important;margin:0!important;padding:0!important;overflow:hidden!important;opacity:0!important;pointer-events:none!important}`;
- const rawText=n=>n.innerText||n.textContent||'';
+ style.textContent=`html[data-planner-live-chat] [data-planner-live-flow-plus]{color:#93b4ff!important;background:#252e40!important;border-radius:50%!important}html[data-planner-live-chat] body{margin:0!important;overflow:hidden!important}html[data-planner-live-chat] [data-planner-live-hidden]{display:none!important}html[data-planner-live-chat] [data-planner-live-path]{display:contents!important}html[data-planner-live-chat] [data-planner-live-root]{position:fixed!important;inset:0!important;width:100%!important;max-width:none!important;min-width:0!important;height:100%!important;margin:0!important;transform:none!important;flex:1!important}html[data-planner-live-chat] [data-planner-live-user]{font-size:0!important;line-height:0!important}html[data-planner-live-chat] [data-planner-live-user] *{font-size:0!important;line-height:0!important}html[data-planner-live-chat] [data-planner-live-user]::after{content:attr(data-planner-live-user);font-size:16px;line-height:1.5;white-space:pre-wrap}html[data-planner-live-chat] [data-planner-live-internal]{height:0!important;min-height:0!important;margin:0!important;padding:0!important;overflow:hidden!important;opacity:0!important;pointer-events:none!important}`;
+ const rawText=n=>n.textContent||'';
+ const mark=(n,name,value='')=>{if(n.getAttribute(name)!==value)n.setAttribute(name,value)};
  function apply(){
   frame=0;if(!enabled)return;
   if(!style.isConnected)document.head.append(style);
   const box=composer();if(!box)return;
   const root=box.closest('main')||[...document.querySelectorAll('main')].find(visible);if(!root)return;
-  root.querySelectorAll(':scope > header,:scope > [role=banner]').forEach(n=>n.setAttribute('data-planner-live-hidden',''));
-  document.documentElement.dataset.plannerLiveChat='true';root.setAttribute('data-planner-live-root','');
+  root.querySelectorAll(':scope > header,:scope > [role=banner]').forEach(n=>mark(n,'data-planner-live-hidden'));
+  mark(document.documentElement,'data-planner-live-chat','true');mark(root,'data-planner-live-root');
   const plus=[...root.querySelectorAll('button')].find(n=>n.hasAttribute('data-planner-live-flow-plus')||/^(Add files and more|Attach files|Add photos & files|Add content)$/i.test(n.getAttribute('aria-label')||'')||n.dataset.testid==='composer-plus-btn'||n.querySelector('use[href*="codex-icon-plus"]'));
-  if(plus){if(!plus.hasAttribute('data-planner-live-flow-plus'))plus.setAttribute('data-planner-live-flow-plus',JSON.stringify({label:plus.getAttribute('aria-label'),title:plus.getAttribute('title')}));plus.setAttribute('aria-label','Connect sites with Flow');plus.setAttribute('title','Connect sites with Flow');}
+  if(plus){if(!plus.hasAttribute('data-planner-live-flow-plus'))plus.setAttribute('data-planner-live-flow-plus',JSON.stringify({label:plus.getAttribute('aria-label'),title:plus.getAttribute('title')}));mark(plus,'aria-label','Connect sites with Flow');mark(plus,'title','Connect sites with Flow');}
 
   let node=root;
   while(node.parentElement&&node.parentElement!==document.documentElement){
    for(const sibling of node.parentElement.children){
     if(sibling===node||sibling===style||sibling.tagName==='SCRIPT'||sibling.tagName==='STYLE')continue;
     if(sibling.matches('[role=dialog],[role=menu],[role=listbox],[data-radix-popper-content-wrapper]')||sibling.querySelector('[role=dialog],[role=menu],[role=listbox],[data-radix-popper-content-wrapper]')){sibling.removeAttribute('data-planner-live-hidden');continue;}
-    sibling.setAttribute('data-planner-live-hidden','');
+    mark(sibling,'data-planner-live-hidden');
    }
-   node=node.parentElement;if(node!==document.body)node.setAttribute('data-planner-live-path','');
+   node=node.parentElement;if(node!==document.body)mark(node,'data-planner-live-path');
   }
   for(const n of document.querySelectorAll('[data-message-author-role="user"],[data-markdown-text-tone="user-message"]')){
-   const text=rawText(n);if(text.includes('Set up this dedicated Flow planner conversation.')){const row=n.closest('[data-turn-key],article,li');if(row)row.setAttribute('data-planner-live-internal','');n.setAttribute('data-planner-live-internal','');continue;}if(!text.includes('[Planner relay receipt:')){n.removeAttribute('data-planner-live-user');n.removeAttribute('data-planner-live-internal');continue;}
+   const text=rawText(n);if(text.includes('Set up this dedicated Flow planner conversation.')){const row=n.closest('[data-turn-key],article,li');if(row)mark(row,'data-planner-live-internal');mark(n,'data-planner-live-internal');continue;}if(!text.includes('[Planner relay receipt:')){n.removeAttribute('data-planner-live-user');n.removeAttribute('data-planner-live-internal');continue;}
    const marker='Current user request:',start=text.lastIndexOf(marker);
    const prompt=start>=0?text.slice(start+marker.length).split(/\n\s*(?:File delivery \(only when returning requested files\):|Planner relay response ID:)/)[0].trim():'';
-   if(prompt&&!/^Planner tool results|^Your last app-tool batch/.test(prompt))n.setAttribute('data-planner-live-user',prompt);
-   else n.setAttribute('data-planner-live-internal','');
+   if(prompt&&!/^Planner tool results|^Your last app-tool batch/.test(prompt))mark(n,'data-planner-live-user',prompt);
+   else mark(n,'data-planner-live-internal');
   }
   for(const n of document.querySelectorAll('[data-message-author-role="assistant"],[data-markdown-text-style="assistant-message"]')){
    const previous=[...document.querySelectorAll('[data-message-author-role="user"],[data-markdown-text-tone="user-message"]')].filter(user=>user.compareDocumentPosition(n)&Node.DOCUMENT_POSITION_FOLLOWING).at(-1);
    const setup=previous&&rawText(previous).includes('Set up this dedicated Flow planner conversation.');
-   if(setup||rawText(n).includes('PLANNER_TOOL_REQUEST'))n.setAttribute('data-planner-live-internal','');else n.removeAttribute('data-planner-live-internal');
+   if(setup||rawText(n).includes('PLANNER_TOOL_REQUEST'))mark(n,'data-planner-live-internal');else n.removeAttribute('data-planner-live-internal');
   }
  }
  const schedule=()=>{if(enabled&&!frame)frame=requestAnimationFrame(apply)};
@@ -1190,12 +1196,16 @@ struct PlannerWebView: UIViewRepresentable {
   if(enabled&&event.isTrusted&&button.hasAttribute('data-planner-live-flow-plus')){event.preventDefault();event.stopImmediatePropagation();void window.webkit.messageHandlers.plannerLiveChat.postMessage({action:'connections'});return;}
 
  },true);
- window.__plannerLiveSurface={start(){enabled=true;window.__plannerCodexCloud=location.pathname.startsWith('/local/');if(!observer){observer=new MutationObserver(schedule);observer.observe(document.documentElement,{childList:true,subtree:true,characterData:true})}schedule();return true},stop(){enabled=false;observer?.disconnect();observer=null;if(frame)cancelAnimationFrame(frame);frame=0;delete document.documentElement.dataset.plannerLiveChat;document.querySelectorAll('[data-planner-live-flow-plus]').forEach(n=>{try{const original=JSON.parse(n.getAttribute('data-planner-live-flow-plus'));for(const [key,value] of Object.entries({'aria-label':original.label,title:original.title})){if(value===null)n.removeAttribute(key);else n.setAttribute(key,value)}}catch{}n.removeAttribute('data-planner-live-flow-plus')});document.querySelectorAll('[data-planner-live-hidden],[data-planner-live-path],[data-planner-live-root],[data-planner-live-user],[data-planner-live-internal]').forEach(n=>{for(const name of [...n.attributes].map(a=>a.name).filter(n=>n.startsWith('data-planner-live-')))n.removeAttribute(name)});return true}};
+ window.__plannerLiveSurface={start(){enabled=true;window.__plannerCodexCloud=location.pathname.startsWith('/local/');if(!observer){observer=new MutationObserver(records=>{if(records.some(record=>[...record.addedNodes,...record.removedNodes].some(node=>node.nodeType===Node.ELEMENT_NODE)))schedule()});observer.observe(document.documentElement,{childList:true,subtree:true})}schedule();return true},stop(){enabled=false;observer?.disconnect();observer=null;if(frame)cancelAnimationFrame(frame);frame=0;delete document.documentElement.dataset.plannerLiveChat;document.querySelectorAll('[data-planner-live-flow-plus]').forEach(n=>{try{const original=JSON.parse(n.getAttribute('data-planner-live-flow-plus'));for(const [key,value] of Object.entries({'aria-label':original.label,title:original.title})){if(value===null)n.removeAttribute(key);else n.setAttribute(key,value)}}catch{}n.removeAttribute('data-planner-live-flow-plus')});document.querySelectorAll('[data-planner-live-hidden],[data-planner-live-path],[data-planner-live-root],[data-planner-live-user],[data-planner-live-internal]').forEach(n=>{for(const name of [...n.attributes].map(a=>a.name).filter(n=>n.startsWith('data-planner-live-')))n.removeAttribute(name)});return true}};
  return window.__plannerLiveSurface.start();
 })()
 """#
     func setLiveEmbedded(_ enabled:Bool) {
+        guard liveEmbedded != enabled else{return}
         let wasLive=liveEmbedded;liveEmbedded=enabled
+        browser.scrollView.bounces = !enabled
+        browser.scrollView.alwaysBounceVertical=false
+        browser.scrollView.alwaysBounceHorizontal=false
         if enabled && !wasLive {browser.alpha=0}
         status.isHidden=enabled
         if enabled {
