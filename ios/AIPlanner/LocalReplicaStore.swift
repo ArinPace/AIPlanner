@@ -6,8 +6,11 @@ enum LocalReplicaStore {
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-UITestFixture") { directory = "Planner Test Copy" }
         #endif
-        return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent(directory, isDirectory: true).appendingPathComponent("replica.json")
+        var root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        #if targetEnvironment(macCatalyst)
+        root = root.appendingPathComponent(Bundle.main.bundleIdentifier ?? "com.arinpace.flow.mac", isDirectory: true)
+        #endif
+        return root.appendingPathComponent(directory, isDirectory: true).appendingPathComponent("replica.json")
     }
     private static func load() -> [String: Any] {
         guard let data = try? Data(contentsOf: file), let value = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [:] }

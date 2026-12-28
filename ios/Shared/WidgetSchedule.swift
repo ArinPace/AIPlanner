@@ -171,8 +171,23 @@ enum WidgetTimeOverrides {
     static func clear() { defaults.removeObject(forKey: key) }
 }
 enum WidgetScheduleStore {
+    #if targetEnvironment(macCatalyst)
+    // Mac has no widget extension to share with. Scope state to this app bundle
+    // so development/test apps cannot change the live app's signed-in account.
+    static let group = (Bundle.main.bundleIdentifier ?? "com.arinpace.flow.mac") + ".state"
+    #else
     static let group = "group.com.arinpace.aiplanner"
-    static var file: URL? { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)?.appendingPathComponent("widget-schedule.json") }
+    #endif
+    static var file: URL? {
+        #if targetEnvironment(macCatalyst)
+        let directory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent(Bundle.main.bundleIdentifier ?? "com.arinpace.flow.mac", isDirectory: true)
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        return directory.appendingPathComponent("widget-schedule.json")
+        #else
+        return FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)?.appendingPathComponent("widget-schedule.json")
+        #endif
+    }
     static func load() -> WidgetSchedule {
         guard let file, let data = try? Data(contentsOf: file), let schedule = try? WidgetSchedule.decode(data) else { return .empty }
         return schedule
