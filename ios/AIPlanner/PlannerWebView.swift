@@ -41,7 +41,7 @@ struct PlannerWebView: UIViewRepresentable {
         config.allowsInlineMediaPlayback = true
         config.userContentController.addScriptMessageHandler(context.coordinator, contentWorld: .page, name: "plannerNative")
         #if targetEnvironment(macCatalyst)
-        config.userContentController.addUserScript(WKUserScript(source: "window.plannerNativeGmailAccounts=true;window.plannerNativeDesktop=true;window.plannerNativeScreenTime=false;window.plannerNativeChatGPTPortal=true;window.plannerNativeChatGPTRelayVersion=10;window.plannerNativeCodexCloudRelay=true;document.addEventListener('DOMContentLoaded',()=>{document.documentElement.dataset.macApp='true';document.documentElement.dataset.edgeToEdge='true';const inset=document.createElement('style');inset.id='planner-native-safe-area';inset.textContent=':root[data-iphone-app=true] .app-shell{padding-top:env(safe-area-inset-top);box-sizing:border-box}';document.head.append(inset)});", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        config.userContentController.addUserScript(WKUserScript(source: "window.plannerNativeGmailAccounts=true;window.plannerNativeDesktop=true;window.plannerNativeScreenTime=false;window.plannerNativeChatGPTPortal=true;window.plannerNativeChatGPTRelayVersion=10;window.plannerNativeCodexCloudRelay=true;document.addEventListener('DOMContentLoaded',()=>{document.documentElement.dataset.macApp='true';document.documentElement.dataset.macUnifiedToolbar='true';document.documentElement.dataset.edgeToEdge='true';const inset=document.createElement('style');inset.id='planner-native-safe-area';inset.textContent=':root[data-iphone-app=true] .app-shell{padding-top:env(safe-area-inset-top);box-sizing:border-box}';document.head.append(inset)});", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         config.defaultWebpagePreferences.preferredContentMode = .desktop
         #else
         config.userContentController.addUserScript(WKUserScript(source: "window.plannerNativeGmailAccounts=true;window.plannerNativeScreenTime=true;window.plannerNativeChatGPTPortal=true;window.plannerNativeChatGPTRelayVersion=10;window.plannerNativeCodexCloudRelay=true;document.addEventListener('DOMContentLoaded',()=>{document.documentElement.dataset.iphoneApp='true';document.documentElement.dataset.edgeToEdge='true';const inset=document.createElement('style');inset.id='planner-native-safe-area';inset.textContent=':root[data-iphone-app=true] .app-shell{padding-top:env(safe-area-inset-top);box-sizing:border-box}';document.head.append(inset)});", injectionTime: .atDocumentStart, forMainFrameOnly: true))
@@ -542,6 +542,9 @@ struct PlannerWebView: UIViewRepresentable {
             #if targetEnvironment(macCatalyst)
             webView.window?.windowScene?.sizeRestrictions?.minimumSize = CGSize(width: 960, height: 640)
             webView.window?.windowScene?.title = "Flow"
+            webView.window?.windowScene?.titlebar?.titleVisibility = .hidden
+            webView.window?.windowScene?.titlebar?.toolbar = nil
+            webView.window?.windowScene?.titlebar?.separatorStyle = .none
             #endif
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self, weak webView] in
                 guard let webView, !webView.isLoading else { return }

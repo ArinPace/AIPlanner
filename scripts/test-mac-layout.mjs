@@ -9,7 +9,7 @@ try{
   window.plannerNativeDesktop=true;window.plannerNativeScreenTime=false
   window.plannerNativeChatGPTPortal=true;window.plannerNativeChatGPTRelayVersion=10;window.plannerNativeCodexCloudRelay=true
   window.webkit={messageHandlers:{plannerNative:{postMessage:async()=>({})}}}
-  document.addEventListener('DOMContentLoaded',()=>{document.documentElement.dataset.macApp='true';document.documentElement.dataset.edgeToEdge='true'})
+  document.addEventListener('DOMContentLoaded',()=>{document.documentElement.dataset.macApp='true';document.documentElement.dataset.macUnifiedToolbar='true';document.documentElement.dataset.edgeToEdge='true'})
   const original=window.fetch
   window.fetch=async(input,options)=>{
    const url=new URL(typeof input==='string'?input:input.url,location.href)
@@ -37,6 +37,9 @@ try{
  for(const top of [0,32]){
   await page.evaluate(value=>document.documentElement.style.setProperty('--test-safe-area-top',value+'px'),top)
   const header=await page.locator('.app-header').boundingBox(),button=await page.getByRole('button',{name:'Open Main Chat',exact:true}).boundingBox()
+  assert.equal(header.y,0,'Unified toolbar draws in the window-control row')
+  assert.equal(header.height,36,'No separate title row is reserved')
+  assert((await page.locator('.header-left').boundingBox()).x>=110,'Toolbar leaves space for native window controls')
   assert(button.y>=header.y&&button.y+button.height<=header.y+header.height,'Flow button stays inside toolbar with title-bar inset '+top)
  }
  await page.getByRole('button',{name:'Open Main Chat',exact:true}).click()

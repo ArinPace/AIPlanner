@@ -9,3 +9,5 @@ The app continues to use the existing cloud backend. This is not the proposed lo
 The iPhone target still builds its widgets and focus-monitor extensions. Catalyst excludes those iOS extension binaries and uses explicit unavailable controls for the iPhone Screen Time APIs.
 
 The ChatGPT session browser has Back and Return to ChatGPT (home) controls so choosing the wrong sign-in provider does not trap the session. Both preserve the existing website store; navigation is blocked during an active reply. The macOS app menu is named Flow.
+
+The Mac main window hides its separate title bar and puts the compact Planner toolbar beside the native window controls. A reserved left inset keeps web controls clear of Close/Minimize/Zoom; other platforms retain their existing toolbar layouts.
