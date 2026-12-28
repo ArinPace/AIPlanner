@@ -77,6 +77,16 @@ private final class MacPlannerWebView: WKWebView {
 }
 #endif
 
+// A retained sign-in browser must not export its navigation buttons into the
+// Planner window's AppKit title bar when Catalyst uses the Mac idiom.
+@MainActor private func signInNavigationController(root: UIViewController) -> UINavigationController {
+    let navigation = UINavigationController(rootViewController: root)
+    #if targetEnvironment(macCatalyst)
+    navigation.navigationBar.preferredBehavioralStyle = .pad
+    #endif
+    return navigation
+}
+
 struct PlannerWebView: UIViewRepresentable {
     @ObservedObject var model: PlannerModel
     func makeCoordinator() -> Coordinator { Coordinator(model: model) }
@@ -228,7 +238,7 @@ struct PlannerWebView: UIViewRepresentable {
             if chatGPTAccount != account || chatGPTPortal == nil {
                 chatGPTPortal?.willMove(toParent: nil); chatGPTPortal?.view.removeFromSuperview(); chatGPTPortal?.removeFromParent()
                 let controller = PlannerChatGPTPortal(account: account)
-                let nav = UINavigationController(rootViewController: controller)
+                let nav = signInNavigationController(root: controller)
                 nav.modalPresentationStyle = .fullScreen
                 controller.onClose = { [weak self, weak nav, weak controller] in
                     let gmail = controller?.gmailAccountManagement == true
@@ -1607,6 +1617,7 @@ return {selectedModel:window.__plannerSelectedModel||'',sliders:ranges,summary:(
         let visible = navigationController?.presentingViewController != nil
         browser?.evaluateJavaScript("window.__plannerSetRelayKeyboardSuppressed?.(" + (visible ? "false" : "true") + ")", completionHandler:nil)
         if !allowed && navigationController?.presentingViewController != nil { return }
+        navigationController?.setNavigationBarHidden(!allowed, animated: false)
         browser?.evaluateJavaScript("if(document.body)document.body.inert=" + (allowed ? "false" : "true"), completionHandler: { _, _ in })
         if !allowed, let browser {
             // Resign only a responder owned by this hidden browser. endEditing
@@ -2201,7 +2212,7 @@ return {url:urls[0]||null};
         guard navigationAction.targetFrame == nil, presentedViewController == nil else { return nil }
         let popup = PlannerWebsiteSignInPopup(configuration: configuration)
         popup.loadViewIfNeeded()
-        let navigation = UINavigationController(rootViewController: popup)
+        let navigation = signInNavigationController(root: popup)
         navigation.modalPresentationStyle = .pageSheet
         navigation.sheetPresentationController?.detents = [.large()]
         present(navigation, animated: true)
@@ -2232,7 +2243,7 @@ return {url:urls[0]||null};
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
         guard navigationAction.targetFrame == nil, presentedViewController == nil else { return nil }
         let popup = PlannerWebsiteSignInPopup(configuration: configuration); popup.loadViewIfNeeded()
-        let navigation = UINavigationController(rootViewController: popup); navigation.modalPresentationStyle = .pageSheet
+        let navigation = signInNavigationController(root: popup); navigation.modalPresentationStyle = .pageSheet
         present(navigation, animated: true); return popup.browser
     }
 }
