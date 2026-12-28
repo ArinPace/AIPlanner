@@ -43,9 +43,20 @@ try{
   assert((await page.locator('.header-left').boundingBox()).x>=110,'Toolbar leaves space for native window controls')
   assert(button.y>=header.y&&button.y+button.height<=header.y+header.height,'Flow button stays inside toolbar with title-bar inset '+top)
  }
+ for(const name of ['To-do','Files']) {
+  const button=page.getByRole('button',{name,exact:true}).first()
+  assert(await button.locator('span').isVisible(),name+' label is visible below its icon')
+  assert.equal((await button.locator('svg').boundingBox()).width,28,'Toolbar icons use the larger size')
+  const background=await button.evaluate(el=>getComputedStyle(el).backgroundColor)
+  await button.hover();await page.waitForTimeout(180)
+  assert.notEqual(await button.evaluate(el=>getComputedStyle(el).backgroundColor),background,'Hover gives '+name+' a subtle silhouette')
+  await page.mouse.move(0,850);await page.waitForTimeout(180)
+ }
+ const launcher=await page.getByRole('button',{name:'Open Main Chat',exact:true}).boundingBox()
+ assert.equal(1280-launcher.x-launcher.width,24,'Flow launcher leaves room at the right edge')
  // Native full screen removes the titlebar overlay and its left-hand reservation.
  await page.evaluate(()=>document.documentElement.dataset.macFullscreen='true')
- assert.equal((await page.locator('.header-left').boundingBox()).x,12,'Full-screen toolbar starts at the window edge')
+ assert.equal((await page.locator('.header-left').boundingBox()).x,24,'Full-screen toolbar starts at the window edge')
  assert.equal((await page.getByRole('button',{name:'Open Main Chat',exact:true}).boundingBox()).y,16,'Full-screen controls remain inside the visible toolbar')
  await page.evaluate(()=>document.documentElement.dataset.macFullscreen='false')
  assert((await page.locator('.header-left').boundingBox()).x>=110,'Windowed toolbar restores traffic-light clearance')
