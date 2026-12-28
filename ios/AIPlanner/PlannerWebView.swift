@@ -20,6 +20,46 @@ private extension WKWebView {
     }
 }
 
+#if targetEnvironment(macCatalyst)
+// Keep the native title bar and the web toolbar in the same window mode.
+private final class MacPlannerWebView: WKWebView {
+    private var lastFullScreen: Bool?
+
+    override init(frame: CGRect, configuration: WKWebViewConfiguration) {
+        super.init(frame: frame, configuration: configuration)
+        for name in ["NSWindowDidEnterFullScreenNotification", "NSWindowDidExitFullScreenNotification"] {
+            NotificationCenter.default.addObserver(self, selector: #selector(windowModeChanged), name: Notification.Name(name), object: nil)
+        }
+    }
+    required init?(coder: NSCoder) { fatalError("Use init(frame:configuration:)") }
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        syncMacWindowChrome()
+    }
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        syncMacWindowChrome()
+    }
+    @objc private func windowModeChanged() {
+        DispatchQueue.main.async { [weak self] in self?.syncMacWindowChrome(force: true) }
+    }
+    func syncMacWindowChrome(force: Bool = false) {
+        guard let scene = window?.windowScene, let titlebar = scene.titlebar else { return }
+        let fullScreen = scene.isFullScreen
+        guard force || lastFullScreen != fullScreen else { return }
+        lastFullScreen = fullScreen
+        titlebar.titleVisibility = .hidden
+        titlebar.autoHidesToolbarInFullScreen = true
+        titlebar.toolbarStyle = .unified
+        // An empty native toolbar positions the traffic lights in windowed mode.
+        // Remove it in full screen so its material cannot cover the web controls.
+        titlebar.toolbar = fullScreen ? nil : NSToolbar(identifier: "FlowToolbar")
+        titlebar.separatorStyle = .none
+        evaluateJavaScript("document.documentElement.dataset.macFullscreen='\(fullScreen)'")
+    }
+}
+#endif
+
 struct PlannerWebView: UIViewRepresentable {
     @ObservedObject var model: PlannerModel
     func makeCoordinator() -> Coordinator { Coordinator(model: model) }
@@ -100,7 +140,11 @@ struct PlannerWebView: UIViewRepresentable {
             config.userContentController.addUserScript(WKUserScript(source: fixture, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         }
         #endif
+        #if targetEnvironment(macCatalyst)
+        let web = MacPlannerWebView(frame: .zero, configuration: config)
+        #else
         let web = WKWebView(frame: .zero, configuration: config)
+        #endif
         web.accessibilityIdentifier = "plannerWebView"
         #if targetEnvironment(macCatalyst)
         web.customUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/18.0 Safari/605.1.15"
@@ -543,10 +587,7 @@ struct PlannerWebView: UIViewRepresentable {
             #if targetEnvironment(macCatalyst)
             webView.window?.windowScene?.sizeRestrictions?.minimumSize = CGSize(width: 960, height: 640)
             webView.window?.windowScene?.title = "Flow"
-            webView.window?.windowScene?.titlebar?.titleVisibility = .hidden
-            webView.window?.windowScene?.titlebar?.toolbar = NSToolbar(identifier: "FlowToolbar")
-            webView.window?.windowScene?.titlebar?.toolbarStyle = .unified
-            webView.window?.windowScene?.titlebar?.separatorStyle = .none
+            (webView as? MacPlannerWebView)?.syncMacWindowChrome(force: true)
             #endif
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self, weak webView] in
                 guard let webView, !webView.isLoading else { return }

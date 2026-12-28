@@ -43,6 +43,16 @@ try{
   assert((await page.locator('.header-left').boundingBox()).x>=110,'Toolbar leaves space for native window controls')
   assert(button.y>=header.y&&button.y+button.height<=header.y+header.height,'Flow button stays inside toolbar with title-bar inset '+top)
  }
+ // Native full screen removes the titlebar overlay and its left-hand reservation.
+ await page.evaluate(()=>document.documentElement.dataset.macFullscreen='true')
+ assert.equal((await page.locator('.header-left').boundingBox()).x,12,'Full-screen toolbar starts at the window edge')
+ assert.equal((await page.getByRole('button',{name:'Open Main Chat',exact:true}).boundingBox()).y,16,'Full-screen controls remain inside the visible toolbar')
+ await page.evaluate(()=>document.documentElement.dataset.macFullscreen='false')
+ assert((await page.locator('.header-left').boundingBox()).x>=110,'Windowed toolbar restores traffic-light clearance')
+ await page.getByRole('button',{name:/^Choose date:/}).click()
+ assert(await page.locator('.mini-cal-day.is-selected').evaluate(el=>el===document.activeElement),'Opening the date picker focuses the selected date, not its back arrow')
+ await page.getByRole('button',{name:'Previous month',exact:true}).click()
+ await page.getByRole('button',{name:'Close',exact:true}).click()
  await page.getByRole('button',{name:'Open Main Chat',exact:true}).click()
  const toolbar=await page.locator('.app-header').boundingBox(),chat=await page.locator('.main-ai-sheet[open]').boundingBox()
  assert(chat.y>=toolbar.y+toolbar.height,'Chat panel opens below the toolbar and title bar')

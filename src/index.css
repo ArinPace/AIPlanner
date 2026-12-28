@@ -3904,3 +3904,7 @@ html[data-mac-unified-toolbar=true] .app-header .calendar-date-navigation .today
 html[data-mac-unified-toolbar=true] .app-header .header-right { margin-right:56px; }
 html[data-mac-unified-toolbar=true] .main-ai-bubble { top:12px; right:12px; width:44px; height:44px; }
 html[data-mac-unified-toolbar=true] .main-ai-sheet { top:76px; height:calc(100dvh - 76px); }
+
+/* Full screen has no persistent window controls; use the full toolbar width. */
+html[data-mac-unified-toolbar=true][data-mac-fullscreen=true] .app-header { padding:16px 12px!important; }
+html[data-mac-unified-toolbar=true][data-mac-fullscreen=true] .main-ai-bubble { top:16px; }

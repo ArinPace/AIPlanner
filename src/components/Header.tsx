@@ -71,7 +71,7 @@ export function Header({
     picker.style.top=rect.bottom+8+'px'
     picker.style.maxHeight=Math.max(80,window.innerHeight-rect.bottom-20)+'px'
   }
-  function openDatePicker(){setPickerMonth(cursor);pickerRef.current?.showModal();positionDatePicker()}
+  function openDatePicker(){setPickerMonth(cursor);pickerRef.current?.showModal();pickerRef.current?.querySelector<HTMLButtonElement>('.mini-cal-day.is-selected')?.focus();positionDatePicker()}
   useEffect(()=>{
     let frame=0
     const resize=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(positionDatePicker)}
