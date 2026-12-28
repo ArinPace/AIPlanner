@@ -2,6 +2,7 @@ import {chromium} from 'playwright-core'
 import fs from 'node:fs'
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
+import {createServer} from 'node:http'
 const source=fs.readFileSync('ios/AIPlanner/PlannerWebView.swift','utf8')
 const script=source.split('private static let mcpSetupScript = #"""')[1].split('"""#')[0]
 const browser=await chromium.launch({executablePath:'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true})
@@ -22,11 +23,13 @@ try{
  await page.evaluate(()=>window.__plannerMCPSurface.stop());assert.equal(await page.locator('aside').isVisible(),true)
  await page.setContent('<aside>Navigation</aside><main><h1>Flow</h1><button>Connect</button></main>')
  assert.deepEqual(await page.evaluate(script),{stage:'connect'},'Existing Flow connection is reused rather than duplicated')
- const policy=execFileSync('npx',['--yes','tsx@4.21.0','-e',"import {oauthFormPolicy} from './server/mcp-auth.ts';console.log(oauthFormPolicy('https://chatgpt.com/connector_platform_oauth_redirect'))"],{encoding:'utf8'}).trim()
- const auth=await browser.newPage()
- await auth.route('https://flowgetapp.vercel.app/qa-authorize',route=>route.request().method()==='POST'?route.fulfill({status:303,headers:{Location:'https://chatgpt.com/connector_platform_oauth_redirect?qa=1'}}):route.fulfill({contentType:'text/html',headers:{'Content-Security-Policy':policy},body:'<form method="post"><button>Authorize Flow</button></form>'}))
- await auth.route('https://chatgpt.com/connector_platform_oauth_redirect?qa=1',route=>route.fulfill({body:'Connected'}))
- await auth.goto('https://flowgetapp.vercel.app/qa-authorize');await auth.getByRole('button',{name:'Authorize Flow'}).click();await auth.waitForURL('https://chatgpt.com/connector_platform_oauth_redirect?qa=1');await auth.getByText('Connected',{exact:true}).waitFor()
- assert.equal(await auth.locator('body').innerText(),'Connected','Validated OAuth callback survives browser CSP after POST')
+ const callback=createServer((req,res)=>{res.setHeader('Content-Type','text/html');res.end('<body>Connected</body>')});await new Promise(resolve=>callback.listen(0,'127.0.0.1',resolve))
+ const callbackURL='http://127.0.0.1:'+callback.address().port+'/callback'
+ const policy=execFileSync('npx',['--yes','tsx@4.21.0','-e',"import {oauthFormPolicy} from './server/mcp-auth.ts';console.log(oauthFormPolicy("+JSON.stringify(callbackURL)+"))"],{encoding:'utf8'}).trim()
+ const authorization=createServer((req,res)=>{if(req.method==='POST'){res.writeHead(303,{Location:callbackURL});res.end();return}res.setHeader('Content-Type','text/html');res.setHeader('Content-Security-Policy',policy);res.end('<form method="post"><button>Authorize Flow</button></form>')});await new Promise(resolve=>authorization.listen(0,'127.0.0.1',resolve))
+ try{
+  const auth=await browser.newPage();await auth.goto('http://127.0.0.1:'+authorization.address().port+'/authorize');await auth.getByRole('button',{name:'Authorize Flow'}).click();await auth.waitForURL(callbackURL,{timeout:5000});await auth.waitForLoadState('domcontentloaded')
+  assert.equal(await auth.locator('body').innerText(),'Connected','Validated cross-origin OAuth callback survives browser CSP after POST')
+ }finally{authorization.close();callback.close()}
  console.log('PASS: modern Plugins → Add → custom MCP form, exact prefill, sidebar sizing, untouched consent/submit, existing Flow connection, crop restore and cross-origin OAuth callback after POST.')
 }finally{await browser.close()}
