@@ -1,3 +1,4 @@
+import {prepareCodexChat} from '../lib/codexChatSetup'
 import {VM_SOURCES} from '../lib/vm'
 import {relayTranscript,type RelayMessage} from '../lib/relayTranscript'
 import {clearReviewedDraft} from '../lib/remoteDraftRecovery'
@@ -240,6 +241,13 @@ export function SubscriptionChatView({username,active,sidebar,setSidebar}:{usern
     if(toolsEnabled)toolTurn.current={chatId:id,turnId}
    }else{
    currentAttempt=await subscriptionChatRequest<SubscriptionAttempt>(undefined,{action:'relay_attempt_start',chatId:id,turnId,prompt:attemptPrompt});rememberAttempt(currentAttempt);attemptSaved=true
+   const setupKey='planner-codex-setup:'+username+':'+id
+   let setupPending=null
+   try{setupPending=JSON.parse(localStorage.getItem(setupKey)||'null')}catch{/* Ignore an invalid setup cache. */}
+   if(!submittedURL||setupPending){
+    setRelayPhase('Setting up Codex chat…')
+    submittedURL=await prepareCodexChat({account:username,chatId:id,title:workspace?.chat.title||'Main Chat',url:submittedURL,pending:setupPending,request:message=>nativeRequest(message as {action:string}),savePending:value=>{if(value)localStorage.setItem(setupKey,JSON.stringify(value));else localStorage.removeItem(setupKey)},bind:async url=>{await subscriptionChatRequest(undefined,{action:'relay_bind',chatId:id,url});setWorkspace(current=>current?{...current,chat:{...current.chat,provider_url:url}}:current)},active:()=>!cancelRelay.current&&alive.current&&scope===epoch.current})
+   }
    const inputLinks:string[]=[]
    for(const file of attachments){setRelayPhase('Uploading '+file.name+'…');inputLinks.push(relayFileLink(file.name,await storeRelayFile(id,file)))}
    savedPrompt=prompt+(inputLinks.length?'\n\n'+inputLinks.join('\n'):'')
@@ -250,7 +258,7 @@ export function SubscriptionChatView({username,active,sidebar,setSidebar}:{usern
     relayMessage=toolTurnMessage(prompt,turnId,setup.instructions)
    }
    setRelayPhase('Sending to ChatGPT…')
-   const sendPayload={action:'chatGPTRelaySend',mode:'codex-cloud',title:workspace?.chat.title||'Main Chat',account:username,chatId:id,turnId,text:relayMessage,work:toolsEnabled,url:workspace?.chat.provider_url,files:attachments.map(({name,mime,size,data})=>({name,mime,size,data}))}
+   const sendPayload={action:'chatGPTRelaySend',mode:'codex-cloud',title:workspace?.chat.title||'Main Chat',account:username,chatId:id,turnId,text:relayMessage,work:toolsEnabled,url:submittedURL,files:attachments.map(({name,mime,size,data})=>({name,mime,size,data}))}
    try{localStorage.setItem(activeRequestKey,JSON.stringify({turnId,chatId:id,prompt:savedPrompt}))}catch{/* Server receipt and native ticket remain available. */}
    try{submitted=await nativeRequest(sendPayload)}catch(error){
     if(!/unsent draft/i.test(error instanceof Error?error.message:''))throw error
