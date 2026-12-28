@@ -1106,7 +1106,7 @@ struct PlannerWebView: UIViewRepresentable {
    fill(url,'https://flowgetapp.vercel.app/api/mcp');fill(inputs.find(n=>/^name$/i.test((n.getAttribute('aria-label')||n.labels?.[0]?.innerText||n.placeholder||'').trim())),'Flow');
    return finish('create');
   }
-  const flowLink=buttons().find(n=>n.tagName==='A'&&/^Flow(?:\s|$)/.test(label(n))&&(n.getAttribute('href')||'').startsWith('/settings/plugins-settings/'));
+  const flowLink=buttons().find(n=>n.tagName==='A'&&[...n.querySelectorAll('div,span,strong')].some(part=>!part.childElementCount&&part.textContent.trim()==='Flow')&&(n.getAttribute('href')||'').startsWith('/settings/plugins-settings/'));
   if(click('installed-flow',flowLink)){await pause();continue}
   if([...document.querySelectorAll('h1,h2,h3')].some(n=>label(n)==='Flow')&&find(/^(?:connect|disconnect)$/i))return finish('connect');
   if(click('directory',find(/^browse directory$/i))){await pause();continue}

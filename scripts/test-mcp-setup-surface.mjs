@@ -21,7 +21,9 @@ try{
  assert.equal(await page.locator('[role=dialog]').evaluate(n=>Math.round(n.getBoundingClientRect().width)),380)
  assert.equal(await page.locator('aside').isVisible(),false)
  await page.evaluate(()=>window.__plannerMCPSurface.stop());assert.equal(await page.locator('aside').isVisible(),true)
- await page.setContent('<aside>Navigation</aside><main><h1>Flow</h1><button>Connect</button></main>')
+ await page.setContent('<aside>Navigation</aside><main><a href="/settings/plugins-settings/flow"><div>Flow</div><div>Read and edit your planner</div></a></main>')
+ await page.evaluate(()=>{document.querySelector('a').onclick=e=>{e.preventDefault();document.querySelector('main').innerHTML='<h1>Flow</h1><button>Disconnect</button>'}})
+
  assert.deepEqual(await page.evaluate(script),{stage:'connect'},'Existing Flow connection is reused rather than duplicated')
  const callback=createServer((req,res)=>{res.setHeader('Content-Type','text/html');res.end('<body>Connected</body>')});await new Promise(resolve=>callback.listen(0,'127.0.0.1',resolve))
  const callbackURL='http://127.0.0.1:'+callback.address().port+'/callback'
