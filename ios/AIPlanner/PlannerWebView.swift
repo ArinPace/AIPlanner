@@ -1063,12 +1063,12 @@ struct PlannerWebView: UIViewRepresentable {
     }
     init(account: String) { self.account = account; super.init(nibName: nil, bundle: nil) }
     required init?(coder: NSCoder) { fatalError("init(coder:) is unavailable") }
-    private var mcpAuthorizationPopup:PlannerWebsiteSignInPopup?
+    private var embeddedSignInPopup:PlannerWebsiteSignInPopup?
     var mcpSetupMode=false
     var mcpSetupStage=""
     func endMCPSetup(){
         guard mcpSetupMode else{return};mcpSetupMode=false;mcpSetupStage=""
-        if let popup=mcpAuthorizationPopup {popup.browser.stopLoading();popup.willMove(toParent:nil);popup.view.removeFromSuperview();popup.removeFromParent();mcpAuthorizationPopup=nil}
+        if let popup=embeddedSignInPopup {popup.browser.stopLoading();popup.willMove(toParent:nil);popup.view.removeFromSuperview();popup.removeFromParent();embeddedSignInPopup=nil}
         browser.evaluateJavaScript("window.__plannerMCPSurface?.stop()",completionHandler:nil)
     }
     func openMCPSetup() async throws -> [String:Any] {
@@ -1153,6 +1153,13 @@ struct PlannerWebView: UIViewRepresentable {
  window.__plannerLiveSurface?.stop();
  window.__plannerMCPSurface?.stop();
  document.getElementById('planner-live-chat-style')?.remove();
+ // ChatGPT's password card has a 512px intrinsic form width. Constrain only
+ // that card; do not hide, scale, reparent or read any credential inputs.
+ if(location.hostname==='chatgpt.com'&&!document.getElementById('planner-credential-fit')){
+  const style=document.createElement('style');style.id='planner-credential-fit';
+  style.textContent=`form:has([class*="browser-auth-card-width"]){width:100%!important;max-width:100%!important;min-width:0!important;flex-shrink:1!important;box-sizing:border-box!important}form [class*="browser-auth-card-width"]{--browser-auth-card-width:100%;width:100%!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important;max-height:calc(100dvh - 24px);overflow-y:auto!important;overflow-wrap:anywhere;overscroll-behavior:contain}`;
+  document.head.append(style);
+ }
  return true;
 })()
 """#
@@ -1160,11 +1167,12 @@ struct PlannerWebView: UIViewRepresentable {
         guard liveEmbedded != enabled else{return}
         let wasLive=liveEmbedded;liveEmbedded=enabled
         if enabled {
+            endSiteSignIn();returnAfterAuthentication=false;returnAfterWebsiteInteraction=false
             liveURLObservation=browser.observe(\.url,options:[.new]) { [weak self] _,_ in
                 Task { @MainActor [weak self] in self?.restorePinnedConversation() }
             }
         }else{liveURLObservation?.invalidate();liveURLObservation=nil}
-        if enabled && !wasLive {browser.alpha=0}
+        if enabled && !wasLive {browser.alpha=1}
         status.isHidden=enabled
         if enabled {
             browserTopConstraint?.isActive=false
@@ -1244,7 +1252,8 @@ struct PlannerWebView: UIViewRepresentable {
         #if DEBUG
         if let value=ProcessInfo.processInfo.environment["PLANNER_TEST_CHAT_URL"], let target=canonicalConversation(value) { browser.load(URLRequest(url:target,timeoutInterval:30));return }
         #endif
-        browser.load(URLRequest(url: URL(string: "https://chatgpt.com/")!, timeoutInterval: 30))
+        let target=liveEmbedded && !mcpSetupMode ? (pinnedConversationURL ?? URL(string:"https://chatgpt.com/")!) : URL(string:"https://chatgpt.com/")!
+        browser.load(URLRequest(url:target,timeoutInterval:30))
     }
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
@@ -2392,18 +2401,38 @@ return {url:urls[0]||null};
         inspectPageForTest()
         #endif
         webFailure = nil; recoveryCount = 0
-        if liveEmbedded {renderLiveSurface()}
+        if liveEmbedded {liveReloadButton?.isHidden=true;renderLiveSurface()}
         setInteractive(navigationController?.presentingViewController != nil)
         status.text = siteSignInMode ? "Opening website sign-in…" : "ChatGPT session · Sign in or approve access, then tap Planner. No credentials are copied to Planner."
     }
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
         documentCommitted = false; webFailure = nil
-        if liveEmbedded {browser.alpha=0}
+        if liveEmbedded {browser.alpha=1;liveReloadButton?.isHidden=true}
         status.text = siteSignInMode ? "Opening website sign-in…" : "Loading ChatGPT…"
     }
-    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) { documentCommitted = true }
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) { documentCommitted = true;if liveEmbedded {browser.alpha=1} }
+    private var liveReloadButton:UIButton?
+    private func showLiveLoadRecovery(){
+        guard liveEmbedded else{return}
+        browser.alpha=1
+        if liveReloadButton == nil {
+            let button=UIButton(type:.system);button.setTitle("Couldn’t load this view — Reload",for:.normal);button.titleLabel?.numberOfLines=2
+            button.backgroundColor = .secondarySystemBackground;button.layer.cornerRadius=10;button.translatesAutoresizingMaskIntoConstraints=false
+            button.addTarget(self,action:#selector(retryLiveLoad),for:.touchUpInside);view.addSubview(button)
+            NSLayoutConstraint.activate([button.topAnchor.constraint(equalTo:view.safeAreaLayoutGuide.topAnchor,constant:8),button.leadingAnchor.constraint(equalTo:view.leadingAnchor,constant:8),button.trailingAnchor.constraint(equalTo:view.trailingAnchor,constant:-8),button.heightAnchor.constraint(equalToConstant:52)])
+            liveReloadButton=button
+        }
+        liveReloadButton?.isHidden=false
+    }
+    @objc private func retryLiveLoad(){
+        liveReloadButton?.isHidden=true
+        if let popup=embeddedSignInPopup {popup.reloadPage();return}
+        browser.alpha=1;if browser.url == nil {loadHome()}else{browser.reload()}
+    }
     private func failed(_ error: Error) {
+        if liveEmbedded {browser.alpha=1}
         if (error as NSError).code == NSURLErrorCancelled { return }
+        showLiveLoadRecovery()
         webFailure = "ChatGPT could not load: " + error.localizedDescription
         status.text = webFailure! + " Tap Reload to retry. Safari uses a separate sign-in session."
     }
@@ -2411,7 +2440,7 @@ return {url:urls[0]||null};
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { failed(error) }
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         if pendingChat == nil && recoveryCount < 1 { recoveryCount += 1; loadHome() }
-        else { webFailure = "ChatGPT's web session stopped. Open the session to check its result before retrying."; status.text = webFailure }
+        else { webFailure = "ChatGPT's web session stopped. Open the session to check its result before retrying."; status.text = webFailure;showLiveLoadRecovery() }
     }
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
         if responseDownloadPending {
@@ -2422,15 +2451,17 @@ return {url:urls[0]||null};
         }
         // Preserve the conversation and window.opener during Microsoft/NYU login.
         guard navigationAction.targetFrame == nil, presentedViewController == nil else { return nil }
-        let popup = PlannerWebsiteSignInPopup(configuration: configuration)
+        let popup = PlannerWebsiteSignInPopup(configuration: configuration,embedded:liveEmbedded)
         popup.loadViewIfNeeded()
-        if mcpSetupMode {
-            mcpAuthorizationPopup=popup
+        if liveEmbedded {
+            embeddedSignInPopup=popup
             popup.onEmbeddedClose = { [weak self,weak popup] in
                 popup?.willMove(toParent:nil);popup?.view.removeFromSuperview();popup?.removeFromParent()
-                self?.mcpAuthorizationPopup=nil;self?.browser.reload()
+                self?.embeddedSignInPopup=nil
+                if self?.mcpSetupMode == true {self?.browser.reload()}
+                self?.browser.alpha=1;self?.setInteractive(true)
             }
-            addChild(popup);view.addSubview(popup.view);popup.view.frame=view.bounds;popup.view.autoresizingMask=[.flexibleWidth,.flexibleHeight];popup.didMove(toParent:self)
+            popup.embed(in:self)
             return popup.browser
         }
         let navigation = signInNavigationController(root: popup)
@@ -2446,34 +2477,58 @@ return {url:urls[0]||null};
 @MainActor private final class PlannerWebsiteSignInPopup: UIViewController, WKNavigationDelegate, WKUIDelegate {
     let browser: WKWebView
     var onEmbeddedClose:(()->Void)?
-    init(configuration: WKWebViewConfiguration) {
+    private let embedded:Bool
+    private let hostLabel=UILabel()
+    private var closed=false
+    init(configuration: WKWebViewConfiguration,embedded:Bool=false) {
+        self.embedded=embedded
+        if embedded {configuration.defaultWebpagePreferences.preferredContentMode = .mobile}
         browser = WKWebView(frame: .zero, configuration: configuration)
         super.init(nibName: nil, bundle: nil)
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) is unavailable") }
+    func embed(in parent:UIViewController){
+        parent.addChild(self);view.translatesAutoresizingMaskIntoConstraints=false;parent.view.addSubview(view)
+        NSLayoutConstraint.activate([view.topAnchor.constraint(equalTo:parent.view.topAnchor),view.leadingAnchor.constraint(equalTo:parent.view.leadingAnchor),view.trailingAnchor.constraint(equalTo:parent.view.trailingAnchor),view.bottomAnchor.constraint(equalTo:parent.view.bottomAnchor)])
+        didMove(toParent:parent)
+    }
     override func viewDidLoad() {
         super.viewDidLoad(); view.backgroundColor = .systemBackground; title = "Website sign-in"
         browser.accessibilityIdentifier = "websiteSignInPopupWebView"
         browser.navigationDelegate = self; browser.uiDelegate = self
         browser.translatesAutoresizingMaskIntoConstraints = false; view.addSubview(browser)
-        NSLayoutConstraint.activate([browser.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),browser.leadingAnchor.constraint(equalTo: view.leadingAnchor),browser.trailingAnchor.constraint(equalTo: view.trailingAnchor),browser.bottomAnchor.constraint(equalTo: view.bottomAnchor)])
-        navigationItem.leftBarButtonItem = UIBarButtonItem(title: "Back", style: .done, target: self, action: #selector(close))
-    }
-    @objc private func close() { browser.stopLoading();if let onEmbeddedClose {onEmbeddedClose()}else{dismiss(animated:true)} }
-    func webViewDidClose(_ webView: WKWebView) { close() }
-    func webView(_ webView:WKWebView,decidePolicyFor navigationAction:WKNavigationAction,decisionHandler:@escaping(WKNavigationActionPolicy)->Void){
-        if onEmbeddedClose != nil,let fresh=freshMCPAuthorization(navigationAction.request){decisionHandler(.cancel);webView.load(fresh);return};decisionHandler(.allow)
-    }
-    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { title = webView.url?.host ?? "Website sign-in" }
-    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
-        guard navigationAction.targetFrame == nil, presentedViewController == nil else { return nil }
-        let popup = PlannerWebsiteSignInPopup(configuration: configuration); popup.loadViewIfNeeded()
-        if onEmbeddedClose != nil {
-            popup.onEmbeddedClose = { [weak popup] in popup?.willMove(toParent:nil);popup?.view.removeFromSuperview();popup?.removeFromParent() }
-            addChild(popup);view.addSubview(popup.view);popup.view.frame=view.bounds;popup.view.autoresizingMask=[.flexibleWidth,.flexibleHeight];popup.didMove(toParent:self);return popup.browser
+        var top=view.safeAreaLayoutGuide.topAnchor
+        if embedded {
+            let back=UIButton(type:.system);back.setTitle("Back to chat",for:.normal);back.addTarget(self,action:#selector(close),for:.touchUpInside)
+            let reload=UIButton(type:.system);reload.setTitle("Reload",for:.normal);reload.addTarget(self,action:#selector(reloadPage),for:.touchUpInside)
+            hostLabel.text="Website sign-in";hostLabel.font = .preferredFont(forTextStyle:.caption1);hostLabel.textAlignment = .center;hostLabel.lineBreakMode = .byTruncatingMiddle
+            let bar=UIStackView(arrangedSubviews:[back,hostLabel,reload]);bar.axis = .horizontal;bar.spacing=12;bar.alignment = .center;bar.translatesAutoresizingMaskIntoConstraints=false;view.addSubview(bar)
+            back.setContentHuggingPriority(.required,for:.horizontal);reload.setContentHuggingPriority(.required,for:.horizontal)
+            NSLayoutConstraint.activate([bar.topAnchor.constraint(equalTo:view.safeAreaLayoutGuide.topAnchor),bar.leadingAnchor.constraint(equalTo:view.leadingAnchor,constant:12),bar.trailingAnchor.constraint(equalTo:view.trailingAnchor,constant:-12),bar.heightAnchor.constraint(equalToConstant:44)])
+            top=bar.bottomAnchor
         }
-        let navigation = signInNavigationController(root: popup); navigation.modalPresentationStyle = .pageSheet
-        present(navigation, animated: true); return popup.browser
+        NSLayoutConstraint.activate([browser.topAnchor.constraint(equalTo:top),browser.leadingAnchor.constraint(equalTo:view.leadingAnchor),browser.trailingAnchor.constraint(equalTo:view.trailingAnchor),browser.bottomAnchor.constraint(equalTo:view.keyboardLayoutGuide.topAnchor)])
+        navigationItem.leftBarButtonItem = UIBarButtonItem(title:"Back",style:.done,target:self,action:#selector(close))
+    }
+    @objc private func close(){
+        guard !closed else{return};closed=true;browser.stopLoading()
+        if let onEmbeddedClose {onEmbeddedClose()}else{dismiss(animated:true)}
+    }
+    @objc func reloadPage(){browser.reload()}
+    func webViewDidClose(_ webView:WKWebView){close()}
+    func webView(_ webView:WKWebView,decidePolicyFor navigationAction:WKNavigationAction,decisionHandler:@escaping(WKNavigationActionPolicy)->Void){
+        if embedded,let fresh=freshMCPAuthorization(navigationAction.request){decisionHandler(.cancel);webView.load(fresh);return};decisionHandler(.allow)
+    }
+    func webView(_ webView:WKWebView,didFinish navigation:WKNavigation!){title=webView.url?.host ?? "Website sign-in";hostLabel.text=title}
+    func webView(_ webView:WKWebView,didFailProvisionalNavigation navigation:WKNavigation!,withError error:Error){if (error as NSError).code != NSURLErrorCancelled {hostLabel.text="Couldn’t load — tap Reload"}}
+    func webView(_ webView:WKWebView,createWebViewWith configuration:WKWebViewConfiguration,for navigationAction:WKNavigationAction,windowFeatures:WKWindowFeatures)->WKWebView?{
+        guard navigationAction.targetFrame == nil,presentedViewController == nil else{return nil}
+        let popup=PlannerWebsiteSignInPopup(configuration:configuration,embedded:embedded);popup.loadViewIfNeeded()
+        if embedded {
+            popup.onEmbeddedClose = { [weak popup] in popup?.willMove(toParent:nil);popup?.view.removeFromSuperview();popup?.removeFromParent() }
+            popup.embed(in:self);return popup.browser
+        }
+        let navigation=signInNavigationController(root:popup);navigation.modalPresentationStyle = .pageSheet;present(navigation,animated:true);return popup.browser
     }
 }
 
