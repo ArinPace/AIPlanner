@@ -3921,3 +3921,7 @@ html[data-mac-unified-toolbar=true] .main-ai-bubble > .flow-chat-logo { width:38
 .combined-list-open > svg { width:28px; height:28px; flex:none; }
 .checklist-sheet.is-laptop-list .checklist-page-dots { display:none; }
 .checklist-sheet.is-laptop-list .checklist-close { margin-left:-4px; }
+
+/* Keep the chat sheet focused on the conversation and composer. */
+.main-ai-sheet .main-ai-sheet-top,
+.main-ai-sheet .assistant-chat-header { display:none; }
