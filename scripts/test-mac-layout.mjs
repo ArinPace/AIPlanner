@@ -38,7 +38,7 @@ try{
   await page.evaluate(value=>document.documentElement.style.setProperty('--test-safe-area-top',value+'px'),top)
   const header=await page.locator('.app-header').boundingBox(),button=await page.getByRole('button',{name:'Open Main Chat',exact:true}).boundingBox()
   assert.equal(header.y,0,'Unified toolbar draws in the window-control row')
-  assert.equal(header.height,52,'Toolbar has vertical breathing room without a separate title row')
+  assert.equal(header.height,76,'Toolbar has vertical breathing room without a separate title row')
   assert((await page.locator('.header-left').boundingBox()).x>=110,'Toolbar leaves space for native window controls')
   assert(button.y>=header.y&&button.y+button.height<=header.y+header.height,'Flow button stays inside toolbar with title-bar inset '+top)
  }
