@@ -3925,3 +3925,10 @@ html[data-mac-unified-toolbar=true] .main-ai-bubble > .flow-chat-logo { width:38
 /* Keep the chat sheet focused on the conversation and composer. */
 .main-ai-sheet .main-ai-sheet-top,
 .main-ai-sheet .assistant-chat-header { display:none; }
+
+.assistant-app.live-codex-mode {display:block;position:relative;height:100%;min-height:0;overflow:hidden}
+.assistant-app.live-codex-mode > :not(.live-codex-chat):not(.modal-backdrop):not(.live-codex-alert) {display:none}
+.live-codex-chat {height:100%;width:100%;min-height:0;position:relative;background:var(--bg)}
+.live-codex-chat > p {padding:20px;color:var(--muted)}
+.live-codex-alert {position:absolute;inset:0;padding:24px;background:var(--bg);overflow:auto}
+.live-codex-alert button {margin-right:8px}

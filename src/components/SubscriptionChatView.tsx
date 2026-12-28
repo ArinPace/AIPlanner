@@ -1,3 +1,4 @@
+import {LiveCodexChat} from './LiveCodexChat'
 import {prepareCodexChat} from '../lib/codexChatSetup'
 import {VM_SOURCES} from '../lib/vm'
 import {relayTranscript,type RelayMessage} from '../lib/relayTranscript'
@@ -43,6 +44,7 @@ export function SubscriptionChatView({username,active,sidebar,setSidebar}:{usern
  useEffect(()=>{if(workspace?.chat.is_main)writeChatCache(username,'subscription-main',{...workspace,messages:workspace.messages.slice(-8),hasOlder:workspace.hasOlder||workspace.messages.length>8,google:undefined})},[username,workspace])
  const selected=useRef<string|null>(cachedWorkspace?.chat.id||null),epoch=useRef(0),alive=useRef(true)
  const native=Boolean(window.plannerNativeChatGPTPortal)
+ const liveMode=window.plannerNativeDesktop===true&&window.plannerNativeLiveChat===true
  const [previewFile,setPreviewFile]=useState<string|null>(null)
  const [signedIn,setSignedIn]=useState(()=>{try{return sessionStorage.getItem('planner-chat-signed-in:'+username)==='true'}catch{return false}}),[sessionState,setSessionState]=useState<'checking'|'connected'|'signed-out'|'unavailable'>(native?'checking':'signed-out')
  const [draftError,setDraftError]=useState(''),[clearingDraft,setClearingDraft]=useState(false)
@@ -380,6 +382,14 @@ export function SubscriptionChatView({username,active,sidebar,setSidebar}:{usern
   const poll=async()=>{if(stopped||scheduleLock.current||document.visibilityState==='hidden')return;scheduleLock.current=true;try{const due=await subscriptionChatRequest<{due:boolean;runId?:string;prompt?:string;label?:string}>(undefined,{action:'schedule_claim',chatId:workspace.chat.id,ready:true});if(due.due&&due.runId&&due.prompt){if(stopped){await subscriptionChatRequest(undefined,{action:'schedule_finish',runId:due.runId,completed:false});return}await send(due.prompt,due.runId,due.label)}}catch(e){if(!stopped)setScheduleError(e instanceof Error?e.message:'Scheduled review needs attention.')}finally{scheduleLock.current=false}}
   void poll();const timer=setInterval(()=>void poll(),30000);return()=>{stopped=true;clearInterval(timer)}
  },[active,native,relayReady,busy,restoring,syncing,recovery,message,attachments.length,schedulePrefs?.enabled,workspace?.chat.id])
+ useEffect(()=>{
+  if(!liveMode||!active||!workspace?.chat.id||workspace.chat.provider_url||busy||!relayReady)return
+  let stopped=false
+  const id=workspace.chat.id,key='planner-codex-setup:'+username+':'+id
+  let pending=null;try{pending=JSON.parse(localStorage.getItem(key)||'null')}catch{}
+  void prepareCodexChat({account:username,chatId:id,title:workspace.chat.title,url:null,pending,request:value=>nativeRequest(value as {action:string}),savePending:value=>{if(value)localStorage.setItem(key,JSON.stringify(value));else localStorage.removeItem(key)},bind:async url=>{await subscriptionChatRequest(undefined,{action:'relay_bind',chatId:id,url})},active:()=>!stopped&&alive.current}).then(()=>refresh()).catch(e=>{if(!stopped)setError(e instanceof Error?e.message:'Could not prepare Codex chat.')})
+  return()=>{stopped=true}
+ },[liveMode,active,workspace?.chat.id,workspace?.chat.provider_url,relayReady])
  const messageIds=new Set(workspace?.messages.map(item=>item.id)||[])
  const timeline=[...(workspace?.messages||[]).map(message=>({id:message.id,created_at:message.created_at,message,attempt:undefined as SubscriptionAttempt|undefined})),...(workspace?.attempts||[]).filter(attempt=>attempt.status!=='completed'&&!messageIds.has(attempt.id)).map(attempt=>({id:attempt.id,created_at:attempt.created_at,message:undefined,attempt}))].sort((a,b)=>a.created_at.localeCompare(b.created_at)||a.id.localeCompare(b.id))
  const backgroundIds=whoopBackgroundIds(workspace?.messages||[])
@@ -389,7 +399,7 @@ export function SubscriptionChatView({username,active,sidebar,setSidebar}:{usern
  const chat=workspace?.chats.find(c=>c.id===chatId)||workspace?.chat
  const visible=workspace?.chats.filter(c=>filter==='bin'?Boolean(c.deleted_at):!c.deleted_at&&Boolean(c.archived)===(filter==='archived'))||[]
  const renderChat=(row:SubscriptionChat)=><div className="assistant-chat-row" key={row.id}><button type="button" title={row.title} aria-current={row.id===chatId?'page':undefined} disabled={busy||syncing} onClick={()=>void choose(row)}>{(row.is_main||row.pinned)&&<span title={row.is_main?'Permanently pinned':'Pinned'} style={{marginRight:6}}>📌 </span>}{row.title}</button>{!row.is_main&&<details className="assistant-chat-options"><summary aria-label={'Options for '+row.title}>⋯</summary><div>{row.deleted_at?<button disabled={busy||syncing} onClick={()=>void update(row,{deleted:false})}>Restore chat</button>:<><button disabled={busy||syncing||row.is_main} onClick={()=>void update(row,{pinned:!row.pinned})}>{row.pinned?'Unpin chat':'Pin chat'}</button><button disabled={busy||syncing} onClick={()=>setRename(row)}>Rename chat</button><button disabled={busy||syncing} onClick={()=>void update(row,{archived:!row.archived})}>{row.archived?'Restore chat':'Archive chat'}</button><button disabled={busy||syncing} onClick={()=>void update(row,{deleted:true})}>Move to bin</button></>}</div></details>}</div>
- return <main className={'assistant-app'+(sidebar?' sidebar-open':'')} aria-label="Subscription Chat">{previewFile&&<ChatFilePreview key={username+':'+previewFile} id={previewFile} onClose={()=>setPreviewFile(null)}/>}
+ return <main className={'assistant-app'+(sidebar?' sidebar-open':'')+(liveMode?' live-codex-mode':'')} aria-label="Subscription Chat">{liveMode&&<LiveCodexChat account={username} chatId={workspace?.chat.id} url={workspace?.chat.provider_url} active={active&&!panel&&!rename&&!previewFile&&!error&&!interaction} onSend={text=>{if(busy||restoring||syncing||recovery||!relayReady||sendLock.current)return false;void send(text);return true}}/>}{liveMode&&error&&<div className="live-codex-alert" role="alert"><p>{error}</p><button type="button" onClick={()=>setError('')}>Return to chat</button><button type="button" onClick={()=>void connect()}>Manage sign-in</button></div>}{previewFile&&<ChatFilePreview key={username+':'+previewFile} id={previewFile} onClose={()=>setPreviewFile(null)}/>}
  {sidebar&&<aside className="assistant-sidebar" aria-label="Chat sidebar" inert={Boolean(panel||rename||previewFile)}><div className="assistant-sidebar-top"><strong>Your chats</strong><button type="button" className="icon-btn" aria-label="Hide chat sidebar" onClick={()=>setSidebar(false)}><CloseIcon size={18}/></button></div>
  <button type="button" className="assistant-new-chat" disabled={busy||syncing} onClick={()=>void create()}><PlusIcon size={18}/>New chat</button>
  <SourceConnectionAlerts username={username} active={active} refreshKey={JSON.stringify(workspace?.google)} onManage={()=>setPanel('connections')}/>

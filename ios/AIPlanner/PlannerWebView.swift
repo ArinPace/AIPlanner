@@ -108,7 +108,7 @@ struct PlannerWebView: UIViewRepresentable {
         config.allowsInlineMediaPlayback = true
         config.userContentController.addScriptMessageHandler(context.coordinator, contentWorld: .page, name: "plannerNative")
         #if targetEnvironment(macCatalyst)
-        config.userContentController.addUserScript(WKUserScript(source: "window.plannerNativeGmailAccounts=true;window.plannerNativeDesktop=true;window.plannerNativeScreenTime=false;window.plannerNativeChatGPTPortal=true;window.plannerNativeChatGPTRelayVersion=10;window.plannerNativeCodexCloudRelay=true;document.addEventListener('DOMContentLoaded',()=>{document.documentElement.dataset.macApp='true';document.documentElement.dataset.macUnifiedToolbar='true';document.documentElement.dataset.edgeToEdge='true';const inset=document.createElement('style');inset.id='planner-native-safe-area';inset.textContent=':root[data-iphone-app=true] .app-shell{padding-top:env(safe-area-inset-top);box-sizing:border-box}';document.head.append(inset)});", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        config.userContentController.addUserScript(WKUserScript(source: "window.plannerNativeLiveChat=true;window.plannerNativeGmailAccounts=true;window.plannerNativeDesktop=true;window.plannerNativeScreenTime=false;window.plannerNativeChatGPTPortal=true;window.plannerNativeChatGPTRelayVersion=10;window.plannerNativeCodexCloudRelay=true;document.addEventListener('DOMContentLoaded',()=>{document.documentElement.dataset.macApp='true';document.documentElement.dataset.macUnifiedToolbar='true';document.documentElement.dataset.edgeToEdge='true';const inset=document.createElement('style');inset.id='planner-native-safe-area';inset.textContent=':root[data-iphone-app=true] .app-shell{padding-top:env(safe-area-inset-top);box-sizing:border-box}';document.head.append(inset)});", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         config.defaultWebpagePreferences.preferredContentMode = .desktop
         #else
         config.userContentController.addUserScript(WKUserScript(source: "window.plannerNativeGmailAccounts=true;window.plannerNativeScreenTime=true;window.plannerNativeChatGPTPortal=true;window.plannerNativeChatGPTRelayVersion=10;window.plannerNativeCodexCloudRelay=true;document.addEventListener('DOMContentLoaded',()=>{document.documentElement.dataset.iphoneApp='true';document.documentElement.dataset.edgeToEdge='true';const inset=document.createElement('style');inset.id='planner-native-safe-area';inset.textContent=':root[data-iphone-app=true] .app-shell{padding-top:env(safe-area-inset-top);box-sizing:border-box}';document.head.append(inset)});", injectionTime: .atDocumentStart, forMainFrameOnly: true))
@@ -226,10 +226,25 @@ struct PlannerWebView: UIViewRepresentable {
         var authentication: NativeAuthentication?
         var chatGPTPortal: UINavigationController?
         func clearChatGPT() {
+            liveChatRect=nil
             (chatGPTPortal?.viewControllers.first as? PlannerChatGPTPortal)?.browser?.stopLoading()
             chatGPTPortal?.dismiss(animated: false)
             chatGPTPortal?.willMove(toParent: nil); chatGPTPortal?.view.removeFromSuperview(); chatGPTPortal?.removeFromParent()
             chatGPTPortal = nil; chatGPTAccount = nil
+        }
+        var liveChatRect: CGRect?
+        func hideLiveChat() {
+            liveChatRect=nil
+            (chatGPTPortal?.viewControllers.first as? PlannerChatGPTPortal)?.setLiveEmbedded(false)
+            parkRelay()
+        }
+        func showLiveChat(controller:PlannerChatGPTPortal,rect:CGRect) throws {
+            guard let nav=chatGPTPortal,let web=webView,let parent=web.window?.rootViewController,nav.presentingViewController == nil else{throw NativeError("Close sign-in before opening live chat.")}
+            if nav.parent != nil {nav.willMove(toParent:nil);nav.view.removeFromSuperview();nav.removeFromParent()}
+            liveChatRect=rect
+            parent.addChild(nav);parent.view.addSubview(nav.view);nav.view.frame=web.convert(rect,to:parent.view);nav.didMove(toParent:parent)
+            nav.view.alpha=1;nav.view.isUserInteractionEnabled=true;nav.view.accessibilityElementsHidden=false
+            controller.setLiveEmbedded(true);nav.view.layoutIfNeeded()
         }
         var openedChatGPTForTest = false
         var chatGPTAccount: String?
@@ -240,6 +255,12 @@ struct PlannerWebView: UIViewRepresentable {
                 let controller = PlannerChatGPTPortal(account: account)
                 let nav = signInNavigationController(root: controller)
                 nav.modalPresentationStyle = .fullScreen
+                controller.onLiveSubmit = { [weak self,weak controller] text,reply in
+                    guard let self,let controller,controller.pendingChat == nil,let chatId=controller.loadedChat,let web=self.webView else{reply(false);return}
+                    let payload:[String:Any] = ["account":account,"chatId":chatId,"text":text]
+                    guard let data=try? JSONSerialization.data(withJSONObject:payload),let json=String(data:data,encoding:.utf8) else{reply(false);return}
+                    web.evaluateJavaScript("window.__plannerLiveSend?.("+json+")===true"){value,_ in reply(value as? Bool == true)}
+                }
                 controller.onClose = { [weak self, weak nav, weak controller] in
                     let gmail = controller?.gmailAccountManagement == true
                     let emails = controller?.gmailObservedAccounts ?? []
@@ -266,6 +287,7 @@ struct PlannerWebView: UIViewRepresentable {
             nav.view.layoutIfNeeded()
         }
         func parkRelay() {
+            if liveChatRect != nil,let nav=chatGPTPortal,nav.presentingViewController == nil,nav.parent != nil {return}
             (chatGPTPortal?.viewControllers.first as? PlannerChatGPTPortal)?.isNavigatingForRelay=false
             guard let nav = chatGPTPortal, let web = webView, nav.presentingViewController == nil else { return }
             if nav.parent == nil && nav.viewIfLoaded?.isUserInteractionEnabled == false { return }
@@ -376,9 +398,17 @@ struct PlannerWebView: UIViewRepresentable {
                         guard let account = body["account"] as? String, let value = body["settings"], JSONSerialization.isValidJSONObject(value) else { throw NativeError("Missing notification settings.") }
                         let options = try JSONDecoder().decode(TaskNotificationOptions.self, from: JSONSerialization.data(withJSONObject: value))
                         try await PlannerTaskNotifications.shared.configure(account: account, options: options)
-                    case "chatGPTPortal", "chatGPTGmailAccounts", "chatGPTSiteSignIn", "chatGPTRelayStatus", "chatGPTRelaySend", "chatGPTRelayResume", "chatGPTRelayStop", "chatGPTRelayDraft", "chatGPTRelayClearDraft", "chatGPTRelayDownload", "chatGPTRelayMirror", "chatGPTRelayModel", "chatGPTRelayFind":
+                    case "chatGPTLiveChat", "chatGPTPortal", "chatGPTGmailAccounts", "chatGPTSiteSignIn", "chatGPTRelayStatus", "chatGPTRelaySend", "chatGPTRelayResume", "chatGPTRelayStop", "chatGPTRelayDraft", "chatGPTRelayClearDraft", "chatGPTRelayDownload", "chatGPTRelayMirror", "chatGPTRelayModel", "chatGPTRelayFind":
                         guard let account = body["account"] as? String else { throw NativeError("Sign into Planner first.") }
                         let controller = try relay(account: account)
+                        if action == "chatGPTLiveChat" {
+                            if body["visible"] as? Bool != true {hideLiveChat();replyHandler(["ok":true],nil);return}
+                            guard let chatId=body["chatId"] as? String,let url=body["url"] as? String,let rect=body["rect"] as? [String:Double],let x=rect["x"],let y=rect["y"],let width=rect["width"],let height=rect["height"],let viewport=body["viewportWidth"] as? Double,viewport>0,width>0,height>0,[x,y,width,height,viewport].allSatisfy({$0.isFinite}),let web=webView else{throw NativeError("Live chat bounds are unavailable.")}
+                            try controller.prepareWebsiteView(chatId:chatId,providerURL:url)
+                            let scale=web.bounds.width/CGFloat(viewport)
+                            try showLiveChat(controller:controller,rect:CGRect(x:CGFloat(x)*scale,y:CGFloat(y)*scale,width:CGFloat(width)*scale,height:CGFloat(height)*scale))
+                            replyHandler(["ok":true],nil);return
+                        }
                         if action == "chatGPTRelayStatus" {
                             if !controller.documentCommitted && controller.pendingChat == nil && chatGPTPortal?.presentingViewController == nil { attachRelayForRun() }
                             var state = try await controller.relayStatus(peek:body["peek"] as? Bool == true); state["chatId"] = controller.loadedChat
@@ -426,6 +456,7 @@ struct PlannerWebView: UIViewRepresentable {
                             replyHandler(["ok": true, "url": controller.conversationLink(chatId: chatId) as Any? ?? NSNull()], nil); return
                         }
                         if action == "chatGPTRelayStop" { try await controller.stopRelay(); parkRelay(); replyHandler(["ok": true], nil); return }
+                        if liveChatRect != nil {hideLiveChat()}
                         guard let parent = webView?.window?.rootViewController, let portal = chatGPTPortal else { throw NativeError("The ChatGPT session is unavailable.") }
                         if parent.presentedViewController === portal { replyHandler(["ok":true,"alreadyOpen":true],nil);return }
                         guard parent.presentedViewController == nil else { throw NativeError("Close the current menu first.") }
@@ -1021,6 +1052,103 @@ struct PlannerWebView: UIViewRepresentable {
     }
     init(account: String) { self.account = account; super.init(nibName: nil, bundle: nil) }
     required init?(coder: NSCoder) { fatalError("init(coder:) is unavailable") }
+    var liveEmbedded=false
+    private var liveRenderGeneration=0
+    private func renderLiveSurface() {
+        liveRenderGeneration += 1;let generation=liveRenderGeneration
+        browser.evaluateJavaScript(Self.liveChatScript,completionHandler:nil)
+        Task { @MainActor [weak self] in
+            for _ in 0..<150 {
+                guard let self,self.liveEmbedded,self.liveRenderGeneration==generation else{return}
+                if (try? await self.browser.evaluateJavaScript("document.documentElement.dataset.plannerLiveChat==='true'")) as? Bool == true {self.browser.alpha=1;return}
+                try? await Task.sleep(for:.milliseconds(100))
+            }
+        }
+    }
+    var onLiveSubmit:((String,@escaping(Bool)->Void)->Void)?
+    private var browserTopConstraint:NSLayoutConstraint?
+    private var liveTopConstraint:NSLayoutConstraint?
+    private static let liveChatScript = #"""
+(()=>{
+ if(window.__plannerLiveSurface)return window.__plannerLiveSurface.start();
+ let enabled=false,observer,frame=0,submitting=false;
+ const visible=n=>n&&n.getClientRects().length;
+ const composer=()=>window.__plannerComposer?.();
+ const style=document.createElement('style');style.id='planner-live-chat-style';
+ style.textContent=`html[data-planner-live-chat] body{margin:0!important;overflow:hidden!important}html[data-planner-live-chat] [data-planner-live-hidden]{display:none!important}html[data-planner-live-chat] [data-planner-live-path]{display:contents!important}html[data-planner-live-chat] [data-planner-live-root]{position:fixed!important;inset:0!important;width:100%!important;max-width:none!important;min-width:0!important;height:100dvh!important;margin:0!important;transform:none!important;flex:1!important}html[data-planner-live-chat] [data-planner-live-user]{font-size:0!important;line-height:0!important}html[data-planner-live-chat] [data-planner-live-user] *{font-size:0!important;line-height:0!important}html[data-planner-live-chat] [data-planner-live-user]::after{content:attr(data-planner-live-user);font-size:16px;line-height:1.5;white-space:pre-wrap}html[data-planner-live-chat] [data-planner-live-internal]{height:0!important;min-height:0!important;overflow:hidden!important;opacity:0!important;pointer-events:none!important}`;
+ const rawText=n=>n.innerText||n.textContent||'';
+ function apply(){
+  frame=0;if(!enabled)return;
+  if(!style.isConnected)document.head.append(style);
+  const box=composer();if(!box)return;
+  const root=box.closest('main')||[...document.querySelectorAll('main')].find(visible);if(!root)return;
+  document.documentElement.dataset.plannerLiveChat='true';root.setAttribute('data-planner-live-root','');
+  let node=root;
+  while(node.parentElement&&node.parentElement!==document.documentElement){
+   for(const sibling of node.parentElement.children){
+    if(sibling===node||sibling===style||sibling.tagName==='SCRIPT'||sibling.tagName==='STYLE')continue;
+    if(sibling.matches('[role=dialog],[role=menu],[role=listbox],[data-radix-popper-content-wrapper]')||sibling.querySelector('[role=dialog],[role=menu],[role=listbox],[data-radix-popper-content-wrapper]')){sibling.removeAttribute('data-planner-live-hidden');continue;}
+    sibling.setAttribute('data-planner-live-hidden','');
+   }
+   node=node.parentElement;if(node!==document.body)node.setAttribute('data-planner-live-path','');
+  }
+  for(const n of document.querySelectorAll('[data-message-author-role="user"],[data-markdown-text-tone="user-message"]')){
+   const text=rawText(n);if(!text.includes('[Planner relay receipt:')){n.removeAttribute('data-planner-live-user');n.removeAttribute('data-planner-live-internal');continue;}
+   const marker='Current user request:',start=text.lastIndexOf(marker);
+   const prompt=start>=0?text.slice(start+marker.length).split(/\n\s*(?:File delivery \(only when returning requested files\):|Planner relay response ID:)/)[0].trim():'';
+   if(prompt&&!/^Planner tool results|^Your last app-tool batch/.test(prompt))n.setAttribute('data-planner-live-user',prompt);
+   else n.setAttribute('data-planner-live-internal','');
+  }
+  for(const n of document.querySelectorAll('[data-message-author-role="assistant"],[data-markdown-text-style="assistant-message"]')){
+   const previous=[...document.querySelectorAll('[data-message-author-role="user"],[data-markdown-text-tone="user-message"]')].filter(user=>user.compareDocumentPosition(n)&Node.DOCUMENT_POSITION_FOLLOWING).at(-1);
+   const setup=previous&&rawText(previous).includes('[Planner relay receipt:')&&rawText(previous).includes('Set up this dedicated Flow planner conversation.');
+   if(setup||rawText(n).includes('PLANNER_TOOL_REQUEST'))n.setAttribute('data-planner-live-internal','');else n.removeAttribute('data-planner-live-internal');
+  }
+ }
+ const schedule=()=>{if(enabled&&!frame)frame=requestAnimationFrame(apply)};
+ const text=box=>window.__plannerComposerText?.(box)??(box?.value||box?.innerText||'');
+ function insert(box,value){
+  window.__plannerRelayEditing=true;
+  try{box.focus({preventScroll:true});if(box.tagName==='TEXTAREA')Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(box,value);else{document.getSelection().selectAllChildren(box);document.execCommand('delete');if(value)document.execCommand('insertText',false,value)}box.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:value?'insertText':'deleteContentBackward',data:value||null}));}
+  finally{window.__plannerRelayEditing=false}
+ }
+ async function submit(event){
+  if(!enabled||!event.isTrusted||window.__plannerLiveBypass||window.__plannerRelayEditing||submitting)return;
+  const box=composer(),value=text(box);if(!value.trim())return;
+  event.preventDefault();event.stopImmediatePropagation();submitting=true;
+  try{
+   insert(box,'');
+   const accepted=await window.webkit.messageHandlers.plannerLiveChat.postMessage({text:value});
+   if(!accepted&&text(box)==='')insert(box,value);
+  }catch{if(text(box)==='')insert(box,value)}finally{submitting=false}
+ }
+ document.addEventListener('submit',event=>{if(event.target.contains(composer()))void submit(event)},true);
+ document.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing&&composer()?.contains(event.target))void submit(event)},true);
+ document.addEventListener('click',event=>{
+  const button=event.target.closest?.('button');if(!button||button.disabled)return;
+  if(['send-button','composer-submit-button'].includes(button.dataset.testid)||/^(Send|Send prompt|Send message|Submit)$/i.test(button.getAttribute('aria-label')||button.title||button.innerText||''))void submit(event);
+ },true);
+ window.__plannerLiveSurface={start(){enabled=true;window.__plannerCodexCloud=location.pathname.startsWith('/local/');if(!observer){observer=new MutationObserver(schedule);observer.observe(document.documentElement,{childList:true,subtree:true,characterData:true})}schedule();return true},stop(){enabled=false;observer?.disconnect();observer=null;if(frame)cancelAnimationFrame(frame);frame=0;delete document.documentElement.dataset.plannerLiveChat;document.querySelectorAll('[data-planner-live-hidden],[data-planner-live-path],[data-planner-live-root],[data-planner-live-user],[data-planner-live-internal]').forEach(n=>{for(const name of [...n.attributes].map(a=>a.name).filter(n=>n.startsWith('data-planner-live-')))n.removeAttribute(name)});return true}};
+ return window.__plannerLiveSurface.start();
+})()
+"""#
+    func setLiveEmbedded(_ enabled:Bool) {
+        let wasLive=liveEmbedded;liveEmbedded=enabled
+        if enabled && !wasLive {browser.alpha=0}
+        status.isHidden=enabled
+        if enabled {
+            browserTopConstraint?.isActive=false
+            if liveTopConstraint == nil {liveTopConstraint=browser.topAnchor.constraint(equalTo:view.topAnchor)}
+            liveTopConstraint?.isActive=true
+            navigationController?.setNavigationBarHidden(true,animated:false)
+            renderLiveSurface()
+        } else {
+            liveRenderGeneration += 1;browser.alpha=1
+            liveTopConstraint?.isActive=false;browserTopConstraint?.isActive=true
+            browser.evaluateJavaScript("window.__plannerLiveSurface?.stop()",completionHandler:nil)
+        }
+        setInteractive(enabled)
+    }
     override func viewDidLoad() {
         super.viewDidLoad()
         title = "ChatGPT website"
@@ -1038,6 +1166,7 @@ struct PlannerWebView: UIViewRepresentable {
         configuration.userContentController.addUserScript(WKUserScript(source: Self.deletionObserver, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         let blobBridge=PlannerRelayBlobBridge(owner:self);blobDownloadBridge=blobBridge
         configuration.userContentController.addScriptMessageHandler(blobBridge,contentWorld:.page,name:"plannerResponseFile")
+        configuration.userContentController.addScriptMessageHandler(blobBridge,contentWorld:.page,name:"plannerLiveChat")
         configuration.userContentController.addUserScript(WKUserScript(source:Self.blobDownloadCapture,injectionTime:.atDocumentStart,forMainFrameOnly:false))
         configuration.allowsInlineMediaPlayback = true
         configuration.mediaTypesRequiringUserActionForPlayback = []
@@ -1051,10 +1180,11 @@ struct PlannerWebView: UIViewRepresentable {
         status.text = "Sign in or approve access here, then return to Planner. Credentials stay in ChatGPT’s secure sign-in flow."
         status.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(status); view.addSubview(browser)
+        browserTopConstraint=browser.topAnchor.constraint(equalTo:status.bottomAnchor,constant:6)
         NSLayoutConstraint.activate([
             status.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 6),
             status.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 12),status.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -12),
-            browser.topAnchor.constraint(equalTo: status.bottomAnchor, constant: 6),browser.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            browserTopConstraint!,browser.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             browser.trailingAnchor.constraint(equalTo: view.trailingAnchor),browser.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         ])
         siteSignInLoading.backgroundColor = .systemBackground
@@ -1515,7 +1645,7 @@ return {selectedModel:window.__plannerSelectedModel||'',sliders:ranges,summary:(
     const label=n=>(n.getAttribute('aria-label')||n.innerText||'').trim();
     const buttons=()=>[...document.querySelectorAll('button')].filter(visible);
     const mode=()=>buttons().find(n=>/^Switch mode, current mode: Codex$/i.test(n.getAttribute('aria-label')||'')||n.getAttribute('aria-haspopup')==='menu'&&n.innerText.trim()==='Codex');
-    const composer=()=>[...document.querySelectorAll('[data-codex-composer="true"][contenteditable="true"]')].find(visible)||(mode()?[...document.querySelectorAll('textarea,[role="textbox"][contenteditable="true"],[data-composer-markdown][contenteditable="true"]')].find(visible):null);
+    const composer=()=>[...document.querySelectorAll('[data-codex-composer="true"][contenteditable="true"]')].find(visible)||((mode()||location.pathname.startsWith('/local/')&&window.__plannerCodexCloud===true)?[...document.querySelectorAll('textarea,[role="textbox"][contenteditable="true"],[data-composer-markdown][contenteditable="true"]')].find(visible):null);
     if(!fresh){
      if(!location.pathname.startsWith('/local/')||!composer())throw Error('The saved Codex conversation is not ready. No replacement chat was created.');
      window.__plannerCodexCloud=true;return {codex:true,cloud:null};
@@ -1640,10 +1770,10 @@ return {selectedModel:window.__plannerSelectedModel||'',sliders:ranges,summary:(
         return try await browser.evaluateJavaScript(snapshotScript) as? [String: Any] ?? [:]
     }
     func setInteractive(_ allowed: Bool) {
-        let visible = navigationController?.presentingViewController != nil
+        let visible = liveEmbedded || navigationController?.presentingViewController != nil
         browser?.evaluateJavaScript("window.__plannerSetRelayKeyboardSuppressed?.(" + (visible ? "false" : "true") + ")", completionHandler:nil)
-        if !allowed && navigationController?.presentingViewController != nil { return }
-        navigationController?.setNavigationBarHidden(!allowed, animated: false)
+        if !allowed && (liveEmbedded || navigationController?.presentingViewController != nil) { return }
+        navigationController?.setNavigationBarHidden(liveEmbedded || !allowed, animated: false)
         browser?.evaluateJavaScript("if(document.body)document.body.inert=" + (allowed ? "false" : "true"), completionHandler: { _, _ in })
         if !allowed, let browser {
             // Resign only a responder owned by this hidden browser. endEditing
@@ -1998,7 +2128,7 @@ document.addEventListener('click',event=>capture(event.target.closest?.('a[href]
         }
         if(!send)throw Error('ChatGPT Send button is unavailable. Draft retained in the session.');
         if(projectPath && !inProject())throw Error('ChatGPT left the Test project. Draft retained; no message was sent.');
-        window.__plannerPendingPrompt=text;send.click();await new Promise(resolve=>setTimeout(resolve,500));
+        window.__plannerPendingPrompt=text;window.__plannerLiveBypass=true;try{send.click()}finally{window.__plannerLiveBypass=false}await new Promise(resolve=>setTimeout(resolve,500));
         const working=[...document.querySelectorAll('button')].some(n=>n.getClientRects().length&&/^(Stop|Stop generating|Stop streaming|Pause task|Stop task)$/i.test(n.getAttribute('aria-label')||n.innerText||''));
         if(draftText(window.__plannerComposerText(box))===draftText(text)&&!working)throw Error('ChatGPT did not confirm submission. The draft remains in its session; inspect it before retrying.');
         return true;
@@ -2209,11 +2339,13 @@ return {url:urls[0]||null};
         inspectPageForTest()
         #endif
         webFailure = nil; recoveryCount = 0
+        if liveEmbedded {renderLiveSurface()}
         setInteractive(navigationController?.presentingViewController != nil)
         status.text = siteSignInMode ? "Opening website sign-in…" : "ChatGPT session · Sign in or approve access, then tap Planner. No credentials are copied to Planner."
     }
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
         documentCommitted = false; webFailure = nil
+        if liveEmbedded {browser.alpha=0}
         status.text = siteSignInMode ? "Opening website sign-in…" : "Loading ChatGPT…"
     }
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) { documentCommitted = true }
@@ -2279,6 +2411,13 @@ private final class PlannerRelayBlobBridge: NSObject, WKScriptMessageHandlerWith
     weak var owner: PlannerChatGPTPortal?
     init(owner:PlannerChatGPTPortal){self.owner=owner}
     func userContentController(_ userContentController:WKUserContentController,didReceive message:WKScriptMessage,replyHandler:@escaping(Any?,String?)->Void){
-        Task { @MainActor in guard let owner else{replyHandler(nil,"Download session closed.");return};owner.captureBlobDownload(message,reply:replyHandler) }
+        Task { @MainActor in
+            guard let owner else{replyHandler(nil,"Download session closed.");return}
+            if message.name == "plannerLiveChat" {
+                guard owner.liveEmbedded,message.frameInfo.isMainFrame,message.frameInfo.securityOrigin.host == "chatgpt.com",owner.browser.url?.path.hasPrefix("/local/") == true,let body=message.body as? [String:Any],let text=body["text"] as? String,!text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty,text.count<=10000,let submit=owner.onLiveSubmit else{replyHandler(false,nil);return}
+                submit(text){accepted in replyHandler(accepted,nil)};return
+            }
+            owner.captureBlobDownload(message,reply:replyHandler)
+        }
     }
 }

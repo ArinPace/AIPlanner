@@ -1,5 +1,5 @@
 type NativeMessage={action:string;[key:string]:unknown}
-declare global {interface Window {plannerNativeDesktop?:boolean;plannerNativeGmailAccounts?:boolean;plannerNativeFilePreview?:boolean;plannerNativeScreenTime?:boolean;plannerNativeChatGPTPortal?:boolean;plannerNativeCodexCloudRelay?:boolean;plannerNativeChatGPTRelayVersion?:number;webkit?:{messageHandlers?:{plannerNative?:{postMessage:(message:NativeMessage)=>Promise<unknown>}}}}}
+declare global {interface Window {plannerNativeLiveChat?:boolean;__plannerLiveSend?:(detail:{account:string;chatId:string;text:string})=>boolean;plannerNativeDesktop?:boolean;plannerNativeGmailAccounts?:boolean;plannerNativeFilePreview?:boolean;plannerNativeScreenTime?:boolean;plannerNativeChatGPTPortal?:boolean;plannerNativeCodexCloudRelay?:boolean;plannerNativeChatGPTRelayVersion?:number;webkit?:{messageHandlers?:{plannerNative?:{postMessage:(message:NativeMessage)=>Promise<unknown>}}}}}
 export function isIPhoneApp(){return Boolean(window.webkit?.messageHandlers?.plannerNative)}
 export function usesPhoneLayout(){return isIPhoneApp()&&!window.plannerNativeDesktop}
 export function supportsScreenTime(){return isIPhoneApp() && window.plannerNativeScreenTime === true}
