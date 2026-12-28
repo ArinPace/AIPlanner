@@ -24,6 +24,8 @@ private extension WKWebView {
 // Keep the native title bar and the web toolbar in the same window mode.
 private final class MacPlannerWebView: WKWebView {
     private var lastFullScreen: Bool?
+    private weak var configuredScene: UIWindowScene?
+    private let plannerToolbar = NSToolbar(identifier: "FlowToolbar")
 
     override init(frame: CGRect, configuration: WKWebViewConfiguration) {
         super.init(frame: frame, configuration: configuration)
@@ -34,7 +36,10 @@ private final class MacPlannerWebView: WKWebView {
     required init?(coder: NSCoder) { fatalError("Use init(frame:configuration:)") }
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        syncMacWindowChrome()
+        DispatchQueue.main.async { [weak self] in
+            self?.configureMacWindowChrome()
+            self?.syncMacWindowChrome(force: true)
+        }
     }
     override func layoutSubviews() {
         super.layoutSubviews()
@@ -43,18 +48,24 @@ private final class MacPlannerWebView: WKWebView {
     @objc private func windowModeChanged() {
         DispatchQueue.main.async { [weak self] in self?.syncMacWindowChrome(force: true) }
     }
-    func syncMacWindowChrome(force: Bool = false) {
-        guard let scene = window?.windowScene, let titlebar = scene.titlebar else { return }
-        let fullScreen = scene.isFullScreen
-        guard force || lastFullScreen != fullScreen else { return }
-        lastFullScreen = fullScreen
+    func configureMacWindowChrome() {
+        guard let scene = window?.windowScene, configuredScene !== scene,
+              let titlebar = scene.titlebar else { return }
+        configuredScene = scene
         titlebar.titleVisibility = .hidden
         titlebar.autoHidesToolbarInFullScreen = true
         titlebar.toolbarStyle = .unified
-        // An empty native toolbar positions the traffic lights in windowed mode.
-        // Remove it in full screen so its material cannot cover the web controls.
-        titlebar.toolbar = fullScreen ? nil : NSToolbar(identifier: "FlowToolbar")
         titlebar.separatorStyle = .none
+        // AppKit retains transition bookkeeping for this toolbar. Keep the same
+        // instance attached through enter/exit; replacing it causes an assertion.
+        titlebar.toolbar = plannerToolbar
+    }
+    func syncMacWindowChrome(force: Bool = false) {
+        guard let scene = window?.windowScene else { return }
+        let fullScreen = scene.isFullScreen
+        guard force || lastFullScreen != fullScreen else { return }
+        lastFullScreen = fullScreen
+        // Layout and full-screen notifications update only the web presentation.
         evaluateJavaScript("document.documentElement.dataset.macFullscreen='\(fullScreen)'")
     }
 }
@@ -587,6 +598,7 @@ struct PlannerWebView: UIViewRepresentable {
             #if targetEnvironment(macCatalyst)
             webView.window?.windowScene?.sizeRestrictions?.minimumSize = CGSize(width: 960, height: 640)
             webView.window?.windowScene?.title = "Flow"
+            (webView as? MacPlannerWebView)?.configureMacWindowChrome()
             (webView as? MacPlannerWebView)?.syncMacWindowChrome(force: true)
             #endif
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self, weak webView] in
