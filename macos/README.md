@@ -1,15 +1,24 @@
 # Flow for Mac
 
-Flow uses Mac Catalyst to share the iPhone app's persistent WebKit session, file handling, authentication and ChatGPT website relay. The Mac build uses the laptop web layout and a desktop user agent; it does not enable the iPhone bottom dock or phone-specific safe-area layout. The Mac idiom uses 1:1 display scaling, matching website CSS pixels to Mac points instead of shrinking the interface to iPad compatibility scale. Minimum window size is 740 × 500 Mac points.
+The Mac app uses **native AppKit WKWebView**, not Mac Catalyst. ChatGPT's Cloud Browser needs WebRTC and Media Source, which are unavailable in the Catalyst WebView on the tested system. Native macOS WebKit supports the actual video stream and remote controls inside Flow's existing sidebar. No additional cloud browser service or hosting is used.
 
-Run `./scripts/run-macos.sh` on a Mac with Xcode installed. It builds for the current Mac, ad-hoc signs the development bundle, installs `~/Applications/Flow.app`, and opens it. Existing Planner cloud accounts and data are unchanged. Flow and ChatGPT require sign-in on the Mac; sessions are stored separately from the iPhone.
+Run `./scripts/run-macos.sh` on a Mac with Xcode installed. It builds and ad-hoc signs the native Mac bundle, verifies it, closes the previous Flow process, installs `~/Applications/Flow.app`, and opens it. An installation failure restores the previous app. `scripts/build-macos-native.sh` builds without installing. The iPhone Xcode target is unchanged; `scripts/run-macos-catalyst.sh` retains the old Mac build for comparison only and cannot support the cloud-browser stream.
 
-The app continues to use the existing cloud backend. This is not the proposed local-storage/snapshot-sync migration. iPhone Screen Time enforcement and iPhone widget extensions are unavailable in this Mac build; the calendar, notes, To-do and website relay are retained. App Store distribution, Developer ID signing and notarization are separate release steps.
+The application retains `com.arinpace.flow.mac`, its account-specific ChatGPT website-store identifiers, existing local copy location, and `com.arinpace.flow.mac.state` preferences. It does not reset calendar data, chat history, or connections, and does not copy or log authentication secrets. WebKit may require sign-in again when changing platform stores.
 
-The iPhone target still builds its widgets and focus-monitor extensions. Catalyst excludes those iOS extension binaries and uses explicit unavailable controls for the iPhone Screen Time APIs.
+The native host loads the existing Flow web UI and backend. It supports the live ChatGPT sidebar, pinned conversation navigation, regular-chat creation, MCP settings, in-sidebar sign-in popups with the original opener/configuration, file selection/downloads, native Google/WHOOP authentication, local calendar/file replicas, and task notifications. Screen Time and iPhone widget extensions remain unavailable on Mac. Native bridge requests are accepted only from the top-level Flow origin and chat actions are scoped to the active Flow account. Provider popups retain their own handlers; media capture uses the system permission prompt.
 
-The ChatGPT session browser has Back and Return to ChatGPT (home) controls so choosing the wrong sign-in provider does not trap the session. Both preserve the existing website store; navigation is blocked during an active reply. The macOS app menu is named Flow.
+Provider DOM scripts are shared with iOS at build time by `scripts/build-native-mac-resources.py`, rather than forking the provider selectors. Ordinary messages in the live sidebar use ChatGPT's original composer and Send action directly. The Mac host does not clone transcript HTML, intercept passwords, or implement a separate cloud browser.
 
-The Mac main window hides its separate title bar and uses a small AppKit bundle to position the actual system window controls beside the web toolbar. The control group passes mouse events through empty space; no native toolbar overlays the web buttons. Controls return to their system parent during full-screen transitions, then move back on exit. A reserved left inset keeps the web controls clear of Close/Minimize/Zoom. Other platforms retain their existing layouts.
+## Native streaming check
 
-Sign-in navigation stays inside its browser view instead of being promoted to the Mac window toolbar. Background relay attachment keeps those navigation controls hidden, while explicitly opened ChatGPT and website sign-in views show them normally.
+After building, run:
+
+```sh
+/tmp/FlowNativeMacBuild/Flow.app/Contents/MacOS/Flow --self-test
+cat /tmp/flow-native-mac-self-test.json
+```
+
+This opens a temporary isolated view with the production chat-host configuration. It sends generated canvas video through two real WebRTC peers, checks decoded video frames, exercises wake-button event delivery and sidebar widths, and verifies that a foreign page cannot invoke privileged native actions. It uses a nonpersistent website store and no account credentials. The test exits after writing its report, with a 35-second watchdog. The actual ChatGPT Cloud Browser still needs an end-to-end check in a signed-in user session.
+
+Developer ID signing, notarization, and App Store distribution remain separate release steps.
