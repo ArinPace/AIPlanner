@@ -13,6 +13,11 @@ try{
  const page=await browser.newPage({viewport:{width:390,height:844}})
  await page.goto('http://127.0.0.1:5181/'+name)
  await page.locator('.apple-note-document li[data-checked]').first().waitFor()
+ const scheduled=await page.evaluate(async()=>{const {matchesChecklistFilters}=await import('/src/lib/checklistFilters.ts');const filters={hideUnrated:false,query:'',hiddenItemIds:['expired']};return {completed:matchesChecklistFilters('Finished task',60,filters,true,'expired'),pending:matchesChecklistFilters('Past task',60,filters,false,'expired'),explicit:matchesChecklistFilters('Finished task',60,{...filters,hideChecked:true},true,'expired')}})
+ assert.equal(scheduled.completed,true,'Completing a past scheduled task must not hide it')
+ assert.equal(scheduled.pending,false,'Unrelated past-item filtering remains unchanged')
+ assert.equal(scheduled.explicit,false,'Explicit hide-checked filters still work')
+
  await page.waitForTimeout(250)
  const baseline=await page.evaluate(()=>({html:document.querySelector('.apple-note-document').textContent,changes:window.changes.length}))
  const visible=()=>page.locator('.apple-note-document li[data-checked]:visible').count()

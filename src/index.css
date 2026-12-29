@@ -3945,3 +3945,8 @@ html[data-mac-unified-toolbar=true] .main-ai-bubble > .flow-chat-logo { width:38
 .main-ai-resize:focus-visible { outline:2px solid var(--blue); outline-offset:-2px; }
 html[data-mac-unified-toolbar=true] .main-ai-resize { top:88px; }
 @media(max-width:699px) { .main-ai-resize { display:none; } }
+
+/* Keep completed checklist entries readable and available to uncheck. */
+.standalone-todo-editor .apple-note-document li[data-checked=true],
+.combined-checklist-row[data-checked=true] { opacity:.72; }
+.standalone-todo-editor .apple-note-document li[data-checked=true] > div > p { color:inherit; }

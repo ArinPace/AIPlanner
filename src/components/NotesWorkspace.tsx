@@ -16,7 +16,7 @@ export function NotesWorkspace({checklistTitle,active=true,calendarEvents=[],sta
  const calendarMirror=Boolean(draft&&isCustomChecklistPage(draft))
  const scheduleLabels=useMemo(()=>standalone&&draft&&(!calendarMirror||active)?checklistSchedule(calendarEvents,draft.id,new Date(scheduleClock),{calendarMirror,occurrences:draft.calendarItems}):undefined,[standalone,draft?.id,draft?.calendarItems,calendarEvents,calendarMirror,active,scheduleClock])
  const inheritedFilters=useContext(ChecklistFiltersContext)
- const visibleFilters=useMemo(()=>standalone&&calendarMirror?{...inheritedFilters,hideChecked:true,hiddenItemIds:Object.entries(scheduleLabels||{}).filter(([,slot])=>slot.endTimestamp!==undefined&&slot.endTimestamp<scheduleClock).map(([id])=>id)}:inheritedFilters,[standalone,calendarMirror,inheritedFilters,scheduleLabels,scheduleClock])
+ const visibleFilters=useMemo(()=>standalone&&calendarMirror?{...inheritedFilters,hideChecked:false,hiddenItemIds:Object.entries(scheduleLabels||{}).filter(([,slot])=>slot.endTimestamp!==undefined&&slot.endTimestamp<scheduleClock).map(([id])=>id)}:inheritedFilters,[standalone,calendarMirror,inheritedFilters,scheduleLabels,scheduleClock])
  const historyEnabled=standalone||Boolean(draft&&isChecklistNote(draft))
  const [tab,setTab]=useState<'note'|'history'>('note')
  const [more,setMore]=useState(false),[renaming,setRenaming]=useState(false),[location,setLocation]=useState(false),[copied,setCopied]=useState(false)
