@@ -3477,6 +3477,12 @@ html, body { touch-action: pan-x pan-y; }
 .week-columns-view .day-clock { content-visibility:visible; }
 .week-columns-view { isolation:isolate; scroll-snap-type:none; }
 
+.api-connections-dialog { width:min(520px,calc(100vw - 32px)); max-height:calc(100dvh - 64px); overflow:auto; box-sizing:border-box; padding:24px; border:1px solid var(--line); border-radius:20px; background:var(--bg); color:var(--text); }
+.api-connections-dialog::backdrop { background:#0007; }
+.api-connections-dialog .files-dialog-head h2 { margin:0; }
+.api-connection-card { border-top:1px solid var(--line); padding:22px 0 6px; margin-top:18px; }
+.api-connection-card small { display:block; color:var(--text-muted); margin-top:6px; }
+.app-header .header-api-connections { flex-shrink:0; }
 .desktop-calendar-return { display:none; }
 @media (min-width:700px) and (any-hover:hover) and (any-pointer:fine) {
  html:not([data-iphone-app=true]) .app-header .desktop-home { display:none; }

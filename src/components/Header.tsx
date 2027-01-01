@@ -1,4 +1,5 @@
 import {useLaptopLayout} from '../lib/useLaptopLayout'
+import {ApiConnections} from './ApiConnections'
 import {CalendarHistory} from './CalendarHistory'
 import {NoteIcon} from './NoteIcons'
 import {createPortal} from 'react-dom'
@@ -62,6 +63,7 @@ export function Header({
   const weekLabel=weekStart.toLocaleDateString('en-US',{month:'short',day:'numeric'})+'–'+weekEnd.toLocaleDateString('en-US',isSameMonth(weekStart,weekEnd)?{day:'numeric'}:{month:'short',day:'numeric'})
   const periodLabel=view==='day'?cursor.toLocaleDateString('en-US',{month:'short',day:'numeric'}):view==='month'?cursor.toLocaleDateString('en-US',{month:'short',year:'numeric'}):view==='year'?String(cursor.getFullYear()):weekLabel
   const [historyOpen,setHistoryOpen]=useState(false)
+  const [apiConnectionsOpen,setApiConnectionsOpen]=useState(false)
   const pickerRef=useRef<HTMLDialogElement>(null)
   const dateButton=useRef<HTMLButtonElement>(null)
   const [pickerMonth,setPickerMonth]=useState(cursor)
@@ -158,8 +160,10 @@ export function Header({
         <div className="user-chip">
           <span>{username}</span>
         </div>
+        <button type="button" className="icon-btn header-api-connections" aria-label="Connect WHOOP or X API" title="API connections" aria-haspopup="dialog" onClick={()=>setApiConnectionsOpen(true)}><PlusIcon/></button>
       </div>
       {historyOpen&&<CalendarHistory onClose={()=>setHistoryOpen(false)}/>}
+      {apiConnectionsOpen&&<ApiConnections onClose={()=>setApiConnectionsOpen(false)}/>}
       <dialog ref={pickerRef} className="header-date-picker" aria-label="Choose calendar date" onCancel={event=>{event.preventDefault();closeDatePicker()}} onClick={event=>{if(event.target===pickerRef.current){const rect=pickerRef.current.getBoundingClientRect();if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)closeDatePicker()}}}>
         <MiniCalendar cursor={pickerMonth} selectedDate={cursor} onMonthChange={setPickerMonth} onCursorChange={date=>{onDateChange(date);closeDatePicker()}}/>
         <div className="header-date-picker-actions"><button type="button" className="text-btn" onClick={()=>{onToday();closeDatePicker()}}>Go to today</button><button type="button" className="text-btn" onClick={closeDatePicker}>Close</button></div>

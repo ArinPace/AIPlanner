@@ -28,6 +28,7 @@ test('MCP exposes discovery and checks write/browser scopes before any storage o
   try {
     const tools = await client.listTools()
     assert.ok(tools.tools.find(t=>t.name==='planner_read'))
+    for(const name of ['planner_whoop_api_read','planner_x_read','planner_x_api_read'])assert.equal(tools.tools.find(t=>t.name===name)?.annotations?.readOnlyHint,true)
     for(const name of ['browser_open','browser_read','browser_close'])assert.equal(tools.tools.some(t=>t.name===name),false,'Browser tools must not be exposed by Flow MCP')
     for(const name of ['planner_calendar_read','planner_files_search','planner_read_file','planner_update_item','planner_memory_read','planner_memory_write'])assert.ok(tools.tools.some(t=>t.name===name))
     for(const [name,args] of [

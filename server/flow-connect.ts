@@ -2,18 +2,15 @@ import {createHash,randomBytes} from 'node:crypto'
 import {z} from 'zod'
 import {ApiError,body,db,json} from './cloud.js'
 import {storage} from './mcp-auth.js'
-import {openVmCredential,sealVmCredential} from './vm-vault.js'
+import {openVmCredential} from './vm-vault.js'
 const hash=(s:string)=>createHash('sha256').update(s).digest('hex')
 const now=()=>new Date().toISOString()
-const stateSchema=z.object({connected:z.boolean(),pending:z.boolean().optional(),account:z.string().max(200).nullable().optional(),needsInput:z.boolean().optional(),fields:z.array(z.object({id:z.string().regex(/^[a-z0-9_.-]{1,120}$/i),name:z.string().max(200),type:z.enum(['text','password','2fa_code'])})).max(8).optional(),instructions:z.string().max(1000).optional(),error:z.enum(['X_IMPORT_FAILED','X_STEP_FAILED','CONNECTOR_UNAVAILABLE']).optional()}).strict()
+const stateSchema=z.object({connected:z.boolean(),pending:z.boolean().optional(),account:z.string().max(200).nullable().optional(),needsInput:z.boolean().optional(),fields:z.array(z.object({id:z.string().regex(/^[a-z0-9_.-]{1,120}$/i),name:z.string().max(200),type:z.enum(['text','password','2fa_code'])})).max(8).optional(),instructions:z.string().max(1000).optional(),error:z.enum(['X_IMPORT_FAILED','X_STEP_FAILED','CONNECTOR_UNAVAILABLE','X_API_CREDITS_REQUIRED','X_OAUTH_RECONNECT','X_CHAT_KEY_SETUP_REQUIRED','X_API_ACCESS_DENIED','X_API_RATE_LIMITED']).optional()}).strict()
 export const flowReadSchema=z.discriminatedUnion('operation',[
  z.object({operation:z.literal('list_chats'),limit:z.number().int().min(1).max(20).default(20)}).strict(),
  z.object({operation:z.literal('read_chat'),chat_id:z.string().min(1).max(500),before:z.string().datetime({offset:true}).optional(),limit:z.number().int().min(1).max(20).default(10)}).strict(),
  z.object({operation:z.literal('search_messages'),query:z.string().min(1).max(500),chat_id:z.string().min(1).max(500).optional(),limit:z.number().int().min(1).max(20).default(10)}).strict(),
 ])
-const secret=z.string().regex(/^[A-Za-z0-9_-]{10,2048}$/)
-export const xImportSchema=z.object({cookies:z.object({auth_token:secret,ct0:secret}).strict()}).strict()
-const inputSchema=z.object({fields:z.record(z.string().regex(/^[a-z0-9_.-]{1,120}$/i),z.string().min(1).max(300))}).strict()
 const receiverFields='id,label,fingerprint,username,heartbeat_at,state,revoked_at,pairing_expires_at'
 const jobFields='id,kind,status,result,created_at,expires_at,finished_at'
 async function receiverFor(username:string){return storage(await db().from('planner_flow_receivers').select(receiverFields).eq('username',username).is('revoked_at',null).maybeSingle())}
@@ -50,6 +47,7 @@ export async function handleFlowConnectPublic(request:Request,path:string){
  if(path.startsWith('/api/flow-connect/receiver/')){
   if(request.method!=='POST')throw new ApiError(405,'Use POST.')
   const receiver=await machine(request)
+  if(path.endsWith('/x-refresh')){if(!receiver.username)throw new ApiError(403,'Pair the receiver first.');return json(await (await import('./flow-x-oauth.js')).refreshFlowX(receiver.username,await body(request)))}
   if(path.endsWith('/claim')){
    const input=z.object({state:stateSchema}).strict().parse(await body(request))
    storage(await db().from('planner_flow_receivers').update({heartbeat_at:now(),state:input.state}).eq('id',receiver.id).is('revoked_at',null))
@@ -82,21 +80,12 @@ export async function handleFlowConnectPublic(request:Request,path:string){
   if(request.method==='GET'){
    const receiver=await receiverFor(link.username)
    const jobs=storage(await db().from('planner_flow_jobs').select(jobFields).eq('grant_id',link.id).eq('username',link.username).order('created_at',{ascending:false}).limit(1))
-   return json({receiver:receiverView(receiver),job:jobs[0]||null})
+   return json({receiver:receiverView(receiver),job:jobs[0]||null,oauthConfigured:await (await import('./flow-x-oauth.js')).flowXConfigured(link.username)})
   }
   if(request.method!=='POST')throw new ApiError(405,'Use GET or POST.')
-  const input=await body(request),kind=input.action==='import'?'import':input.action==='input'?'input':null
-  if(!kind)throw new ApiError(400,'Choose a supported sign-in step.')
-  const value=kind==='import'?xImportSchema.parse({cookies:input.cookies}):inputSchema.parse({fields:input.fields})
-  if(kind==='input'){
-   const receiver=await receiverFor(link.username)
-   if(!receiver?.state?.needsInput)throw new ApiError(409,'No sign-in input is pending on this machine.')
-   const ids=new Set((receiver.state.fields||[]).map((x:any)=>x.id))
-   if(Object.keys((value as {fields:Record<string,string>}).fields).some(k=>!ids.has(k)))throw new ApiError(400,'Unexpected sign-in field.')
-  }
-  const saved=await db().from('planner_flow_jobs').insert({username:link.username,receiver_id:link.receiver_id,grant_id:link.id,kind,request_cipher:sealVmCredential(value)}).select('id').single()
-  if(saved.error?.code==='23505')throw new ApiError(409,'This sign-in was already submitted. Open Flow Connect again for a new link.')
-  return json({id:storage(saved).id,submitted:true})
+  const input=await body(request)
+  if(input.action==='oauth_start')return json(await (await import('./flow-x-oauth.js')).beginFlowXOAuth(link))
+  throw new ApiError(410,'Use official X OAuth authorization. Browser-session and PIN transfer are disabled.')
  }
  throw new ApiError(404,'Unknown Flow Connect route.')
 }

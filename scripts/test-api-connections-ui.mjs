@@ -1,0 +1,31 @@
+import {chromium} from 'playwright-core'
+import fs from 'node:fs'
+import assert from 'node:assert/strict'
+const name='api-connections-ui-'+process.pid+'.html',file=new URL('../'+name,import.meta.url)
+fs.writeFileSync(file,`<meta name="viewport" content="width=device-width,initial-scale=1"><div id="root"></div><script type="module">import React from 'react';import {createRoot} from 'react-dom/client';import {Header} from '/src/components/Header.tsx';import {LiveCodexChat} from '/src/components/LiveCodexChat.tsx';import '/src/index.css';const noop=()=>{};createRoot(document.getElementById('root')).render(React.createElement(React.Fragment,null,React.createElement(Header,{calendarActive:true,calendarDisplay:{},tab:'calendar',cursor:new Date(),view:'week',zoom:1,username:'test',onCalendar:noop,onTabChange:noop,onNavigate:noop,onDateChange:noop,onHome:noop,onToday:noop,onToggleSidebar:noop,onCreate:noop,onVisualZoomChange:noop,onLogout:noop}),React.createElement('button',{className:'main-ai-bubble','aria-label':'Flow chat'},'Flow'),React.createElement('div',{style:{height:500,position:'relative'}},React.createElement(LiveCodexChat,{account:'test',chatId:'chat',url:'https://chatgpt.com/local/11111111-1111-1111-1111-111111111111',active:true,onConnect:noop}))));</script>`)
+const browser=await chromium.launch({executablePath:'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true})
+try{
+ const page=await browser.newPage({viewport:{width:1200,height:850}})
+ page.on('pageerror',error=>console.error(error.message))
+ await page.addInitScript(()=>{window.actions=[];window.xConnected=false;window.plannerNativeDesktop=true;document.addEventListener('DOMContentLoaded',()=>document.documentElement.dataset.macUnifiedToolbar='true');window.webkit={messageHandlers:{plannerNative:{postMessage:async m=>{window.actions.push(m);return {ok:true}}}}}})
+ await page.route('**/api/agent/whoop',async route=>{const request=route.request();await route.fulfill({json:request.method()==='POST'?{url:'https://flowgetapp.vercel.app/api/whoop/authorize?ticket=synthetic'}:{configured:true,connected:false,needsReconnect:false,error:null}})})
+ await page.route('**/api/agent/x',async route=>{const request=route.request();await route.fulfill({json:request.method()==='POST'?{url:'https://flowgetapp.vercel.app/api/flow-connect/x/start?id=synthetic&start=synthetic'}:{configured:true,connected:await page.evaluate(()=>window.xConnected),needsReconnect:false,error:null}})})
+ await page.goto('http://127.0.0.1:5181/'+name)
+ await page.waitForFunction(()=>window.actions.some(a=>a.action==='chatGPTLiveChat'&&a.visible))
+ const plus=page.getByRole('button',{name:'Connect WHOOP or X API',exact:true})
+ const a=await plus.boundingBox(),b=await page.getByRole('button',{name:'Flow chat',exact:true}).boundingBox()
+ assert.ok(a.x+a.width<=b.x+3,'API + must be left of the Flow logo')
+ await plus.click()
+ const dialog=page.getByRole('dialog',{name:'API connections',exact:true});await dialog.waitFor()
+ await page.waitForFunction(()=>window.actions.some(a=>a.action==='chatGPTLiveChat'&&a.visible===false))
+ await dialog.locator('section').filter({has:page.getByText('WHOOP',{exact:true})}).getByRole('button',{name:'Connect',exact:true}).click()
+ await page.waitForFunction(()=>window.actions.some(a=>a.action==='whoopConnection'))
+ await dialog.locator('section').filter({has:page.getByText('X API',{exact:true})}).getByRole('button',{name:'Connect',exact:true}).click()
+ await page.waitForFunction(()=>window.actions.some(a=>a.action==='openExternalLink'&&a.url.includes('/api/flow-connect/x/start')))
+ await page.evaluate(()=>{window.xConnected=true;window.dispatchEvent(new Event('focus'))})
+ await dialog.getByText('Authorized',{exact:true}).waitFor()
+ await page.setViewportSize({width:740,height:550});const box=await dialog.boundingBox();assert.ok(box.x>=0&&box.y>=0&&box.width<=740&&box.height<=550)
+ await dialog.getByRole('button',{name:'Close API connections'}).click();await dialog.waitFor({state:'detached'})
+ assert.equal(await page.getByRole('button',{name:'Connect WHOOP or X API'}).count(),1)
+ console.log('PASS: top-bar + opens WHOOP/X, both launch authorization, X status refreshes, native chat hides behind the responsive dialog.')
+}finally{await browser.close();fs.unlinkSync(file)}
