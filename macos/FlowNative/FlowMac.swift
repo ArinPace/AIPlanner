@@ -89,6 +89,17 @@ final class SidebarRoot:NSView {override var isFlipped:Bool{true}}
   case "localReplica":guard let who=b["account"] as? String,who==account,let kind=b["kind"] as? String,let at=b["savedAt"] as? Double,let data=b["data"] else{throw NativeError("Invalid local copy.")};try LocalReplicaStore.save(account:who,kind:kind,savedAt:at,payload:data);return ["ok":true]
   case "googleSignIn":try await authentication.signIn();return ["ok":true]
   case "googleConnection","whoopConnection":guard let raw=b["url"] as? String,let u=URL(string:raw) else{throw NativeError("Missing connection URL.")};if action=="googleConnection"{try await authentication.connectGoogle(u)}else{try await authentication.connectWhoop(u)};return ["ok":true]
+  case "openFlowConnect":
+   let app=FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications/Flow Connect.app")
+   guard FileManager.default.fileExists(atPath:app.path) else{throw NativeError("Flow Connect is not installed on this Mac.")}
+   NSWorkspace.shared.open(app);return ["ok":true]
+  case "flowConnectStatus":
+   let folder=FileManager.default.homeDirectoryForCurrentUser
+   let installed=FileManager.default.fileExists(atPath:folder.appendingPathComponent("Applications/Flow Connect.app").path)
+   guard installed,let bytes=try? Data(contentsOf:folder.appendingPathComponent("Library/Application Support/Flow Connect/desktop.json")),let settings=(try? JSONSerialization.jsonObject(with:bytes)) as? [String:String],let token=settings["token"] else{return ["available":false]}
+   var request=URLRequest(url:URL(string:"http://localhost:8787/desktop/status")!);request.timeoutInterval=3;request.setValue("Bearer "+token,forHTTPHeaderField:"Authorization")
+   guard let (data,response)=try? await URLSession.shared.data(for:request),(response as? HTTPURLResponse)?.statusCode==200,let value=(try? JSONSerialization.jsonObject(with:data)) as? [String:Any] else{return ["available":true,"running":false,"connected":false]}
+   return ["available":true,"running":true,"connected":value["connected"] as? Bool == true,"pending":value["pending"] as? Bool == true,"account":value["account"] as? String ?? ""]
   case "openExternalLink":guard let raw=b["url"] as? String,let u=URL(string:raw),["https","http"].contains(u.scheme ?? "") else{throw NativeError("Invalid web address.")};NSWorkspace.shared.open(u);return ["ok":true]
   case "chatGPTLiveChat","chatGPTMCPSettings":
    if b["visible"] as? Bool != true {hideChat();return ["ok":true]}
