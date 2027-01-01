@@ -15,6 +15,7 @@ try{
  await row('Flow Connect').getByRole('button',{name:'Open',exact:true}).click()
  await row('X').getByText('Not connected',{exact:true}).waitFor()
  await row('X').getByRole('button',{name:'Connect',exact:true}).click()
+ await page.waitForFunction(()=>window.actions.length===2)
  assert.deepEqual(await page.evaluate(()=>window.actions),['openFlowConnect','openFlowConnect'])
  await page.evaluate(()=>window.connected=true)
  await row('X').getByText('Connected',{exact:true}).waitFor({timeout:15000})
