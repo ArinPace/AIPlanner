@@ -22,7 +22,9 @@ export async function attachCloudDesktop(context,{desktopToken,base='http://loca
   if(![200,303].includes(response.status()))throw Error('The local Flow Connect service rejected this step.')
   return response
  }
- await request('/desktop/session',{})
+ const bootstrap=await request('/desktop/session',{})
+ const sessionCookie=(await context.cookies(origin)).find(cookie=>cookie.name==='connectchats_session')
+ if(bootstrap.status()!==303||!sessionCookie)throw Error('Flow Connect did not authenticate the browser. Verify the local desktop endpoint and its private FLOW_DESKTOP_TOKEN; do not create a passkey or display the token.')
  await context.addInitScript(({origin})=>{
   if(location.origin!==origin)return
   const host={postMessage:input=>window.flowConnectDesktopAction(input).catch(()=>window.flowConnectResult?.('Could not open X sign-in on this desktop. Reopen Flow Connect to retry.'))}
@@ -41,6 +43,8 @@ export async function attachCloudDesktop(context,{desktopToken,base='http://loca
   await login.bringToFront()
  })
  await portal.goto(origin,{waitUntil:'domcontentloaded'})
+ if(await portal.locator('[data-passkey]').count())await portal.reload({waitUntil:'domcontentloaded'})
+ if(await portal.locator('[data-passkey]').count())throw Error('Flow Connect opened an unauthenticated portal. Verify that this browser uses the same localhost service and authenticated session. Do not enter an X password or PIN in the passkey page.')
  await portal.bringToFront()
  const timer=setInterval(async()=>{
   if(closed||checking||submitting||!login||login.isClosed())return
@@ -86,4 +90,4 @@ export async function startCloudDesktop(){
  for(const signal of ['SIGTERM','SIGINT'])process.once(signal,()=>{void context.close()})
  console.log('Flow Connect is open on this cloud desktop. Click Connect and sign in privately in its X window. No paid X API is used.')
 }
-if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url))startCloudDesktop().catch(()=>{console.error('Flow Connect cloud sign-in could not start. Check the visible desktop, prepared local service and private flow/.env configuration. No credentials were printed or transferred to another machine.');process.exitCode=1})
+if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url))startCloudDesktop().catch(error=>{const message=error instanceof Error&&/^Flow Connect (did not authenticate the browser|opened an unauthenticated portal)\./.test(error.message)?error.message:'Flow Connect cloud sign-in could not start. Check the visible desktop, prepared local service and private flow/.env configuration. No credentials were printed or transferred to another machine.';console.error(message);process.exitCode=1})
