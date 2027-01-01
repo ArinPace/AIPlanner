@@ -1,3 +1,4 @@
+import {providerError} from './provider-error.mjs'
 import {cachedWorkerConfig} from './polling-policy.mjs'
 import {canonicalWorkerOrigin} from './canonical-origin.mjs'
 import {recoverChrome,browserDeadline} from './browser-recovery.mjs'
@@ -119,7 +120,7 @@ async function chat(job, auth, remote) {
     if(['item/started','item/updated'].includes(method)&&params.item?.id){runtimeItems.set(params.item.id,params.item);if(runtimeItems.size>100)runtimeItems.delete(runtimeItems.keys().next().value)}
     if (method === 'item/agentMessage/delta') reply = (reply + (params.delta || '')).slice(0, 80000)
     if (method === 'turn/completed') { completed = true; if (params.turn.status === 'completed') resolveDone(); else rejectDone(new Error('The agent run failed or was interrupted.')) }
-    if (method === 'error' && !params.willRetry) rejectDone(new Error('The AI provider could not complete this run. Check account access and model availability.'))
+    if (method === 'error' && !params.willRetry) rejectDone(new Error(providerError(params.error)))
   }, (method,params)=>relayApproval(method,{...params,changes:runtimeItems.get(params.itemId)?.changes},{api,job,report:()=>report()}))
   rpc.child.on('exit', () => { if (!completed) rejectDone(new Error('The agent runtime stopped before completion.')) })
   const report = () => api('progress', { id: job.id, lease: job.lease, reply, threadId,turnId })
