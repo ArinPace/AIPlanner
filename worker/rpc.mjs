@@ -3,7 +3,7 @@ import { createInterface } from 'node:readline'
 
 export class CodexRpc {
   constructor(command, args, options, notify = () => {}, onRequest) {
-    this.next = 0; this.pending = new Map(); this.notify = notify
+    this.next = 0; this.pending = new Map(); this.notify = notify; this.failure = null
     this.child = spawn(command, args, { ...options, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true })
     // Never relay stderr: provider errors can contain request headers or credentials.
     this.child.stderr.resume()
@@ -22,13 +22,14 @@ export class CodexRpc {
   }
   send(value) { if (!this.child.stdin.destroyed) this.child.stdin.write(JSON.stringify(value) + '\n') }
   request(method, params = {}, timeout = 30000) {
+    if (this.failure) return Promise.reject(this.failure)
     const id = ++this.next
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => { this.pending.delete(id); reject(new Error('The agent runtime did not respond in time.')) }, timeout)
+      const timer = setTimeout(() => { this.pending.delete(id); reject(new Error('The agent runtime did not respond in time (' + method + ').')) }, timeout)
       this.pending.set(id, { resolve, reject, timer }); this.send({ id, method, params })
     })
   }
-  fail(error) { for (const p of this.pending.values()) { clearTimeout(p.timer); p.reject(error) } this.pending.clear() }
+  fail(error) { this.failure = error; for (const p of this.pending.values()) { clearTimeout(p.timer); p.reject(error) } this.pending.clear() }
   close() { this.fail(new Error('Agent stopped.')); this.child.kill() }
   async initialize() {
     await this.request('initialize', { clientInfo: { name: 'ai_planner', title: 'AI Planner', version: '0.1.0' }, capabilities:{experimentalApi:true} })

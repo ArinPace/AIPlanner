@@ -20,7 +20,10 @@ async function client(dataDir) {
   catch (error) { rpc.close(); throw error }
 }
 export async function personalCodexStatus(dataDir) {
-  const result = await (await client(dataDir)).request('account/read', { refreshToken: false })
+  const rpc = await client(dataDir)
+  let result
+  try { result = await rpc.request('account/read', { refreshToken: false }) }
+  catch (error) { if (runtime === rpc) runtime = null; rpc.close(); throw error }
   return result.account?.type === 'chatgpt' ? { type: 'codex', identity: result.account.email || 'ChatGPT' } : null
 }
 export async function connectPersonalDevice(dataDir) {

@@ -244,6 +244,18 @@ for (;;) {
             result={reply:JSON.stringify(await recoverChrome({dataDir,disconnect:disconnectGoogleBrowser,initialize:googleBrowser,forceRestart:job.message==='diagnostic:browser-restart'}))}
           }finally{recoveringBrowser=false}
         }
+        else if (job.kind === 'browser_check' && job.message==='diagnostic:runtime') {
+          const rpc = new CodexRpc(path.join(path.dirname(fileURLToPath(import.meta.url)), 'node_modules/.bin/codex'), ['app-server','--listen','stdio://'], {env:{...process.env,CODEX_HOME:path.join(dataDir,'codex')},cwd:path.join(dataDir,'workspace')})
+          const checks={}
+          try {
+            for (const [name,method,params] of [['initialize','initialize',{clientInfo:{name:'planner_diagnostic',version:'1.0.0'}}],['account','account/read',{refreshToken:true}],['models','model/list',{limit:100}]]) {
+              const start=Date.now()
+              try { const value=await rpc.request(method,params,20000);checks[name]={ok:true,ms:Date.now()-start,...(name==='account'?{signedIn:Boolean(value.account)}:name==='models'?{count:value.data?.length}: {})};if(name==='initialize')rpc.send({method:'initialized'}) }
+              catch(error){checks[name]={ok:false,ms:Date.now()-start,error:error.message}}
+            }
+            result={reply:JSON.stringify(checks)}
+          } finally {rpc.close()}
+        }
         else if (job.kind === 'browser_check' && job.message==='diagnostic:terminal') {
           const diagnosis=await diagnoseTerminal({dataDir,root:path.dirname(fileURLToPath(import.meta.url))})
           result={reply:JSON.stringify(diagnosis)}
