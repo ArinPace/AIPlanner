@@ -7,6 +7,7 @@ const browser=await chromium.launch({executablePath:'/Applications/Google Chrome
 try{
  const page=await browser.newPage({viewport:{width:1000,height:1000}})
  await page.addInitScript(()=>{window.actions=[];window.connected=false;window.plannerNativeDesktop=true;window.webkit={messageHandlers:{plannerNative:{postMessage:async message=>{if(message.action==='flowConnectStatus')return {available:true,running:true,connected:window.connected,account:window.connected?'Example':''};window.actions.push(message.action);return {ok:true}}}}}})
+ await page.route('**/api/flow-connect',route=>route.fulfill({json:{receiver:null}}))
  await page.route('**/api/agent/**',route=>route.fulfill({json:{configured:false,connected:false,accounts:[]}}))
  await page.goto('http://127.0.0.1:5181/'+name)
  const row=label=>page.locator('.connected-app-row').filter({has:page.getByText(label,{exact:true})})

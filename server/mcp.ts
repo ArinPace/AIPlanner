@@ -1,3 +1,4 @@
+import {registerFlowConnectTools} from './flow-connect-tools.js'
 import {registerWorkspaceManagement} from './mcp-workspace-management.js'
 import {saveAgentNote} from './note-reconcile.js'
 import {gmailAccountSchema,readGmailAccounts,reportGmailAccount} from './chat-app-accounts.js'
@@ -87,6 +88,7 @@ export function createPlannerMcp(username: string, scopes: string[],vmLocalDraft
   add('planner_albert_watch_save','Create or update a persistent read-only Albert class-availability monitor on the existing Agent VM. Discover and test the exact class URL, identity row and status selector using the real signed-in browser first. Use unique class/section identityText. Steps replay only read-only class-search navigation, never enrollment or credentials. For explicitly user-authorized replacements, autoEnroll must include mode listenerNativeSwap when the listener owns the pending rule and ordinary Add then confirmed Drop is required (no built-in Albert Swap), or conditionalSwap only when the user wants the genuine Albert Swap workflow (optional removeCartClassNumber identifies only a user-authorized shopping-cart entry to remove before adding the target; never an enrolled-class drop), the exact verified term, replacement classNumber, enrolled fromClassNumber, full fromCourse and toCourse identities, authorizedAt and swapAuthorizedAt. Do not invent these or configure enrollment from a waitlisted original. Alternative targets sharing an enrolled original are mutually exclusive; preserve the original until replacement enrollment is explicitly confirmed. Listener-native mode must stop if Albert prevents adding the replacement while the original stays enrolled; never drop first. Poll quietly; only verified openings queue Agent notifications. Read existing monitors before saving and reuse IDs. enabled true keeps the existing VM available. notify whatsapp:Arnav is only for the user-requested verified Arnav conversation.',albertWatchSchema.shape,'planner:write',false,args=>saveAlbertWatch(username,args))
   registerWhoopReviewTools(add,username)
   registerClientControlTools(add,username)
+  registerFlowConnectTools(add,username)
   registerEventChecklistTools(add,username)
   registerPlanningTools(add,username)
   registerAgentMemory(add,username)

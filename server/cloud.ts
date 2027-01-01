@@ -111,6 +111,7 @@ export async function handleCloudRequest(request: Request): Promise<Response> {
   const method = request.method
   try {
     if(path==='/api/agent/review-triggers/tick'){const triggers=await import('./review-triggers.js');triggers.authorizeReviewTick(request);return json(await triggers.runReviewTriggerTick())}
+    if(path.startsWith('/api/flow-connect/receiver/')||path==='/api/flow-connect/link')return await (await import('./flow-connect.js')).handleFlowConnectPublic(request,path)
     if(path.startsWith('/api/whoop/'))return await (await import('./whoop-api.js')).handleWhoopPublic(request,path)
     if(path.startsWith('/api/auth/') || (path==='/api/agent/oauth/callback/google' && url.searchParams.get('state')?.startsWith('login_'))){
       const response=await (await import('./account-auth.js')).handleAccountAuth(request,path)
@@ -163,6 +164,7 @@ export async function handleCloudRequest(request: Request): Promise<Response> {
     if(path==='/api/calendar/google-accounts'&&method==='GET')return json(await (await import('./agent.js')).googleCalendarStatus(username))
     if(path==='/api/calendar/display-settings'&&['GET','PATCH'].includes(method)){const {calendarDisplaySettings}=await import('./calendar-display.js');return json(await calendarDisplaySettings(username,method==='PATCH'?await body(request):undefined))}
     if(path==='/api/screentime/dns')return await (await import('./cloud-dns.js')).handleCloudDNS(request,username)
+    if(path==='/api/flow-connect')return await (await import('./flow-connect.js')).handleFlowConnect(request,username)
     if(path==='/api/device/commands')return await (await import('./device-commands.js')).handleDeviceCommands(request,username)
     if(path==='/api/agent/whoop'){
       const whoop=await import('./whoop-api.js')

@@ -1,3 +1,4 @@
+import {FlowConnectSync} from './components/FlowConnectSync'
 import {checklistTagId,checklistTabName} from './lib/checklistPages'
 import {syncChecklistTags} from './lib/api'
 import {useChecklistPages} from './lib/useChecklistPages'
@@ -602,7 +603,7 @@ function CalendarApp({ username, onLogout }: { username: string; onLogout: () =>
       <CompletionToast/>
       <TaskNotificationSync username={username} calendar={{events,tags,hiddenTagIds,zoom}}/>
       <WidgetTaskFeedback username={username} onApply={applyWidgetTime}/>
-      <DeviceControlSync username={username}/>
+      <DeviceControlSync username={username}/><FlowConnectSync username={username}/>
       <Header blocked={tab==='todo'||tab==='work'||tab==='combined'} hideAgent={hideAgent}
         calendarActive={tab==='calendar'||tab==='todo'||tab==='work'||tab==='combined'}
         onCalendar={()=>{if(Object.values(fileDirty.current).some(Boolean)&&tab!=='calendar'&&!window.confirm('Discard unsaved changes and return to the calendar?'))return;setTab('calendar')}}

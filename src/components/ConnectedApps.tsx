@@ -1,4 +1,5 @@
 import {nativeRequest} from '../lib/platform'
+import {flowConnectRequest} from '../lib/api'
 import {EightSleepConnection} from './EightSleepConnection'
 import {GmailAccounts} from './GmailAccounts'
 import type {ChatAppAccount} from '../lib/chatAppAccounts'
@@ -15,10 +16,10 @@ export function ConnectedApps({signedIn,checking,native,plannerMcp,onPlannerMcp,
  useEffect(()=>{
   if(!native||!window.plannerNativeDesktop)return
   let active=true
-  const check=()=>void nativeRequest<{available:boolean;running?:boolean;connected?:boolean;account?:string}>({action:'flowConnectStatus'}).then(value=>{if(active)setFlowConnect(value)}).catch(()=>{})
+  const check=()=>void nativeRequest<{available:boolean;running?:boolean;connected?:boolean;account?:string}>({action:'flowConnectStatus'}).then(async value=>{try{const cloud=await flowConnectRequest<{receiver:null|{id:string;online:boolean;state:{connected:boolean;account?:string}}}>();if(cloud.receiver)value={available:true,running:cloud.receiver.online,connected:cloud.receiver.state.connected,account:cloud.receiver.state.account};}catch{}if(active)setFlowConnect(value)}).catch(()=>{})
   check();const timer=window.setInterval(check,10000);return()=>{active=false;window.clearInterval(timer)}
  },[native])
- const openFlowConnect=()=>{setConnectionError('');void nativeRequest({action:'openFlowConnect'}).catch(()=>setConnectionError('Could not open Flow Connect. Open it from Applications.'))}
+ const openFlowConnect=()=>{setConnectionError('');void (async()=>{const cloud=await flowConnectRequest<{receiver:null|{id:string}}>();if(cloud.receiver&&window.flowConnectPair){await window.flowConnectPair(cloud.receiver.id)}else await nativeRequest({action:'openFlowConnect'})})().catch(()=>setConnectionError('Could not open Flow Connect. Open it from Applications.'))}
  const [calendarOpen,setCalendarOpen]=useState(false)
  const [connectionError,setConnectionError]=useState('')
  const openSource=(source:VmSource)=>{

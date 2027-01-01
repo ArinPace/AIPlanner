@@ -380,3 +380,5 @@ export async function syncChecklistTags(){
  if(result.changed||peekChecklistCache()?.revision!==result.filesRevision){clearFilesCache();await loadChecklistFiles({refresh:true})}
  return result
 }
+
+export function flowConnectRequest<T>(input?:unknown){return request<T>('/api/flow-connect',input===undefined?{}:{method:'POST',body:JSON.stringify(input)})}

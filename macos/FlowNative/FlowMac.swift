@@ -89,6 +89,13 @@ final class SidebarRoot:NSView {override var isFlipped:Bool{true}}
   case "localReplica":guard let who=b["account"] as? String,who==account,let kind=b["kind"] as? String,let at=b["savedAt"] as? Double,let data=b["data"] else{throw NativeError("Invalid local copy.")};try LocalReplicaStore.save(account:who,kind:kind,savedAt:at,payload:data);return ["ok":true]
   case "googleSignIn":try await authentication.signIn();return ["ok":true]
   case "googleConnection","whoopConnection":guard let raw=b["url"] as? String,let u=URL(string:raw) else{throw NativeError("Missing connection URL.")};if action=="googleConnection"{try await authentication.connectGoogle(u)}else{try await authentication.connectWhoop(u)};return ["ok":true]
+  case "configureFlowConnectAgent":
+   guard b["account"] as? String==account,let id=b["receiverId"] as? String,UUID(uuidString:id) != nil,let token=b["transferToken"] as? String,token.range(of:#"^fcl_[a-f0-9]{64}$"#,options:.regularExpression) != nil,let expiry=b["expiresAt"] as? String else{throw NativeError("Invalid connection destination.")}
+   let folder=FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Flow Connect")
+   try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true,attributes:[.posixPermissions:0o700])
+   let target=folder.appendingPathComponent("agent-target.json"),value:[String:String]=["receiverId":id,"transferToken":token,"expiresAt":expiry,"account":account ?? "","label":b["label"] as? String ?? "Cloud machine","fingerprint":b["fingerprint"] as? String ?? ""]
+   try JSONSerialization.data(withJSONObject:value).write(to:target,options:.atomic);try FileManager.default.setAttributes([.posixPermissions:0o600],ofItemAtPath:target.path)
+   NSWorkspace.shared.open(URL(string:"flow-connect://agent")!);return ["configured":true,"receiverId":id]
   case "openFlowConnect":
    let app=FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications/Flow Connect.app")
    guard FileManager.default.fileExists(atPath:app.path) else{throw NativeError("Flow Connect is not installed on this Mac.")}
@@ -135,7 +142,12 @@ final class SidebarRoot:NSView {override var isFlipped:Bool{true}}
   if preview {let folder=FileManager.default.temporaryDirectory.appendingPathComponent("Flow-"+UUID().uuidString);try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true);let u=folder.appendingPathComponent(name);try data.write(to:u,options:.atomic);NSWorkspace.shared.open(u);return ["destination":"opened"]}
   let panel=NSSavePanel();panel.nameFieldStringValue=name;guard await panel.beginSheetModal(for:window) == .OK,let u=panel.url else{return ["cancelled":true]};try data.write(to:u,options:.atomic);return ["ok":true]
  }
- func webView(_ webView:WKWebView,didFinish navigation:WKNavigation!){if webView===planner{started=true}}
+ func webView(_ webView:WKWebView,didFinish navigation:WKNavigation!){
+  if webView===planner,let at=CommandLine.arguments.firstIndex(of:"--flow-connect-target"),CommandLine.arguments.count>at+1,UUID(uuidString:CommandLine.arguments[at+1]) != nil {
+   let id=CommandLine.arguments[at+1]
+   Task{@MainActor in for _ in 0..<80 {if (try? await self.planner.evaluateJavaScript("typeof window.flowConnectPair==='function'")) as? Bool==true{_ = try? await self.planner.callAsyncJavaScript("return await window.flowConnectPair(receiverId)",arguments:["receiverId":id],in:nil,contentWorld:.page);break};try? await Task.sleep(for:.milliseconds(250))}}
+  }
+if webView===planner{started=true}}
  func webViewWebContentProcessDidTerminate(_ webView:WKWebView){webView.reload()}
  func webView(_ webView:WKWebView,decidePolicyFor navigationAction:WKNavigationAction,decisionHandler:@escaping(WKNavigationActionPolicy)->Void){
   guard let u=navigationAction.request.url else{decisionHandler(.cancel);return}
